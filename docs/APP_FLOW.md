@@ -3,11 +3,17 @@
 ```mermaid
 flowchart LR
   App[Aplicación Node] --> Facade[Postry embebido]
-  Facade --> Auth[Validación de API key y proyecto]
-  Auth --> Tx[Transacción SQLite: mensaje + job]
-  Tx --> Capture[Captura local durable]
   SDK[Cliente HTTP] --> API[API loopback /api/v1]
-  API --> Auth
+  API --> Auth[API key y scope de proyecto]
+  Facade --> Auth
+  Auth --> Tx[Transacción SQLite: mensaje + job]
+  Tx --> Queue[Cola durable con lease]
+  Queue --> Worker[Worker local]
+  Worker --> Capture[Captura local idempotente]
+  SMTP[Cliente SMTP de prueba] --> Listener[SMTP solo loopback]
+  Listener --> Allow[RCPT allowlist de mailboxes]
+  Allow --> Parser[MailParser con límite]
+  Parser --> Inbound[(MIME durable en SQLite)]
 ```
 
-El flujo actual termina en captura local; no existe conexión SMTP saliente ni recepción SMTP.
+El envío queda en cola hasta que corre el worker. El receptor SMTP de prueba responde 250 después de persistir el MIME. No existe conexión SMTP saliente.

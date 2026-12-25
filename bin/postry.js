@@ -22,17 +22,28 @@ try {
       const tenant = mail.createTenant({ name: option('--tenant', 'local') });
       const project = mail.createProject({ tenantId: tenant.id, name: option('--project', 'default') });
       const key = mail.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'initial' });
-      console.log(JSON.stringify({ tenant, project, apiKey: key.secret, warning: 'Save this key now; it is shown only once.' }, null, 2));
+      const mailbox = mail.createMailbox({ address: option('--mailbox', 'inbox@local.test'), apiKey: key.secret });
+      console.log(JSON.stringify({ tenant, project, mailbox, apiKey: key.secret, warning: 'Save this key now; it is shown only once.' }, null, 2));
     } finally { await mail.close(); }
   } else if (command === 'start') {
     const mail = await Postry.create({ mode: 'local', dataDir });
-    const address = await mail.listen({ host: '127.0.0.1', port: Number(option('--port', '3000')) });
+    let address;
+    let smtpAddress;
+    try {
+      address = await mail.listen({ host: '127.0.0.1', port: Number(option('--port', '3000')) });
+      smtpAddress = await mail.listenSmtp({ host: '127.0.0.1', port: Number(option('--smtp-port', '2525')) });
+    } catch (error) {
+      await mail.close();
+      throw error;
+    }
+    mail.startWorker({ onError: ({ code }) => console.error(`local queue worker error: ${code}`) });
     console.log(`Postry local API listening at http://${address.host}:${address.port}`);
-    const shutdown = async () => { await address.close(); await mail.close(); process.exit(0); };
+    console.log(`Postry local SMTP receiver listening at ${smtpAddress.host}:${smtpAddress.port}`);
+    const shutdown = async () => { await mail.close(); process.exit(0); };
     process.once('SIGINT', shutdown);
     process.once('SIGTERM', shutdown);
   } else {
-    console.log('Usage: postry <init|doctor|start|version> [--data-dir PATH] [--port PORT]');
+    console.log('Usage: postry <init|doctor|start|version> [--data-dir PATH] [--port PORT] [--smtp-port PORT]');
   }
 } catch (error) {
   console.error(error.message);

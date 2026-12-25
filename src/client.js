@@ -38,4 +38,20 @@ export class PostryClient {
   listMessages({ limit = 50 } = {}) {
     return this.#request(`/api/v1/messages?limit=${encodeURIComponent(limit)}`);
   }
+
+  createMailbox(address) {
+    return this.#request('/api/v1/mailboxes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ address }),
+    });
+  }
+
+  listMailboxMessages(mailboxId, { limit = 50 } = {}) {
+    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?limit=${encodeURIComponent(limit)}`);
+  }
+
+  queueStats() {
+    return this.#request('/api/v1/queue');
+  }
 }

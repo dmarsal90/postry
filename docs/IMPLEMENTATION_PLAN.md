@@ -17,7 +17,7 @@
 4. API REST ligada a loopback, cliente HTTP y CLI `init`, `doctor`, `start`, `version`.
 5. Pruebas de seguridad negativas y persistencia tras reinicio; instalar el tarball en un proyecto temporal limpio.
 
-**Salida:** flujo local E2E repetible. SMTP local, adjuntos, cifrado en reposo y auth de usuarios quedan explícitamente fuera hasta implementarse.
+**Salida:** flujo local E2E repetible con captura, worker de cola durable y receptor SMTP de prueba loopback. Adjuntos/BlobStorage separado, cifrado en reposo y auth de usuarios quedan explícitamente fuera hasta implementarse.
 
 ## Fase 2 — SMTP de Internet
 
@@ -41,10 +41,10 @@ Revisión independiente, regresión/fuzz, SBOM, documentación operativa y gates
 
 ## Backlog abierto
 
-- [ ] Habilitar rama Git: `.git` es de solo lectura en este entorno.
+- [x] Publicar repo y CI: PR #1 se fusionó tras 3/3 checks verdes.
 - [ ] Confirmar compatibilidad de una versión Node LTS actual con `node:sqlite`; Node 22 local funciona con advertencia experimental.
 - [ ] Cifrar API key material/secretos con clave maestra externa antes de uso productivo.
 - [ ] Validación completa MIME, adjuntos, límites por tenant y políticas de retención.
-- [ ] SMTP local controlado y pruebas de reinicio/ambigüedad de cola.
-- [ ] CI, SAST/SCA, SBOM y revisión de licencias cuando el acceso a dependencias esté disponible.
+- [x] SMTP local controlado, worker durable, lease recovery y backpressure; evidencia en `docs/EVIDENCE_INDEX.md`.
+- [x] SCA npm sin findings altos/críticos; generar SBOM en CI. Falta SAST y revisar licencias transitivas en release.
 - [ ] Obtener decisión del propietario sobre licencia antes de distribuir públicamente.
