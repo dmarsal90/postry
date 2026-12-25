@@ -33,7 +33,19 @@ Las categorías 2 y 3 no bloquean el comienzo de fases posteriores. Su estado pe
 
 ## Fase 3 — Buzones y proveedores
 
-Hilos, drafts, alias, plantillas y adaptadores OAuth/SMTP/IMAP con contract tests y fixtures. No se declarará proveedor listo sin validar scopes, ciclo de vida de tokens y sincronización.
+### Validación funcional local
+
+Persistencia de drafts, edición y envío desde draft; alias que enrutan a un mailbox existente; plantillas con interpolación segura; agrupación de mensajes entrantes por identificadores de hilo; y contratos de forma para adaptadores OAuth/SMTP/IMAP con fixtures locales. Se prueba aislamiento tenant/proyecto y migración/reinicio.
+
+### Validación de interoperabilidad de proveedores
+
+Contratos HTTP/OAuth/IMAP contra servicios externos de staging con scopes y credenciales de prueba. Pendiente de cuentas autorizadas e infraestructura compatible. Los fixtures locales no acreditan compatibilidad con un proveedor.
+
+### Validación operativa
+
+Renovación/revocación de tokens, reconciliación y sincronización remota, rate limits y manejo de conflictos. Pendiente de pruebas externas. No bloquea el desarrollo de fases posteriores mientras el producto no anuncie esos proveedores como listos.
+
+Estado actual del incremento: el núcleo local y sus endpoints HTTP/`PostryClient` para drafts, alias, plantillas y threading están implementados. Los contratos están definidos; los adaptadores completos OAuth/IMAP y su validación de proveedor siguen pendientes.
 
 ## Fase 4 — Perfil escalable
 

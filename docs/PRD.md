@@ -10,9 +10,11 @@ Proveer un motor de correo integrable en aplicaciones Node y utilizable como ser
 - Operador que administra dominios y rutas propias.
 - Backend de otro lenguaje que consume REST.
 
-## Alcance inicial verificado
+## Alcance verificado
 
-El incremento actual cubre persistencia SQLite, entidades mínimas, API key y captura local. No cubre entrega SMTP real, inbox completo, buzón de usuario ni panel.
+El motor local cubre persistencia SQLite, entidades y claves scoped, cola durable, captura y SMTP propio, envío SMTP directo, recepción de MIME, drafts, alias, templates y agrupación inicial de hilos. El SMTP local se prueba con instancias separadas. La interoperabilidad pública y la entregabilidad real están pendientes de staging externo.
+
+Los adaptadores OAuth/SMTP/IMAP solo tienen contratos locales. No se consideran integraciones con proveedores listas: faltan adaptadores completos y pruebas de scopes, tokens y sincronización con servicios de staging.
 
 ## Principios
 
