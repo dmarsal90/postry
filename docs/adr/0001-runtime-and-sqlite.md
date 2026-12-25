@@ -5,15 +5,15 @@
 
 ## Contexto
 
-El entorno disponible tiene Node.js 22.22.2 y no puede resolver `registry.npmjs.org`. Node documenta `node:sqlite`, pero en Node 22 su disponibilidad es experimental. La línea 22 es Maintenance LTS según el calendario oficial consultado; hay líneas LTS más nuevas a la fecha del prompt, pero no están instaladas en este entorno. Elegir un addon nativo externo hoy impediría instalación/revisión offline.
+El entorno disponible tiene Node.js 22.22.2. Node documenta `node:sqlite`, pero en Node 22 su disponibilidad es experimental. La línea 22 es Maintenance LTS; Node 24 y 26 se añaden al CI. Elegir un addon nativo SQLite supondría dependencias nativas multiplataforma.
 
 ## Decisión
 
-El incremento local usa ESM JavaScript y `node:sqlite`, sin dependencias npm de runtime. El paquete exige Node >=22.13.0. La advertencia experimental es una limitación explícita y esta decisión debe revisarse antes de release, idealmente al probar el runtime LTS vigente y alternativas mantenidas. La API de persistencia queda detrás de una clase interna para permitir migración posterior.
+El core local usa ESM JavaScript y `node:sqlite`. El paquete exige Node >=22.13.0. Para protocolos de correo se fijan `smtp-server` y `mailparser`; `nodemailer` queda como dependencia de desarrollo para cliente de prueba. La advertencia experimental en Node 22 es una limitación explícita y la decisión debe revisarse antes de release. La persistencia queda detrás de la fachada `Postry` para permitir migración posterior.
 
 ## Consecuencias
 
-- Instalación de desarrollo y ejecución no necesitan servicios externos ni instalación de módulos.
+- Instalación no necesita servicios externos; npm instala dependencias de protocolo mantenidas.
 - Node 22 puede imprimir una advertencia experimental.
 - No se declara soporte de producción ni compatibilidad CJS.
 - No se introducen Drizzle ni adaptadores PostgreSQL hasta existir necesidades y pruebas.

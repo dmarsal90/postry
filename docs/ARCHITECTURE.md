@@ -10,7 +10,12 @@ flowchart TB
   HTTP --> UseCases[Casos de uso]
   PublicAPI --> UseCases
   UseCases --> SQLite[(SQLite local)]
-  UseCases --> Capture[Captura local]
+  SQLite --> Queue[Jobs con leases]
+  Queue --> Worker[Worker local]
+  Worker --> Capture[Captura local]
+  SMTPClient[Cliente SMTP de prueba] --> SMTP[Listener SMTP loopback]
+  SMTP --> MimeParser[MailParser]
+  MimeParser --> SQLite
 ```
 
-No hay listener activo al importar el paquete. El API HTTP se inicia por llamada explícita y se liga a loopback.
+No hay listener activo al importar el paquete. REST y SMTP se inician por llamada explícita y se ligan a loopback.
