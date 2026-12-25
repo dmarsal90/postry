@@ -1,12 +1,19 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { execFileSync } from 'node:child_process';
+import { generateKeyPairSync } from 'node:crypto';
+import { createHmac } from 'node:crypto';
+import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { createTransport } from 'nodemailer';
 import { DatabaseSync } from 'node:sqlite';
 import { Postry } from '../src/index.js';
 import { PostryClient } from '../src/client.js';
+import { sendSmtp } from '../src/smtp-transport.js';
+import { createDkimSigner, verifyDkim } from '../src/dkim.js';
+import { createMimeMessage } from '../src/mime.js';
+import { diagnoseDomain } from '../src/domain-diagnostics.js';
 
 async function fixture(t, options = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-test-'));
@@ -28,6 +35,49 @@ const payload = (apiKey, extra = {}) => ({
   ...extra,
 });
 
+test('domain diagnostics report MX, SPF and DMARC from injected DNS results', async () => {
+  const result = await diagnoseDomain('Example.COM.', {
+    resolveMx: async (domain) => {
+      assert.equal(domain, 'example.com');
+      return [{ exchange: 'mx2.example.com', priority: 20 }, { exchange: 'mx1.example.com', priority: 10 }];
+    },
+    resolveTxt: async (name) => name.startsWith('_dmarc.')
+      ? [['v=DMARC1', '; p=reject']]
+      : name.startsWith('mail._domainkey.')
+        ? [['v=DKIM1; k=rsa; p=fixture-public-key']]
+        : [['google-site-verification=fixture'], ['v=spf1', ' include:example.net -all']],
+  }, { dkimSelectors: ['mail', 'MAIL'] });
+  assert.equal(result.domain, 'example.com');
+  assert.deepEqual(result.mx.records.map((record) => record.exchange), ['mx1.example.com', 'mx2.example.com']);
+  assert.deepEqual(result.spf, { status: 'present', record: 'v=spf1 include:example.net -all' });
+  assert.deepEqual(result.dmarc, { status: 'present', record: 'v=DMARC1; p=reject' });
+  assert.deepEqual(result.dkim, { mail: { status: 'present', record: 'v=DKIM1; k=rsa; p=fixture-public-key' } });
+  assert.match(result.note, /does not validate/);
+});
+
+test('domain diagnostics distinguish missing and temporary DNS errors', async () => {
+  const missing = await diagnoseDomain('example.test', {
+    resolveMx: async () => { throw Object.assign(new Error('absent'), { code: 'ENODATA' }); },
+    resolveTxt: async () => { throw Object.assign(new Error('absent'), { code: 'ENODATA' }); },
+  });
+  assert.equal(missing.mx.status, 'missing');
+  assert.equal(missing.spf.status, 'missing');
+  assert.equal(missing.dmarc.status, 'missing');
+
+  const unavailable = await diagnoseDomain('example.test', {
+    resolveMx: async () => { throw Object.assign(new Error('offline'), { code: 'ETIMEOUT' }); },
+    resolveTxt: async () => { throw Object.assign(new Error('offline'), { code: 'ETIMEOUT' }); },
+  });
+  assert.deepEqual(unavailable.mx, { status: 'error', code: 'ETIMEOUT', records: [] });
+  assert.deepEqual(unavailable.spf, { status: 'error', code: 'ETIMEOUT', records: [] });
+  assert.deepEqual(unavailable.dmarc, { status: 'error', code: 'ETIMEOUT', records: [] });
+});
+
+test('domain diagnostics reject invalid DNS names before lookup', async () => {
+  await assert.rejects(diagnoseDomain('bad domain', { resolveMx: async () => [] }), /valid DNS name/);
+  await assert.rejects(diagnoseDomain('example.test', {}, { dkimSelectors: ['bad selector'] }), /valid DNS label/);
+});
+
 test('creates tenant, project and key; key secret is not stored in the database', async (t) => {
   const { mail, key } = await fixture(t);
   assert.match(key.secret, /^ptry_/);
@@ -47,6 +97,8 @@ test('migrates the original completed-job schema without losing data', async (t)
       created_at TEXT NOT NULL,UNIQUE(tenant_id,project_id,id));
     CREATE TABLE jobs(id TEXT PRIMARY KEY,tenant_id TEXT NOT NULL,project_id TEXT NOT NULL,message_id TEXT NOT NULL,status TEXT NOT NULL,
       created_at TEXT NOT NULL,completed_at TEXT NOT NULL);
+    CREATE TABLE inbound_messages(id TEXT PRIMARY KEY,tenant_id TEXT NOT NULL,project_id TEXT NOT NULL,mailbox_id TEXT NOT NULL,
+      envelope_from TEXT,subject TEXT NOT NULL,text_body TEXT NOT NULL,html_body TEXT NOT NULL,raw_mime BLOB NOT NULL,created_at TEXT NOT NULL);
     INSERT INTO tenants VALUES('tenant-old','old','2026-01-01T00:00:00.000Z');
     INSERT INTO projects VALUES('project-old','tenant-old','old','2026-01-01T00:00:00.000Z');
     INSERT INTO messages VALUES('message-old','tenant-old','project-old','a@example.test','["b@example.test"]','old','body','',
@@ -62,6 +114,7 @@ test('migrates the original completed-job schema without losing data', async (t)
   assert.equal(migrated.attempts, 0);
   assert.equal(migrated.available_at, '2026-01-01T00:00:00.000Z');
   assert.equal(migrated.completed_at, '2026-01-01T00:00:00.000Z');
+  assert.deepEqual(mail.db.prepare('PRAGMA table_info(inbound_messages)').all().map((column) => column.name).slice(-2), ['status', 'auth_results_json']);
 });
 
 test('durable queue survives restart and captures idempotently', async (t) => {
@@ -100,7 +153,7 @@ test('validates message header injection and payload size', async (t) => {
 test('loopback API exposes scoped mailbox, queue and message flows', async (t) => {
   const { mail, tenant, key } = await fixture(t);
   assert.throws(() => mail.listen({ host: '0.0.0.0' }), /loopback/);
-  assert.throws(() => mail.listenSmtp({ host: '0.0.0.0' }), /loopback/);
+  assert.throws(() => mail.listenSmtp({ host: '0.0.0.0' }), /allowPublicSmtp/);
   const address = await mail.listen({ port: 0 });
   t.after(() => address.close());
   const client = new PostryClient({ baseUrl: `http://127.0.0.1:${address.port}`, apiKey: key.secret });
@@ -113,6 +166,7 @@ test('loopback API exposes scoped mailbox, queue and message flows', async (t) =
   const listed = await client.listMessages();
   assert.equal(listed.data.length, 1);
   assert.equal(listed.data[0].id, sent.id);
+  assert.ok((await client.listEvents()).data.some((event) => event.type === 'message.captured_local' && event.payload.data.messageId === sent.id));
   const otherTenant = mail.createTenant({ name: 'other' });
   const otherProject = mail.createProject({ tenantId: otherTenant.id, name: 'other' });
   const otherKey = mail.createApiKey({ tenantId: otherTenant.id, projectId: otherProject.id, name: 'other-key' });
@@ -164,16 +218,199 @@ test('loopback SMTP receiver rejects relay and durably stores accepted MIME befo
   const mailbox = mail.createMailbox({ tenantId: tenant.id, projectId: project.id, address: 'inbox@local.test', apiKey: key.secret });
   const smtp = await mail.listenSmtp({ port: 0, maxMessageBytes: 32 * 1024 });
   t.after(() => smtp.close());
-  const transport = createTransport({ host: '127.0.0.1', port: smtp.port, secure: false, ignoreTLS: true, connectionTimeout: 3000, greetingTimeout: 3000, socketTimeout: 5000 });
-  t.after(() => transport.close());
-  const accepted = await transport.sendMail({ from: 'sender@example.test', to: mailbox.address, subject: 'SMTP fixture', text: 'stored durably' });
-  assert.equal(accepted.accepted[0], mailbox.address);
+  const accepted = await sendSmtp({ host: '127.0.0.1', port: smtp.port, secure: 'starttls', timeoutMs: 3000,
+    sender: 'sender@example.test', recipients: [mailbox.address], message: 'From: sender@example.test\r\nTo: inbox@local.test\r\nSubject: SMTP fixture\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nstored durably\r\n' });
+  assert.deepEqual(accepted.accepted, [mailbox.address]);
   const stored = mail.listMailboxMessages({ apiKey: key.secret, mailboxId: mailbox.id });
   assert.equal(stored.length, 1);
   assert.equal(stored[0].subject, 'SMTP fixture');
   assert.equal(stored[0].text.trim(), 'stored durably');
   assert.ok(mail.db.prepare('SELECT raw_mime FROM inbound_messages WHERE id=?').get(stored[0].id).raw_mime.length > 0);
-  await assert.rejects(transport.sendMail({ from: 'sender@example.test', to: 'relay@outside.test', subject: 'No relay', text: 'deny' }));
-  await assert.rejects(transport.sendMail({ from: 'sender@example.test', to: mailbox.address, subject: 'Too large', text: 'x'.repeat(40 * 1024) }));
+  await assert.rejects(sendSmtp({ host: '127.0.0.1', port: smtp.port, sender: 'sender@example.test', recipients: ['relay@outside.test'], message: 'Subject: no relay\r\n\r\ndeny\r\n' }), { code: 'SMTP_RECIPIENT_REJECTED' });
+  await assert.rejects(sendSmtp({ host: '127.0.0.1', port: smtp.port, sender: 'sender@example.test', recipients: [mailbox.address], message: `Subject: too large\r\n\r\n${'x'.repeat(40 * 1024)}\r\n` }));
   assert.equal(mail.listMailboxMessages({ apiKey: key.secret, mailboxId: mailbox.id }).length, 1);
+});
+
+test('independent Postry instances deliver through STARTTLS and persist acceptance', async (t) => {
+  const tlsDir = await mkdtemp(join(tmpdir(), 'postry-tls-'));
+  t.after(() => rm(tlsDir, { recursive: true, force: true }));
+  const keyPath = join(tlsDir, 'key.pem');
+  const certPath = join(tlsDir, 'cert.pem');
+  execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', keyPath, '-out', certPath,
+    '-days', '1', '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1'], { stdio: 'ignore' });
+  const keyPem = await readFile(keyPath);
+  const certPem = await readFile(certPath);
+  const dkimKey = generateKeyPairSync('rsa', { modulusLength: 2048,
+    publicKeyEncoding: { format: 'der', type: 'spki' }, privateKeyEncoding: { format: 'pem', type: 'pkcs8' } });
+  const dkimSigner = createDkimSigner({ domain: 'local.test', selector: 'postry-test', privateKey: dkimKey.privateKey });
+  const resolver = {
+    resolveTxt: async (name) => {
+      if (name === 'local.test') return [['v=spf1 ip4:127.0.0.1 -all']];
+      if (name === '_dmarc.local.test') return [['v=DMARC1; p=reject; adkim=s; aspf=s']];
+      if (name === '_dmarc.spoof.test') return [['v=DMARC1; p=reject; adkim=s; aspf=s']];
+      if (name === 'postry-test._domainkey.local.test') return [[`v=DKIM1; k=rsa; p=${dkimKey.publicKey.toString('base64')}`]];
+      const error = new Error('record not found'); error.code = 'ENODATA'; throw error;
+    },
+    resolve4: async () => [], resolve6: async () => [], resolveMx: async () => [],
+  };
+
+  const receiverFixture = await fixture(t);
+  const receiverMailbox = receiverFixture.mail.createMailbox({ tenantId: receiverFixture.tenant.id, projectId: receiverFixture.project.id,
+    address: 'receiver@local.test', apiKey: receiverFixture.key.secret });
+  const listener = await receiverFixture.mail.listenSmtp({ port: 0, key: keyPem, cert: certPem, requireTls: true,
+    domainAuth: { verifySpf: true, verifyDmarc: true, resolver } });
+  t.after(() => listener.close());
+
+  const senderDir = await mkdtemp(join(tmpdir(), 'postry-sender-'));
+  t.after(() => rm(senderDir, { recursive: true, force: true }));
+  const smtpTransport = {
+    direct: true, mxResolver: async () => [{ exchange: '127.0.0.1', priority: 10 }], port: listener.port,
+    secure: 'required-starttls', servername: 'localhost', ca: certPem, retryDelayMs: 0, dkim: dkimSigner,
+  };
+  let sender = await Postry.create({ dataDir: senderDir, smtpTransport });
+  t.after(() => sender.close());
+  const tenant = sender.createTenant({ name: 'sender-tenant' });
+  const project = sender.createProject({ tenantId: tenant.id, name: 'outbound' });
+  const senderMailbox = sender.createMailbox({ tenantId: tenant.id, projectId: project.id, address: 'sender@local.test', apiKey: sender.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'mailbox-key' }).secret });
+  const eventRequests = [];
+  let failWebhookOnce = true;
+  const eventSink = createServer(async (request, response) => {
+    const chunks = [];
+    for await (const chunk of request) chunks.push(chunk);
+    eventRequests.push({ headers: request.headers, body: Buffer.concat(chunks).toString('utf8') });
+    response.writeHead(failWebhookOnce ? 503 : 204).end();
+    failWebhookOnce = false;
+  });
+  await new Promise((resolveListen) => eventSink.listen(0, '127.0.0.1', resolveListen));
+  t.after(() => new Promise((resolveClose) => eventSink.close(resolveClose)));
+  sender.webhook = { url: `http://127.0.0.1:${eventSink.address().port}/events`, secret: 'local-webhook-test-secret', tenantId: tenant.id, projectId: project.id };
+  const apiKey = sender.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'sender' });
+  const queued = sender.send(payload(apiKey.secret, { from: 'sender@local.test', to: [receiverMailbox.address], subject: 'STARTTLS delivery', text: 'persisted by the receiver' }));
+  const testRaw = createMimeMessage({ from: 'sender@local.test', to: [receiverMailbox.address], subject: 'DKIM probe', text: 'probe' }, { dkim: dkimSigner });
+  assert.equal((await verifyDkim(testRaw, { resolveTxt: resolver.resolveTxt })).status, 'pass');
+  const tamperedRaw = testRaw.replace('cHJvYmU=', 'cHJvYmA=');
+  assert.equal((await verifyDkim(tamperedRaw, { resolveTxt: resolver.resolveTxt })).reason, 'body_hash_mismatch');
+
+  const result = await sender.deliverNext({ workerId: 'smtp-worker' });
+  assert.equal(result.id, queued.id);
+  assert.equal(result.status, 'accepted_by_smtp');
+  assert.equal(sender.listMessages({ apiKey: apiKey.secret })[0].status, 'accepted_by_smtp');
+  assert.equal(sender.db.prepare('SELECT count(*) AS count FROM local_captures').get().count, 0);
+  const received = receiverFixture.mail.listMailboxMessages({ apiKey: receiverFixture.key.secret, mailboxId: receiverMailbox.id });
+  assert.equal(received.length, 1);
+  assert.equal(received[0].subject, 'STARTTLS delivery');
+  assert.equal(received[0].text.trim(), 'persisted by the receiver');
+  assert.equal(received[0].authResults.spf.result, 'pass');
+  assert.equal(received[0].authResults.dkim[0].status, 'pass', JSON.stringify(received[0].authResults.dkim[0]));
+  assert.equal(received[0].authResults.dmarc.result, 'pass');
+  assert.equal(await sender.dispatchEvents(), 1);
+  assert.equal(await sender.dispatchEvents({ nowMs: Date.now() + 10_000 }), 1);
+  assert.equal(eventRequests.length, 3);
+  for (const request of eventRequests) {
+    const signature = createHmac('sha256', sender.webhook.secret).update(request.body).digest('hex');
+    assert.equal(request.headers['x-postry-signature'], `sha256=${signature}`);
+  }
+  assert.ok(sender.listEvents({ apiKey: apiKey.secret }).every((event) => event.status === 'sent'));
+
+  const bounceListener = await sender.listenSmtp({ port: 0 });
+  t.after(() => bounceListener.close());
+  const dsn = [
+    'From: Mail Delivery Subsystem <mailer-daemon@local.test>',
+    `To: ${senderMailbox.address}`,
+    'Subject: Delivery Status Notification (Failure)',
+    'MIME-Version: 1.0',
+    'Content-Type: multipart/report; report-type=delivery-status; boundary="dsn-boundary"',
+    '',
+    '--dsn-boundary',
+    'Content-Type: text/plain; charset=utf-8',
+    '',
+    'Delivery failed.',
+    '--dsn-boundary',
+    'Content-Type: message/delivery-status',
+    '',
+    'Reporting-MTA: dns; mx.local.test',
+    `Original-Envelope-Id: ${queued.id}`,
+    `Final-Recipient: rfc822; ${receiverMailbox.address}`,
+    'Action: failed',
+    'Status: 5.1.1',
+    'Diagnostic-Code: smtp; 550 mailbox unavailable',
+    '--dsn-boundary--',
+    '',
+  ].join('\r\n');
+  await sendSmtp({ host: '127.0.0.1', port: bounceListener.port, sender: 'mailer-daemon@local.test', recipients: [senderMailbox.address], message: dsn });
+  await sendSmtp({ host: '127.0.0.1', port: bounceListener.port, sender: 'mailer-daemon@local.test', recipients: [senderMailbox.address], message: dsn });
+  assert.equal(sender.listMessages({ apiKey: apiKey.secret }).find((item) => item.id === queued.id).status, 'bounced');
+  assert.equal(sender.listEvents({ apiKey: apiKey.secret }).filter((event) => event.type === 'delivery.bounced' && event.payload.data.messageId === queued.id).length, 1);
+
+  const otherTenant = sender.createTenant({ name: 'isolated-tenant' });
+  const otherProject = sender.createProject({ tenantId: otherTenant.id, name: 'isolated-project' });
+  const otherKey = sender.createApiKey({ tenantId: otherTenant.id, projectId: otherProject.id, name: 'isolated-key' });
+  sender.send(payload(otherKey.secret, { subject: 'Isolated event' }));
+  sender.processNext();
+  assert.equal(sender.listEvents({ apiKey: apiKey.secret }).some((event) => event.payload.data.status === 'captured_local' && event.payload.data.messageId !== queued.id), false);
+  assert.equal(sender.listEvents({ apiKey: otherKey.secret }).length, 1);
+  assert.equal(await sender.dispatchEvents(), 3);
+  assert.equal(sender.listEvents({ apiKey: otherKey.secret })[0].status, 'queued');
+
+  const spoofed = sender.send(payload(apiKey.secret, { from: 'attacker@spoof.test', to: [receiverMailbox.address], subject: 'DMARC reject', text: 'must be rejected' }));
+  const bounced = await sender.deliverNext({ workerId: 'smtp-worker' });
+  assert.equal(bounced.id, spoofed.id);
+  assert.equal(bounced.status, 'bounced');
+  assert.equal(sender.db.prepare("SELECT status FROM delivery_recipients WHERE message_id=?").get(spoofed.id).status, 'bounced');
+  assert.equal(receiverFixture.mail.listMailboxMessages({ apiKey: receiverFixture.key.secret, mailboxId: receiverMailbox.id }).length, 1);
+
+  await listener.close();
+  const retry = sender.send(payload(apiKey.secret, { from: 'sender@local.test', to: [receiverMailbox.address], subject: 'Retry after interruption', text: 'retry persisted' }));
+  const interrupted = await sender.deliverNext({ workerId: 'smtp-worker' });
+  assert.equal(interrupted.status, 'queued');
+  assert.equal(sender.db.prepare('SELECT status FROM jobs WHERE message_id=?').get(retry.id).status, 'queued');
+  await receiverFixture.mail.close();
+  receiverFixture.mail = await Postry.create({ dataDir: receiverFixture.dataDir });
+  t.after(() => receiverFixture.mail.close());
+  const restartedListener = await receiverFixture.mail.listenSmtp({ port: listener.port, key: keyPem, cert: certPem, requireTls: true,
+    domainAuth: { verifySpf: true, verifyDmarc: true, resolver } });
+  t.after(() => restartedListener.close());
+  await sender.close();
+  sender = await Postry.create({ dataDir: senderDir, smtpTransport });
+  sender.webhook = { url: `http://127.0.0.1:${eventSink.address().port}/events`, secret: 'local-webhook-test-secret', tenantId: tenant.id, projectId: project.id };
+  t.after(() => sender.close());
+  const recovered = await sender.deliverNext({ workerId: 'smtp-worker' });
+  assert.equal(recovered.status, 'accepted_by_smtp');
+  assert.equal(sender.db.prepare('SELECT attempts FROM delivery_recipients WHERE message_id=?').get(retry.id).attempts, 2);
+});
+
+test('inbound delivery stays isolated across domains and tenants', async (t) => {
+  const receiverFixture = await fixture(t);
+  const firstMailbox = receiverFixture.mail.createMailbox({ tenantId: receiverFixture.tenant.id, projectId: receiverFixture.project.id,
+    address: 'first@alpha.test', apiKey: receiverFixture.key.secret });
+  const secondTenant = receiverFixture.mail.createTenant({ name: 'second-tenant' });
+  const secondProject = receiverFixture.mail.createProject({ tenantId: secondTenant.id, name: 'second-project' });
+  const secondKey = receiverFixture.mail.createApiKey({ tenantId: secondTenant.id, projectId: secondProject.id, name: 'second-key' });
+  const secondMailbox = receiverFixture.mail.createMailbox({ tenantId: secondTenant.id, projectId: secondProject.id,
+    address: 'second@beta.test', apiKey: secondKey.secret });
+  const inbound = await receiverFixture.mail.listenSmtp({ port: 0 });
+  t.after(() => inbound.close());
+
+  const senderDir = await mkdtemp(join(tmpdir(), 'postry-domain-sender-'));
+  t.after(() => rm(senderDir, { recursive: true, force: true }));
+  const sender = await Postry.create({ dataDir: senderDir, smtpTransport: { host: '127.0.0.1', port: inbound.port, secure: 'starttls' } });
+  t.after(() => sender.close());
+  const tenant = sender.createTenant({ name: 'source' });
+  const project = sender.createProject({ tenantId: tenant.id, name: 'source-project' });
+  const key = sender.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'source-key' });
+  const message = sender.send(payload(key.secret, { to: [firstMailbox.address, secondMailbox.address], subject: 'Tenant routing', text: 'separate rows' }));
+  const delivered = await sender.deliverNext();
+  assert.equal(delivered.status, 'accepted_by_smtp');
+  assert.equal(receiverFixture.mail.listMailboxMessages({ apiKey: receiverFixture.key.secret, mailboxId: firstMailbox.id }).length, 1);
+  assert.equal(receiverFixture.mail.listMailboxMessages({ apiKey: secondKey.secret, mailboxId: secondMailbox.id }).length, 1);
+  assert.throws(() => receiverFixture.mail.listMailboxMessages({ apiKey: receiverFixture.key.secret, mailboxId: secondMailbox.id }), { statusCode: 404 });
+  assert.equal(sender.listMessages({ apiKey: key.secret })[0].id, message.id);
+});
+
+test('public SMTP requires explicit opt-in, TLS material and domain authentication', async (t) => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'postry-public-guard-'));
+  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  const mail = await Postry.create({ dataDir, allowPublicSmtp: true });
+  t.after(() => mail.close());
+  assert.throws(() => mail.listenSmtp({ host: '0.0.0.0' }), /TLS and SPF\/DMARC/);
 });

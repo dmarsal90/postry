@@ -1,6 +1,6 @@
 # Postry
 
-Postry is a local-first mail engine for Node.js. The current increment provides an embedded SQLite store, a persistent leased queue, local message capture, an authenticated loopback HTTP API, and a loopback-only SMTP receiver for configured mailboxes. It does not deliver mail to the public Internet.
+Postry is a local-first mail engine for Node.js. It implements its own SMTP receiver and direct-MX SMTP transport, with a durable queue, STARTTLS, DKIM signing/verification, SPF/DMARC checks, bounce/retry state, and scoped delivery events. SMTP binds to loopback by default. Public SMTP interoperability and real-world deliverability remain unverified until staging infrastructure is available.
 
 ## Requirements
 

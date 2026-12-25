@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { Postry } from '../src/index.js';
+import { diagnoseDomain } from '../src/domain-diagnostics.js';
 
 const [command = 'help', ...args] = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -16,6 +17,11 @@ try {
     const supported = major > 22 || (major === 22 && minor >= 13);
     if (!supported) process.exitCode = 1;
     console.log(JSON.stringify({ node: process.version, sqlite: 'node:sqlite', supported }, null, 2));
+  } else if (command === 'domain-check') {
+    const domain = args.find((arg) => !arg.startsWith('--'));
+    if (!domain) throw new Error('Usage: postry domain-check <domain>');
+    const dkimSelectors = args.flatMap((arg, index) => arg === '--dkim-selector' && args[index + 1] ? [args[index + 1]] : []);
+    console.log(JSON.stringify(await diagnoseDomain(domain, {}, { dkimSelectors }), null, 2));
   } else if (command === 'init') {
     const mail = await Postry.create({ mode: 'local', dataDir });
     try {
@@ -43,7 +49,7 @@ try {
     process.once('SIGINT', shutdown);
     process.once('SIGTERM', shutdown);
   } else {
-    console.log('Usage: postry <init|doctor|start|version> [--data-dir PATH] [--port PORT] [--smtp-port PORT]');
+    console.log('Usage: postry <init|doctor|domain-check|start|version> [domain] [--dkim-selector SELECTOR] [--data-dir PATH] [--port PORT] [--smtp-port PORT]');
   }
 } catch (error) {
   console.error(error.message);

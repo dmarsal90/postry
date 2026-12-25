@@ -4,55 +4,57 @@ Actualizado: 2026-12-25
 
 ## Checkpoint
 
-Repositorio publicado en GitHub: https://github.com/dmarsal90/postry. PR #1 se fusionó por squash tras CI verde en Node 22/24/26. La fase 1 continúa en `feat/phase-1-durable-queue`.
-
-## GitHub y CI
-
-- CI se ejecuta para PR y push a `main` con Node 22/24/26. PR #1: run 51828608823, 3/3 jobs verdes; merge commit `44abe8ff2fb0ce0eddb7a700f0fc2fa60812057d`.
-- La rama actual añade `npm audit --audit-level=high` y CycloneDX SBOM como artefacto de CI; aún requiere CI alojado propio.
-- La CLI solo pudo usar GitHub tras autenticar con red permitida en esta sesión; nunca se imprimió el token.
+La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2). La rama de trabajo es `feat/phase-2-domain-diagnostics`. La fase 2 tiene implementación y pruebas funcionales locales de SMTP propio. No hay staging público, así que interoperabilidad pública y entregabilidad real continúan pendientes. Estas pendientes no bloquean las fases posteriores.
 
 ## Fase 0
 
-- [x] Inspección de estructura, git y versiones locales.
-- [x] ADR de runtime y persistencia.
-- [x] Plan, riesgos, arquitectura inicial, guías y criterios de salida.
-- [x] Paquete sin dependencias externas, lockfile y dry-run de empaquetado.
-- [ ] TypeScript: el prototipo continúa ESM JavaScript nativo.
-- [ ] SAST (CodeQL/Semgrep) y decisión de licencia pendientes.
-- [x] Workflow CI básico fusionado y probado en 3 runtimes.
-- [x] `npm audit` sin findings altos/críticos en el incremento actual; debe confirmarse en CI.
-- [ ] Artefacto SBOM agregado al workflow de PR #2; pendiente resultado alojado.
-- Fase 0: parcial; base, plan y CI están publicados. Licencia, SAST y hardening de supply chain siguen abiertos.
+- [x] Estructura, ADR de runtime/SQLite, documentación de producto y arquitectura.
+- [x] CI ejecutado en Node 22/24/26.
+- [x] `npm audit --audit-level=high` sin vulnerabilidades altas/críticas en el incremento previo.
+- [ ] SAST y decisión de licencia pendientes.
+- [ ] TypeScript sigue pendiente; el paquete actual usa JavaScript ESM nativo.
 
-## Fase 1
+## Fase 1 — Paquete local
 
-- Implementación: SQLite nativo/migración v2, tenant/proyecto, key digest/revocación, mailboxes, cola SQLite con leases/backpressure/retry, captura local, REST, SDK, CLI, receptor SMTP solo loopback.
-- Pruebas: `npm test` → 10/10 aprobadas. Incluye migración de esquema anterior, restart, idempotencia, lease vencido, worker, límite/agotamiento de retry, relay rechazado, límite MIME, persistencia SMTP antes de 250 y aislamiento de mailbox entre proyectos.
-- Sintaxis: `npm run check` → aprobado para runtime, cliente, CLI y prueba.
-- CLI: `init` crea tenant/proyecto/mailbox/key y `doctor` reconoce el runtime. `start` inicia HTTP + SMTP loopback + worker.
-- `npm audit --audit-level=high` → 0 vulnerabilidades reportadas.
-- SBOM local `npm sbom --sbom-format=cyclonedx` → CycloneDX 1.5 con 15 componentes.
-- Empaquetado e instalación limpia del tarball con dependencias → instala 16 paquetes; smoke E2E `queued → captured_local`.
-- Fase 1: gate local aprobado para este alcance; PR #2 todavía pendiente de CI alojado. Adjuntos/BlobStorage separado, cifrado de mensajes/keys, controles de cuotas avanzados y CLI de backup/restore quedan abiertos y no se presentan como implementados.
-- `node:sqlite` emite `ExperimentalWarning` en Node 22.22.2.
+- [x] SQLite, migraciones, tenants/proyectos, API keys con digest y buzones.
+- [x] Cola durable con leases, backpressure, retry y captura local.
+- [x] API REST loopback, cliente y CLI.
+- [x] Aislamiento, reinicio, idempotencia y persistencia SMTP antes de responder `250`.
+- [ ] Cifrado de mensajes/keys, cuotas avanzadas, adjuntos y backup/restore siguen abiertos.
 
-## Comandos ejecutados hasta ahora
+## Fase 2 — SMTP propio
 
-- `node --version` → `v22.22.2`
-- `npm --version` → `10.9.7`
-- `pnpm --version` → `12.11.2`
-- Import de `node:sqlite` con memoria → disponible; Node emitió `ExperimentalWarning`.
-- PR #1 → 3/3 jobs CI verdes en Node 22/24/26 y mergeado.
-- `npm ci --ignore-scripts --offline` → exit 0, instala lockfile.
-- `npm test` → 10/10 pass, duración observada 767 ms (loopback local permitido).
-- `npm run check` → exit 0.
-- `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → exit 0, 34 archivos en el tarball.
-- `npm audit --audit-level=high` → 0 vulnerabilidades.
-- `npm sbom --sbom-format=cyclonedx` → CycloneDX 1.5, 15 componentes.
-- `npm pack` + `npm install --offline` en prefijo temporal → instala Postry + dependencias y captura `queued → captured_local`.
-- `node bin/postry.js init` → crea tenant, proyecto, mailbox y API key; salida sensible quedó en `/tmp` y se eliminó sin imprimirla.
+### 1. Validación funcional local
 
-## Reanudación
+- [x] Transporte SMTP saliente propio con resolución MX; no se usa Nodemailer como cliente de transporte ni un relay de proveedor.
+- [x] Receptor SMTP entrante propio basado en `smtp-server`, allowlist de mailboxes y persistencia MIME antes de `250`.
+- [x] STARTTLS local con certificado de prueba y rechazo de sesión no cifrada cuando se configura como requerido.
+- [x] Firma DKIM RSA-SHA256 y verificación de firma entrante.
+- [x] Evaluación SPF de los mecanismos implementados y política/alineación DMARC.
+- [x] Rebotes SMTP 5xx, diferidos 4xx, retry persistente y recuperación tras interrupción.
+- [x] Estado de entrega por destinatario, eventos persistidos y webhooks HMAC con retry y scope de proyecto.
+- [x] Open relay bloqueado por destinatario configurado; las consultas y eventos se filtran por tenant/proyecto.
+- [x] Integración con dos instancias independientes de Postry y almacenamiento SQLite local.
 
-Desde la raíz, seguir en `feat/phase-1-durable-queue`, correr los gates y abrir PR #2. No iniciar fase 2 hasta que su CI alojado esté verde y el PR se fusione. No activar SMTP público: fase 2 debe empezar solo con análisis de infraestructura y pruebas locales.
+### 2. Validación de interoperabilidad pública
+
+- [ ] Pendiente de staging con IP pública, puertos SMTP, DNS y certificado reales. Ninguna prueba local se usa como sustituto.
+
+### 3. Validación de entregabilidad real
+
+- [ ] Pendiente de pruebas externas autorizadas con buzones propios; sin resultados sobre rebotes asíncronos, reputación o inbox placement.
+
+## Gates ejecutados
+
+- `npm test` → 16/16 aprobadas. Incluye instancias Postry separadas en loopback, STARTTLS, DKIM/SPF/DMARC, DSN duplicado, reintento tras interrupción/reinicio, tenant/domain, webhook HMAC con retry y guard de listener público.
+- `npm run check` → aprobado.
+- `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 41 archivos.
+- `npm ci --ignore-scripts` → instalado desde el lockfile.
+- Node 22.22.2 emite `ExperimentalWarning` por `node:sqlite`.
+
+## Riesgos y pendientes
+
+- La validación SPF implementa un conjunto acotado de mecanismos; macros, algunas extensiones y casos de dominio organizacional DMARC requieren ampliación antes de exposición amplia.
+- No hay rate limiting por IP, política de abuso, DNSBL, escaneo antimalware ni backup/restore verificado.
+- Las pruebas locales no acreditan interoperabilidad pública, reputación ni entregabilidad.
+- La guía de despliegue está en [SMTP_STAGING.md](SMTP_STAGING.md); todavía no se desplegó una instancia pública.

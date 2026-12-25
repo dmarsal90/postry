@@ -1,10 +1,15 @@
-import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
 import { mkdirSync, chmodSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createServer } from 'node:http';
 import { SMTPServer } from 'smtp-server';
 import { simpleParser } from 'mailparser';
+import { sendDirectSmtp, sendSmtp } from './smtp-transport.js';
+import { createMimeMessage } from './mime.js';
+import { evaluateDmarc, evaluateSpf } from './domain-auth.js';
+import { verifyDkim } from './dkim.js';
+import { parseDeliveryStatusReport } from './dsn.js';
 
 const MAX_MESSAGE_BYTES = 1024 * 1024;
 const now = () => new Date().toISOString();
@@ -72,7 +77,19 @@ export class Postry {
         FOREIGN KEY (tenant_id, project_id, message_id) REFERENCES messages(tenant_id, project_id, id) ON DELETE CASCADE);
       CREATE TABLE IF NOT EXISTS inbound_messages (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT NOT NULL,
         envelope_from TEXT, subject TEXT NOT NULL, text_body TEXT NOT NULL, html_body TEXT NOT NULL, raw_mime BLOB NOT NULL, created_at TEXT NOT NULL,
+        status TEXT NOT NULL DEFAULT 'accepted', auth_results_json TEXT NOT NULL DEFAULT '{}',
         FOREIGN KEY (tenant_id, project_id, mailbox_id) REFERENCES mailboxes(tenant_id, project_id, id) ON DELETE CASCADE);
+      CREATE TABLE IF NOT EXISTS delivery_recipients (tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id TEXT NOT NULL, recipient TEXT NOT NULL,
+        status TEXT NOT NULL, response_code INTEGER, attempts INTEGER NOT NULL DEFAULT 0, updated_at TEXT NOT NULL,
+        PRIMARY KEY (tenant_id, project_id, message_id, recipient),
+        FOREIGN KEY (tenant_id, project_id, message_id) REFERENCES messages(tenant_id, project_id, id) ON DELETE CASCADE);
+      CREATE TABLE IF NOT EXISTS delivery_events (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id TEXT,
+        event_type TEXT NOT NULL, payload_json TEXT NOT NULL, status TEXT NOT NULL DEFAULT 'queued', attempts INTEGER NOT NULL DEFAULT 0,
+        available_at TEXT NOT NULL, created_at TEXT NOT NULL, delivered_at TEXT,
+        FOREIGN KEY (tenant_id, project_id) REFERENCES projects(tenant_id, id) ON DELETE CASCADE);
+      CREATE TABLE IF NOT EXISTS dsn_reports (report_hash TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
+        message_id TEXT NOT NULL, recipient TEXT NOT NULL, action TEXT NOT NULL, created_at TEXT NOT NULL,
+        FOREIGN KEY (tenant_id, project_id, message_id) REFERENCES messages(tenant_id, project_id, id) ON DELETE CASCADE);
       INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (1, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
     `);
     const jobColumns = db.prepare('PRAGMA table_info(jobs)').all();
@@ -89,20 +106,48 @@ export class Postry {
         COMMIT;`);
     }
     db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (2, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
-    return new Postry(db, dataDir, { maxPendingJobs: options.queue?.maxPendingJobs ?? 1000 });
+    const inboundColumns = db.prepare('PRAGMA table_info(inbound_messages)').all();
+    if (!inboundColumns.some((column) => column.name === 'status')) db.exec("ALTER TABLE inbound_messages ADD COLUMN status TEXT NOT NULL DEFAULT 'accepted'");
+    if (!inboundColumns.some((column) => column.name === 'auth_results_json')) db.exec("ALTER TABLE inbound_messages ADD COLUMN auth_results_json TEXT NOT NULL DEFAULT '{}'");
+    db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (3, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
+    db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (4, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
+    return new Postry(db, dataDir, { maxPendingJobs: options.queue?.maxPendingJobs ?? 1000, smtpTransport: options.smtpTransport ?? null,
+      webhook: options.webhook ?? null, allowPublicSmtp: options.allowPublicSmtp === true });
   }
 
-  constructor(db, dataDir, { maxPendingJobs }) {
+  constructor(db, dataDir, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp }) {
     if (!Number.isInteger(maxPendingJobs) || maxPendingJobs < 1 || maxPendingJobs > 100_000) throw new RangeError('queue.maxPendingJobs must be an integer from 1 to 100000');
     this.db = db;
     this.dataDir = dataDir;
     this.maxPendingJobs = maxPendingJobs;
+    if (smtpTransport !== null && (!smtpTransport || (!smtpTransport.direct && typeof smtpTransport.host !== 'string'))) throw new TypeError('smtpTransport.host is required unless direct MX delivery is enabled');
+    this.smtpTransport = smtpTransport;
+    if (webhook !== null) {
+      let url;
+      try { url = new URL(webhook?.url); } catch { throw new TypeError('webhook.url is invalid'); }
+      if (url.protocol !== 'http:' || !['127.0.0.1', '::1', 'localhost'].includes(url.hostname) || typeof webhook.secret !== 'string' || webhook.secret.length < 16 ||
+          typeof webhook.tenantId !== 'string' || typeof webhook.projectId !== 'string') {
+        throw new TypeError('local webhook requires an http loopback URL and a secret of at least 16 characters');
+      }
+    }
+    this.webhook = webhook;
+    this.dispatchingEvents = false;
+    this.allowPublicSmtp = allowPublicSmtp;
     this.closed = false;
     this.listeners = new Set();
     this.workers = new Set();
   }
 
   #assertOpen() { if (this.closed) throw new Error('Postry is closed'); }
+
+  #recordEvent({ tenantId, projectId, messageId = null, type, data }) {
+    const createdAt = now();
+    const id = randomUUID();
+    const payload = { id, type, createdAt, data };
+    this.db.prepare(`INSERT INTO delivery_events(id,tenant_id,project_id,message_id,event_type,payload_json,status,attempts,available_at,created_at)
+      VALUES(?,?,?,?,?,?,'queued',0,?,?)`).run(id, tenantId, projectId, messageId, type, JSON.stringify(payload), createdAt, createdAt);
+    return id;
+  }
 
   createTenant({ id = randomUUID(), name }) {
     this.#assertOpen();
@@ -244,8 +289,9 @@ export class Postry {
     }
   }
 
-  completeJob({ jobId, workerId }) {
+  completeJob({ jobId, workerId, deliveryStatus = 'captured_local' }) {
     this.#assertOpen();
+    if (!['captured_local', 'accepted_by_smtp', 'partial_bounce', 'bounced'].includes(deliveryStatus)) throw badRequest('deliveryStatus is invalid');
     const current = now();
     this.db.exec('BEGIN IMMEDIATE');
     try {
@@ -256,13 +302,18 @@ export class Postry {
         this.db.exec('ROLLBACK');
         return false;
       }
-      this.db.prepare('INSERT OR IGNORE INTO local_captures(id,tenant_id,project_id,message_id,to_json,created_at) VALUES(?,?,?,?,?,?)')
-        .run(randomUUID(), job.tenant_id, job.project_id, job.message_id, job.to_json, current);
-      this.db.prepare("UPDATE messages SET status='captured_local' WHERE id=? AND tenant_id=? AND project_id=?")
-        .run(job.message_id, job.tenant_id, job.project_id);
-      const completed = this.db.prepare("UPDATE jobs SET status='completed_local_capture',completed_at=?,lease_owner=NULL,lease_expires_at=NULL,last_error_code=NULL WHERE id=? AND lease_owner=?")
-        .run(current, job.job_id, workerId);
+      if (deliveryStatus === 'captured_local') {
+        this.db.prepare('INSERT OR IGNORE INTO local_captures(id,tenant_id,project_id,message_id,to_json,created_at) VALUES(?,?,?,?,?,?)')
+          .run(randomUUID(), job.tenant_id, job.project_id, job.message_id, job.to_json, current);
+      }
+      this.db.prepare('UPDATE messages SET status=? WHERE id=? AND tenant_id=? AND project_id=?')
+        .run(deliveryStatus, job.message_id, job.tenant_id, job.project_id);
+      const jobStatus = deliveryStatus === 'captured_local' ? 'completed_local_capture' : 'completed_remote_delivery';
+      const completed = this.db.prepare('UPDATE jobs SET status=?,completed_at=?,lease_owner=NULL,lease_expires_at=NULL,last_error_code=NULL WHERE id=? AND lease_owner=?')
+        .run(jobStatus, current, job.job_id, workerId);
       if (completed.changes !== 1) throw new Error('job lease was lost during completion');
+      this.#recordEvent({ tenantId: job.tenant_id, projectId: job.project_id, messageId: job.message_id,
+        type: deliveryStatus === 'captured_local' ? 'message.captured_local' : `message.${deliveryStatus}`, data: { messageId: job.message_id, status: deliveryStatus } });
       this.db.exec('COMMIT');
       return true;
     } catch (error) {
@@ -312,21 +363,139 @@ export class Postry {
     }
   }
 
+  async deliverNext(options = {}) {
+    this.#assertOpen();
+    if (!this.smtpTransport) throw new Error('smtpTransport must be configured to deliver messages');
+    const job = this.claimJob(options);
+    if (!job) return null;
+    for (const recipient of job.message.to) {
+      this.db.prepare(`INSERT OR IGNORE INTO delivery_recipients(tenant_id,project_id,message_id,recipient,status,response_code,attempts,updated_at)
+        VALUES(?,?,?,?,'queued',NULL,0,?)`).run(job.tenantId, job.projectId, job.messageId, recipient, now());
+    }
+    const pendingRecipients = this.db.prepare("SELECT recipient FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND message_id=? AND status='queued' ORDER BY recipient")
+      .all(job.tenantId, job.projectId, job.messageId).map((row) => row.recipient);
+    try {
+      const message = createMimeMessage(job.message, { messageId: job.messageId, dkim: this.smtpTransport.dkim });
+      let result;
+      if (this.smtpTransport.direct) {
+        const accepted = [];
+        const rejected = [];
+        for (const recipient of pendingRecipients) {
+          try {
+            await sendDirectSmtp({ ...this.smtpTransport, sender: job.message.from, recipient, message, envelopeId: job.messageId });
+            accepted.push(recipient);
+          } catch (error) {
+            rejected.push({ recipient, code: error.responseCode ?? (error.retryable === false ? 550 : 451) });
+          }
+        }
+        if (!accepted.length && rejected.length) {
+          throw Object.assign(new Error('all recipients were rejected or temporarily unavailable'), {
+            code: rejected.every((item) => item.code >= 500) ? 'SMTP_PERMANENT_REJECTION' : 'SMTP_TEMPORARY_REJECTION',
+            retryable: rejected.some((item) => item.code < 500), rejected,
+          });
+        }
+        result = { accepted, rejected };
+      } else {
+        result = await sendSmtp({ ...this.smtpTransport, sender: job.message.from, recipients: pendingRecipients, message, envelopeId: job.messageId });
+      }
+      for (const recipient of result.accepted) {
+        this.db.prepare("UPDATE delivery_recipients SET status='accepted',response_code=250,attempts=attempts+1,updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND recipient=?")
+          .run(now(), job.tenantId, job.projectId, job.messageId, recipient);
+        this.#recordEvent({ tenantId: job.tenantId, projectId: job.projectId, messageId: job.messageId, type: 'delivery.accepted', data: { messageId: job.messageId, recipient, responseCode: 250 } });
+      }
+      for (const rejected of result.rejected) {
+        const status = rejected.code >= 500 ? 'bounced' : 'queued';
+        this.db.prepare('UPDATE delivery_recipients SET status=?,response_code=?,attempts=attempts+1,updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND recipient=?')
+          .run(status, rejected.code, now(), job.tenantId, job.projectId, job.messageId, rejected.recipient);
+        this.#recordEvent({ tenantId: job.tenantId, projectId: job.projectId, messageId: job.messageId, type: status === 'bounced' ? 'delivery.bounced' : 'delivery.deferred',
+          data: { messageId: job.messageId, recipient: rejected.recipient, responseCode: rejected.code } });
+      }
+      return this.#finishDeliveryJob(job, result.accepted, result.rejected);
+    } catch (error) {
+      for (const rejected of error.rejected ?? []) {
+        const status = rejected.code >= 500 ? 'bounced' : 'queued';
+        this.db.prepare('UPDATE delivery_recipients SET status=?,response_code=?,attempts=attempts+1,updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND recipient=?')
+          .run(status, rejected.code, now(), job.tenantId, job.projectId, job.messageId, rejected.recipient);
+        this.#recordEvent({ tenantId: job.tenantId, projectId: job.projectId, messageId: job.messageId, type: status === 'bounced' ? 'delivery.bounced' : 'delivery.deferred',
+          data: { messageId: job.messageId, recipient: rejected.recipient, responseCode: rejected.code } });
+      }
+      const retried = this.failJob({
+        jobId: job.id,
+        workerId: job.workerId,
+        errorCode: error.retryable === false ? 'smtp_permanent_failure' : 'smtp_delivery_failure',
+        retryDelayMs: this.smtpTransport.retryDelayMs ?? 1000,
+        maxAttempts: error.retryable === false ? 1 : (this.smtpTransport.maxAttempts ?? 5),
+      });
+      if (!retried) return { id: job.messageId, status: 'lease_lost' };
+      const state = this.db.prepare('SELECT status FROM jobs WHERE id=?').get(job.id)?.status;
+      if (state === 'failed') {
+        this.db.prepare("UPDATE delivery_recipients SET status='bounced',updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND status='queued'")
+          .run(now(), job.tenantId, job.projectId, job.messageId);
+        const acceptedCount = this.db.prepare("SELECT count(*) AS count FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND message_id=? AND status='accepted'")
+          .get(job.tenantId, job.projectId, job.messageId).count;
+        this.db.prepare('UPDATE messages SET status=? WHERE id=? AND tenant_id=? AND project_id=?')
+          .run(acceptedCount ? 'partial_bounce' : 'bounced', job.messageId, job.tenantId, job.projectId);
+        this.#recordEvent({ tenantId: job.tenantId, projectId: job.projectId, messageId: job.messageId, type: 'message.bounced',
+          data: { messageId: job.messageId, code: error.code ?? 'SMTP_DELIVERY_FAILURE' } });
+      }
+      return { id: job.messageId, status: state === 'failed' ? 'bounced' : 'queued', errorCode: error.code ?? 'SMTP_DELIVERY_FAILURE' };
+    }
+  }
+
+  #finishDeliveryJob(job, accepted, rejected) {
+    const pending = this.db.prepare("SELECT count(*) AS count FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND message_id=? AND status='queued'")
+      .get(job.tenantId, job.projectId, job.messageId).count;
+    if (pending) {
+      const retried = this.failJob({ jobId: job.id, workerId: job.workerId, errorCode: 'smtp_recipient_deferred',
+        retryDelayMs: this.smtpTransport.retryDelayMs ?? 1000, maxAttempts: this.smtpTransport.maxAttempts ?? 5 });
+      if (!retried) return { id: job.messageId, status: 'lease_lost', accepted, rejected };
+      const state = this.db.prepare('SELECT status FROM jobs WHERE id=?').get(job.id)?.status;
+      if (state === 'failed') {
+        this.db.prepare("UPDATE delivery_recipients SET status='bounced',updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND status='queued'")
+          .run(now(), job.tenantId, job.projectId, job.messageId);
+        const acceptedCount = this.db.prepare("SELECT count(*) AS count FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND message_id=? AND status='accepted'")
+          .get(job.tenantId, job.projectId, job.messageId).count;
+        this.db.prepare('UPDATE messages SET status=? WHERE id=? AND tenant_id=? AND project_id=?')
+          .run(acceptedCount ? 'partial_bounce' : 'bounced', job.messageId, job.tenantId, job.projectId);
+        this.#recordEvent({ tenantId: job.tenantId, projectId: job.projectId, messageId: job.messageId, type: 'message.bounced', data: { messageId: job.messageId } });
+        return { id: job.messageId, status: acceptedCount ? 'partial_bounce' : 'bounced', accepted, rejected };
+      }
+      return { id: job.messageId, status: 'queued', accepted, rejected };
+    }
+    const bouncedCount = this.db.prepare("SELECT count(*) AS count FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND message_id=? AND status='bounced'")
+      .get(job.tenantId, job.projectId, job.messageId).count;
+    const acceptedCount = this.db.prepare("SELECT count(*) AS count FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND message_id=? AND status='accepted'")
+      .get(job.tenantId, job.projectId, job.messageId).count;
+    const deliveryStatus = bouncedCount ? (acceptedCount ? 'partial_bounce' : 'bounced') : 'accepted_by_smtp';
+    const completed = this.completeJob({ jobId: job.id, workerId: job.workerId, deliveryStatus });
+    return { id: job.messageId, status: completed ? deliveryStatus : 'lease_lost', accepted, rejected };
+  }
+
   startWorker({ workerId = randomUUID(), pollIntervalMs = 250, leaseMs = 30_000, onError = () => {} } = {}) {
     this.#assertOpen();
     if (!Number.isInteger(pollIntervalMs) || pollIntervalMs < 10 || pollIntervalMs > 60_000) throw badRequest('pollIntervalMs is invalid');
     let stopped = false;
     let timer;
+    let inFlight = null;
     const worker = { close: () => {
       stopped = true;
       clearTimeout(timer);
       this.workers.delete(worker);
+      return inFlight ?? Promise.resolve();
     } };
-    const tick = () => {
+    const tick = async () => {
       if (stopped || this.closed) return;
-      try { this.processNext({ workerId, leaseMs }); } catch (error) {
+      inFlight = (async () => {
+      try {
+        if (this.smtpTransport) await this.deliverNext({ workerId, leaseMs });
+        else this.processNext({ workerId, leaseMs });
+        await this.dispatchEvents();
+      } catch (error) {
         try { onError({ code: /^[A-Z0-9_]{1,50}$/.test(error.code ?? '') ? error.code : 'worker_error' }); } catch { /* observers must not crash the worker */ }
       }
+      })();
+      await inFlight;
+      inFlight = null;
       if (!stopped && !this.closed) timer = setTimeout(tick, pollIntervalMs);
     };
     this.workers.add(worker);
@@ -342,6 +511,88 @@ export class Postry {
       .all(owner.tenant_id, owner.project_id).map((row) => [row.status, row.count]));
   }
 
+  listEvents({ apiKey, limit = 50 } = {}) {
+    this.#assertOpen();
+    const owner = this.#authenticate(apiKey);
+    if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw badRequest('limit must be an integer from 1 to 100');
+    return this.db.prepare(`SELECT id,event_type AS type,payload_json AS payload,status,attempts,created_at AS createdAt,delivered_at AS deliveredAt
+      FROM delivery_events WHERE tenant_id=? AND project_id=? ORDER BY created_at DESC LIMIT ?`)
+      .all(owner.tenant_id, owner.project_id, limit).map((row) => ({ ...row, payload: JSON.parse(row.payload) }));
+  }
+
+  async dispatchEvents({ limit = 20, nowMs = Date.now() } = {}) {
+    this.#assertOpen();
+    if (!this.webhook) return 0;
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw badRequest('limit must be an integer from 1 to 100');
+    if (this.dispatchingEvents) return 0;
+    this.dispatchingEvents = true;
+    try {
+    const due = new Date(nowMs).toISOString();
+    const events = this.db.prepare("SELECT id,payload_json,attempts FROM delivery_events WHERE tenant_id=? AND project_id=? AND status='queued' AND available_at<=? ORDER BY created_at LIMIT ?")
+      .all(this.webhook.tenantId, this.webhook.projectId, due, limit);
+    let delivered = 0;
+    for (const event of events) {
+      const body = event.payload_json;
+      const signature = createHmac('sha256', this.webhook.secret).update(body).digest('hex');
+      let ok = false;
+      try {
+        const response = await fetch(this.webhook.url, { method: 'POST', redirect: 'error', headers: {
+          'content-type': 'application/json', 'x-postry-event-id': event.id, 'x-postry-signature': `sha256=${signature}`,
+        }, body, signal: AbortSignal.timeout(5000) });
+        ok = response.ok;
+      } catch { /* delivery outcome is persisted below without exposing endpoint details */ }
+      const attempts = event.attempts + 1;
+      if (ok) {
+        this.db.prepare("UPDATE delivery_events SET status='sent',attempts=?,delivered_at=? WHERE id=? AND status='queued'")
+          .run(attempts, now(), event.id);
+        delivered += 1;
+      } else {
+        const exhausted = attempts >= (this.webhook.maxAttempts ?? 5);
+        const delay = Math.min(3_600_000, 1000 * (2 ** Math.min(attempts - 1, 12)));
+        this.db.prepare('UPDATE delivery_events SET status=?,attempts=?,available_at=? WHERE id=? AND status=\'queued\'')
+          .run(exhausted ? 'failed' : 'queued', attempts, new Date(nowMs + delay).toISOString(), event.id);
+      }
+    }
+    return delivered;
+    } finally {
+      this.dispatchingEvents = false;
+    }
+  }
+
+  #applyDsn(report, tenantId, projectId) {
+    if (!report) return;
+    const message = this.db.prepare('SELECT id FROM messages WHERE id=? AND tenant_id=? AND project_id=?').get(report.messageId, tenantId, projectId);
+    if (!message) return;
+    const recipient = this.db.prepare('SELECT status FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND message_id=? AND lower(recipient)=?')
+      .get(tenantId, projectId, report.messageId, report.recipient);
+    if (!recipient) return;
+    const reportHash = createHash('sha256').update(JSON.stringify(report)).digest('hex');
+    const inserted = this.db.prepare('INSERT OR IGNORE INTO dsn_reports(report_hash,tenant_id,project_id,message_id,recipient,action,created_at) VALUES(?,?,?,?,?,?,?)')
+      .run(reportHash, tenantId, projectId, report.messageId, report.recipient, report.action, now());
+    if (inserted.changes !== 1) return;
+    if (report.action === 'failed') {
+      this.db.prepare("UPDATE delivery_recipients SET status='bounced',response_code=?,updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND lower(recipient)=?")
+        .run(report.responseCode, now(), tenantId, projectId, report.messageId, report.recipient);
+      const remaining = this.db.prepare("SELECT count(*) AS count FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND message_id=? AND status='accepted'")
+        .get(tenantId, projectId, report.messageId).count;
+      this.db.prepare('UPDATE messages SET status=? WHERE id=? AND tenant_id=? AND project_id=?')
+        .run(remaining ? 'partial_bounce' : 'bounced', report.messageId, tenantId, projectId);
+      this.#recordEvent({ tenantId, projectId, messageId: report.messageId, type: 'delivery.bounced',
+        data: { messageId: report.messageId, recipient: report.recipient, responseCode: report.responseCode, dsnStatus: report.status } });
+    } else if (report.action === 'delayed') {
+      this.#recordEvent({ tenantId, projectId, messageId: report.messageId, type: 'delivery.delayed',
+        data: { messageId: report.messageId, recipient: report.recipient, dsnStatus: report.status } });
+    } else if (report.action === 'delivered') {
+      this.db.prepare("UPDATE delivery_recipients SET status='delivered_to_remote',response_code=?,updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND lower(recipient)=?")
+        .run(report.responseCode, now(), tenantId, projectId, report.messageId, report.recipient);
+      this.db.prepare("UPDATE messages SET status='delivered_to_remote' WHERE id=? AND tenant_id=? AND project_id=? AND NOT EXISTS (SELECT 1 FROM delivery_recipients WHERE message_id=? AND status NOT IN ('delivered_to_remote','bounced'))")
+        .run(report.messageId, tenantId, projectId, report.messageId);
+      this.#recordEvent({ tenantId, projectId, messageId: report.messageId, type: 'delivery.confirmed_by_dsn',
+        data: { messageId: report.messageId, recipient: report.recipient, dsnStatus: report.status } });
+    }
+  }
+
   listMailboxMessages({ apiKey, mailboxId, limit = 50 } = {}) {
     this.#assertOpen();
     const owner = this.#authenticate(apiKey);
@@ -349,8 +600,9 @@ export class Postry {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw badRequest('limit must be an integer from 1 to 100');
     const mailbox = this.db.prepare('SELECT id FROM mailboxes WHERE id=? AND tenant_id=? AND project_id=?').get(mailboxId, owner.tenant_id, owner.project_id);
     if (!mailbox) throw Object.assign(new Error('mailbox not found'), { statusCode: 404 });
-    return this.db.prepare('SELECT id,envelope_from AS "from",subject,text_body AS text,html_body AS html,created_at AS createdAt FROM inbound_messages WHERE mailbox_id=? AND tenant_id=? AND project_id=? ORDER BY created_at DESC LIMIT ?')
-      .all(mailboxId, owner.tenant_id, owner.project_id, limit);
+    return this.db.prepare('SELECT id,envelope_from AS "from",subject,text_body AS text,html_body AS html,status,auth_results_json AS authResultsJson,created_at AS createdAt FROM inbound_messages WHERE mailbox_id=? AND tenant_id=? AND project_id=? ORDER BY created_at DESC LIMIT ?')
+      .all(mailboxId, owner.tenant_id, owner.project_id, limit)
+      .map((row) => ({ ...row, authResults: JSON.parse(row.authResultsJson), authResultsJson: undefined }));
   }
 
   listMessages({ apiKey, limit = 50 } = {}) {
@@ -377,6 +629,17 @@ export class Postry {
           const auth = req.headers.authorization ?? '';
           const apiKey = auth.startsWith('Bearer ') ? auth.slice(7) : undefined;
           return sendJson(200, { data: this.queueStats({ apiKey }) });
+        } catch (error) {
+          const status = error.statusCode ?? 500;
+          return sendJson(status, { error: { code: status === 401 ? 'unauthorized' : 'request_failed', message: status === 500 ? 'internal error' : error.message }, requestId });
+        }
+      }
+      if (req.method === 'GET' && req.url?.startsWith('/api/v1/events')) {
+        try {
+          const auth = req.headers.authorization ?? '';
+          const apiKey = auth.startsWith('Bearer ') ? auth.slice(7) : undefined;
+          const url = new URL(req.url, 'http://127.0.0.1');
+          return sendJson(200, { data: this.listEvents({ apiKey, limit: Number(url.searchParams.get('limit') ?? 50) }) });
         } catch (error) {
           const status = error.statusCode ?? 500;
           return sendJson(status, { error: { code: status === 401 ? 'unauthorized' : 'request_failed', message: status === 500 ? 'internal error' : error.message }, requestId });
@@ -472,27 +735,34 @@ export class Postry {
     });
   }
 
-  listenSmtp({ host = '127.0.0.1', port = 0, maxMessageBytes = MAX_MESSAGE_BYTES, onError = () => {} } = {}) {
+  listenSmtp({ host = '127.0.0.1', port = 0, maxMessageBytes = MAX_MESSAGE_BYTES, key, cert, requireTls = false, domainAuth = {}, onError = () => {} } = {}) {
     this.#assertOpen();
-    if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('SMTP test receiver can only bind to loopback in this release');
+    const loopback = ['127.0.0.1', '::1', 'localhost'].includes(host);
+    if (!loopback && !this.allowPublicSmtp) throw new Error('public SMTP listener requires allowPublicSmtp: true');
+    if (!loopback && (!key || !cert || !domainAuth.verifySpf || !domainAuth.verifyDmarc)) {
+      throw new Error('public SMTP listener requires TLS and SPF/DMARC validation');
+    }
     if (!Number.isInteger(maxMessageBytes) || maxMessageBytes < 1024 || maxMessageBytes > 10 * 1024 * 1024) throw badRequest('maxMessageBytes must be from 1024 to 10485760');
+    if ((key && !cert) || (!key && cert)) throw badRequest('SMTP TLS requires both key and cert');
     const smtp = new SMTPServer({
       name: 'localhost',
+      ...(key && cert ? { key, cert } : {}),
       secure: false,
       authOptional: true,
       disabledCommands: ['AUTH'],
-      hideSTARTTLS: true,
+      hideSTARTTLS: !key || !cert,
       size: maxMessageBytes,
       maxClients: 20,
       disableReverseLookup: true,
       logger: false,
       onConnect: (session, callback) => {
-        if (!['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(session.remoteAddress)) {
+        if (!this.allowPublicSmtp && !['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(session.remoteAddress)) {
           return callback(Object.assign(new Error('local receiver only'), { responseCode: 554 }));
         }
         callback();
       },
       onRcptTo: (address, _session, callback) => {
+        if (requireTls && !_session.secure) return callback(Object.assign(new Error('TLS is required'), { responseCode: 530 }));
         try {
           const mailboxes = this.db.prepare('SELECT id FROM mailboxes WHERE lower(address)=? LIMIT 2').all(address.address.toLowerCase());
           if (mailboxes.length !== 1) return callback(Object.assign(new Error('recipient not accepted'), { responseCode: 550 }));
@@ -500,6 +770,12 @@ export class Postry {
         } catch {
           callback(Object.assign(new Error('temporary storage error'), { responseCode: 451 }));
         }
+      },
+      onMailFrom: (address, session, callback) => {
+        if (!domainAuth.verifySpf) return callback();
+        void evaluateSpf({ ip: session.remoteAddress, mailFrom: address.address, helo: session.hostNameAppearsAs, resolver: domainAuth.resolver })
+          .then((result) => { session.postrySpf = result; callback(); })
+          .catch(() => { session.postrySpf = { result: 'temperror', domain: address.address.split('@').at(-1) }; callback(); });
       },
       onData: (stream, session, callback) => {
         const chunks = [];
@@ -523,17 +799,33 @@ export class Postry {
           if (callbackUsed) return;
           if (oversized || stream.sizeExceeded) return finish(Object.assign(new Error('message too large'), { responseCode: 552 }));
           const raw = Buffer.concat(chunks);
-          void simpleParser(raw).then((parsed) => {
+          void simpleParser(raw).then(async (parsed) => {
+            const fromAddress = parsed.from?.value?.[0]?.address ?? '';
+            const fromDomain = fromAddress.split('@').at(-1)?.toLowerCase() ?? '';
+            const envelopeDomain = session.envelope.mailFrom?.address?.split('@').at(-1)?.toLowerCase() ?? '';
+            const authResults = { spf: session.postrySpf ?? { result: 'none' }, dkim: [], dmarc: { result: 'none', policy: 'none' } };
+            if (domainAuth.verifyDmarc && fromDomain) {
+              authResults.dkim = [await verifyDkim(raw.toString('utf8'), { resolveTxt: domainAuth.resolver?.resolveTxt })];
+              authResults.dmarc = await evaluateDmarc({ fromDomain, envelopeDomain, spfResult: authResults.spf,
+                dkimResults: authResults.dkim, resolver: domainAuth.resolver, organizationalDomain: domainAuth.organizationalDomain });
+              if (authResults.dmarc.policy === 'reject' && authResults.dmarc.result !== 'pass') {
+                return finish(Object.assign(new Error('message rejected by DMARC policy'), { responseCode: 550 }));
+              }
+            }
+            const status = authResults.dmarc.policy === 'quarantine' && authResults.dmarc.result !== 'pass' ? 'quarantined' : 'accepted';
             const recipients = session.envelope.rcptTo.map((recipient) => recipient.address.toLowerCase());
             this.db.exec('BEGIN IMMEDIATE');
             try {
-              const store = this.db.prepare(`INSERT INTO inbound_messages(id,tenant_id,project_id,mailbox_id,envelope_from,subject,text_body,html_body,raw_mime,created_at)
-                VALUES(?,?,?,?,?,?,?,?,?,?)`);
+              const store = this.db.prepare(`INSERT INTO inbound_messages(id,tenant_id,project_id,mailbox_id,envelope_from,subject,text_body,html_body,raw_mime,created_at,status,auth_results_json)
+                VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`);
               for (const recipient of recipients) {
                 const mailbox = this.db.prepare('SELECT id,tenant_id,project_id FROM mailboxes WHERE lower(address)=?').get(recipient);
                 if (!mailbox) throw Object.assign(new Error('recipient no longer exists'), { responseCode: 451 });
                 store.run(randomUUID(), mailbox.tenant_id, mailbox.project_id, mailbox.id, session.envelope.mailFrom?.address ?? null,
-                  parsed.subject ?? '', parsed.text ?? '', typeof parsed.html === 'string' ? parsed.html : '', raw, now());
+                  parsed.subject ?? '', parsed.text ?? '', typeof parsed.html === 'string' ? parsed.html : '', raw, now(), status, JSON.stringify(authResults));
+                this.#applyDsn(parseDeliveryStatusReport(raw.toString('utf8')), mailbox.tenant_id, mailbox.project_id);
+                this.#recordEvent({ tenantId: mailbox.tenant_id, projectId: mailbox.project_id, type: 'inbound.received',
+                  data: { mailboxId: mailbox.id, recipient, status, authResults } });
               }
               this.db.exec('COMMIT');
               finish(null, 'Message stored locally');
@@ -572,7 +864,7 @@ export class Postry {
   async close() {
     if (this.closed) return;
     this.closed = true;
-    for (const worker of [...this.workers]) worker.close();
+    await Promise.all([...this.workers].map((worker) => worker.close()));
     await Promise.all([...this.listeners].map((listenerClose) => listenerClose()));
     this.listeners.clear();
     this.db.close();

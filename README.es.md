@@ -24,9 +24,13 @@ console.log(message.id, capture.status);
 await mail.close();
 ```
 
-`createApiKey` devuelve el secreto una sola vez. Guárdalo de forma segura. La captura local almacena mensajes acotados de texto/HTML en SQLite; adjuntos, SMTP público, autenticación multiusuario y cifrado de claves para producción aún no están implementados.
+`createApiKey` devuelve el secreto una sola vez. Guárdalo de forma segura. La captura local almacena mensajes acotados de texto/HTML en SQLite. El listener SMTP público requiere habilitación explícita, TLS y validación SPF/DMARC. El transporte propio resuelve MX y firma DKIM cuando se configura. No se ha validado interoperabilidad pública ni entregabilidad real.
 
 `postry start` inicia la API REST en `127.0.0.1:3000`, el receptor SMTP local en `127.0.0.1:2525` y el worker. El receptor acepta solo buzones configurados con dirección globalmente única y persiste MIME antes de responder `250`. No tiene modo de listener público.
+
+`postry domain-check ejemplo.com --dkim-selector mail` consulta MX, SPF, DMARC y los selectores DKIM indicados cuando se ejecuta de forma explícita. La recepción SMTP puede validar SPF, DKIM y DMARC; el envío SMTP directo firma con DKIM cuando se configura.
+
+Consulta los criterios separados de aceptación en [el plan de implementación](docs/IMPLEMENTATION_PLAN.md) y la [guía de staging SMTP](docs/SMTP_STAGING.md).
 
 ## Desarrollo
 

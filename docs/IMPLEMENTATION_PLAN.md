@@ -19,9 +19,17 @@
 
 **Salida:** flujo local E2E repetible con captura, worker de cola durable y receptor SMTP de prueba loopback. Adjuntos/BlobStorage separado, cifrado en reposo y auth de usuarios quedan explícitamente fuera hasta implementarse.
 
-## Fase 2 — SMTP de Internet
+## Fase 2 — SMTP propio y autenticación de dominio
 
-Entrada/salida SMTP, DNS y autenticación de dominio solo con pruebas de protocolo local primero. No activar listeners públicos por defecto. Gate: sin open relay, recepción durable antes de 250 y evidencia de infraestructura en entorno autorizado.
+Postry implementa su receptor SMTP entrante y su transporte SMTP saliente. El envío directo resuelve MX; no depende de una plataforma relay. El listener público requiere habilitación explícita, TLS y validación SPF/DMARC. Por defecto, los listeners siguen ligados a loopback.
+
+### Criterios de aceptación
+
+1. **Validación funcional local:** pruebas de integración entre instancias independientes de Postry para SMTP entrante y saliente, STARTTLS, firma/verificación DKIM, SPF/DMARC, rebotes 5xx, reintentos 4xx e interrupciones, persistencia/reinicio, prevención de open relay, aislamiento tenant/proyecto y eventos/webhooks firmados.
+2. **Validación de interoperabilidad pública:** comprobar resolución MX, conexiones desde Internet, TLS/certificados, puertos y comportamiento entre MTAs con un staging bajo dominio controlado. Pendiente hasta disponer de infraestructura compatible.
+3. **Validación de entregabilidad real:** comprobar aceptación remota, rebotes asíncronos, autenticación alineada, reputación e inbox placement con destinatarios de prueba autorizados. Pendiente hasta realizar pruebas externas; el gate local no lo acredita.
+
+Las categorías 2 y 3 no bloquean el comienzo de fases posteriores. Su estado pendiente no se presentará como interoperabilidad ni entregabilidad pública verificada.
 
 ## Fase 3 — Buzones y proveedores
 
