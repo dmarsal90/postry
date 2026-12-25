@@ -4,13 +4,13 @@ Actualizado: 2026-12-25
 
 ## Checkpoint
 
-Repositorio inicialmente vacío. Se creó el árbol inicial en `feat/postry-engine-v0` como objetivo, pero `.git` no permite escrituras: `git switch -c feat/postry-engine-v0` informó `Read-only file system` y el checkout sigue en `master`. El registro npm no resolvió DNS (`EAI_AGAIN`), así que se evita añadir dependencias no descargables. No se modificó ni borró contenido preexistente.
+Repositorio inicialmente vacío. La primera escritura de `.git` falló por permisos; tras autorizar la ampliación restringida se creó `feat/postry-engine-v0` y el commit inicial `6a3ba5e`. No se sobrescribió contenido previo. El registro npm no resolvió DNS (`EAI_AGAIN`), así que se evita añadir dependencias no descargables.
 
 ## GitHub y CI
 
 - Se añadió `.github/workflows/ci.yml`: pull requests y push a `main`, Node 22/24/26, `npm ci`, sintaxis, suite y empaquetado; acciones referenciadas por SHA.
 - Localmente, `npm ci --ignore-scripts --offline`, `npm test` (5/5), `npm run check` y `npm pack --dry-run` pasan con caché npm temporal y loopback permitido.
-- CI alojado aún no ejecutado: no existe un repo remoto Postry entre los accesibles. La integración GitHub disponible permite lectura, pero no creación de repositorios. `gh auth status` informa que la credencial local está inválida. No se creó repo, rama remota ni PR.
+- CI alojado aún no ejecutado: `dmarsal90/postry` responde 404 y no existe un repo remoto Postry accesible. La integración GitHub disponible permite lectura, pero no creación de repositorios. `gh auth status` informa que la credencial local está inválida. No se creó repo, rama remota ni PR.
 - Para seguir, reautenticar la CLI con `gh auth login -h github.com`; después se podrá crear `dmarsal90/postry` como público, publicar la rama inicial y abrir PR. El merge esperará al CI alojado verde.
 
 ## Fase 0
@@ -41,7 +41,9 @@ Repositorio inicialmente vacío. Se creó el árbol inicial en `feat/postry-engi
 - `pnpm --version` → `12.11.2`
 - Import de `node:sqlite` con memoria → disponible; Node emitió `ExperimentalWarning`.
 - `npm view typescript version --fetch-retries=0 --fetch-timeout=20000` → `EAI_AGAIN registry.npmjs.org`.
-- `git switch -c feat/postry-engine-v0` → falló al crear `.git/HEAD.lock` por filesystem de solo lectura; rama actual `master`.
+- `git switch -c feat/postry-engine-v0` → creó la rama después de permitir escritura limitada en `.git`.
+- `git commit -m "feat: bootstrap Postry local mail engine"` → commit inicial `6a3ba5e`.
+- GitHub `GET dmarsal90/postry` → 404; GitHub CLI credencial local inválida.
 - Workflow CI agregado, pero sin ejecución alojada porque aún no hay repositorio remoto accesible ni credencial CLI válida.
 - `npm test` (con loopback permitido) → 5/5 pass; duración observada 221 ms.
 - `npm run check` → exit 0.
