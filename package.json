@@ -1,0 +1,19 @@
+{
+  "name": "postry",
+  "version": "0.1.0",
+  "description": "Local-first universal mail engine for Node.js",
+  "type": "module",
+  "engines": { "node": ">=22.13.0" },
+  "exports": {
+    ".": "./src/index.js",
+    "./client": "./src/client.js"
+  },
+  "bin": { "postry": "./bin/postry.js" },
+  "scripts": {
+    "test": "node --test",
+    "check": "node --check src/index.js && node --check src/client.js && node --check bin/postry.js && node --check test/postry.test.js",
+    "pack:check": "npm pack --dry-run"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}

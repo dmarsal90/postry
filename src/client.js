@@ -1,0 +1,41 @@
+export class PostryClient {
+  constructor({ baseUrl = 'http://127.0.0.1:3000', apiKey, fetchImpl = fetch, timeoutMs = 10_000 } = {}) {
+    if (typeof apiKey !== 'string' || !apiKey) throw new TypeError('apiKey is required');
+    const url = new URL(baseUrl);
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', '::1', 'localhost'].includes(url.hostname))) {
+      throw new TypeError('HTTP is allowed only for loopback; use HTTPS for remote API');
+    }
+    this.baseUrl = url;
+    this.apiKey = apiKey;
+    this.fetchImpl = fetchImpl;
+    this.timeoutMs = timeoutMs;
+  }
+
+  async #request(path, options = {}) {
+    const response = await this.fetchImpl(new URL(path, this.baseUrl), {
+      ...options,
+      headers: { authorization: `Bearer ${this.apiKey}`, ...(options.headers ?? {}) },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    const body = await response.json();
+    if (!response.ok) {
+      const error = new Error(body?.error?.message ?? `HTTP ${response.status}`);
+      error.status = response.status;
+      error.code = body?.error?.code;
+      throw error;
+    }
+    return body;
+  }
+
+  send(message, { idempotencyKey } = {}) {
+    return this.#request('/api/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {}) },
+      body: JSON.stringify(message),
+    });
+  }
+
+  listMessages({ limit = 50 } = {}) {
+    return this.#request(`/api/v1/messages?limit=${encodeURIComponent(limit)}`);
+  }
+}
