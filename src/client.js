@@ -54,4 +54,8 @@ export class PostryClient {
   queueStats() {
     return this.#request('/api/v1/queue');
   }
+
+  listEvents({ limit = 50 } = {}) {
+    return this.#request(`/api/v1/events?limit=${encodeURIComponent(limit)}`);
+  }
 }

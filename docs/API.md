@@ -1,5 +1,9 @@
 # API REST v1 (implementación inicial)
 
+## Diagnóstico DNS de dominio
+
+`postry domain-check <dominio>` consulta explícitamente registros MX, SPF y DMARC en DNS y muestra presencia, ausencia o error temporal. Se pueden indicar selectores DKIM con `--dkim-selector SELECTOR` (repetible). No escucha puertos ni envía correo. La comprobación solo mira presencia de registros; no valida claves, políticas completas ni demuestra aceptación SMTP o entrega.
+
 Solo se escucha en loopback y no usa TLS local. La clave se envía como `Authorization: Bearer …`.
 
 | Método y ruta | Acceso | Respuesta |
@@ -10,9 +14,10 @@ Solo se escucha en loopback y no usa TLS local. La clave se envía como `Authori
 | `POST /api/v1/mailboxes` | API key | 201 con mailbox del proyecto de la clave |
 | `GET /api/v1/mailboxes/:id/messages?limit=50` | API key | mensajes MIME parseados del buzón dentro del proyecto de la clave |
 | `GET /api/v1/queue` | API key | conteos por estado para el proyecto de la clave |
+| `GET /api/v1/events?limit=50` | API key | eventos de entrega/recepción del proyecto de la clave |
 
 Send acepta `from`, `to`, `subject`, `text` o `html`, y `idempotencyKey`. También acepta `Idempotency-Key`. Límite actual: 1 MiB por contenido, 100 destinatarios. Conflicto 409 si la misma clave idempotente se reutiliza con payload distinto. Los errores usan `{ error: { code, message }, requestId }`.
 
-La respuesta significa que el mensaje y el job se confirmaron en SQLite. El worker local cambia el estado a `captured_local`; nunca significa aceptación por SMTP remoto ni entrega a inbox.
+La respuesta significa que el mensaje y el job se confirmaron en SQLite. Sin `smtpTransport`, el worker local captura como `captured_local`. Con `smtpTransport.direct: true`, el transporte propio resuelve MX; `accepted_by_smtp` significa que el MX remoto aceptó el mensaje, no que llegó a inbox.
 
-El receptor SMTP de prueba no es HTTP. Se inicia solo por llamada explícita a `listenSmtp()` o mediante `postry start`, siempre ligado a loopback, sin AUTH ni STARTTLS y con RCPT limitado a direcciones de buzón configuradas sin ambigüedad. En el listener de prueba, `250` se responde después del commit del MIME entrante.
+El receptor SMTP se inicia solo por llamada explícita a `listenSmtp()`. Por defecto se liga a loopback; puede anunciar STARTTLS si recibe `key` y `cert`. Una instancia pública requiere `allowPublicSmtp: true`, TLS, validadores SPF/DMARC y RCPT limitado a direcciones de buzón configuradas sin ambigüedad. `250` se responde después del commit del MIME entrante. La entrega SMTP saliente y los eventos quedan en SQLite; `GET /api/v1/events` deriva tenant/proyecto de la API key. El webhook de este incremento es de loopback, HMAC y scope de tenant/proyecto.

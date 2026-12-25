@@ -5,7 +5,7 @@ Fecha de evaluación de este documento: 2026-12-25. Referencia indicada por el p
 | Área | Postry actual | Referencia Nextmail | Evidencia |
 |---|---|---|---|
 | Captura local | SQLite y API loopback implementados/testeados | no verificado | pruebas Postry locales |
-| SMTP público y recepción | no implementados | no verificado | fuera de alcance actual |
+| SMTP propio y recepción | funcional local: SMTP/STARTTLS, directo por MX y auth de dominio | interoperabilidad pública y entregabilidad real pendientes | staging requerido |
 | Inbox/drafts/roles | no implementados | no verificado | backlog |
 | Rendimiento/entregabilidad | no medidos | no verificado | sin benchmark ni envío real |
 

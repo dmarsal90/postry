@@ -2,9 +2,9 @@
 
 | Evidencia | Ruta/artefacto | Resultado conocido | Alcance |
 |---|---|---|---|
-| Unit/integration local | `npm test` | 10/10 pasan con loopback permitido | migración, SQLite, queue lease/retry, SMTP local, claves, API, aislamiento, reinicio |
-| Parseo JS | `npm run check` | pasa | runtime, cliente, CLI y test; solo sintaxis |
-| Empaquetado | `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` | pasa, 34 archivos listados | dry-run, no publicación; caché predeterminado read-only |
+| Unit/integration local | `npm test` | 16/16 aprobadas | migración, SQLite, SMTP entre instancias, STARTTLS, DKIM/SPF/DMARC, DSN, retry/restart, open relay, tenant/domain y webhooks |
+| Parseo JS | `npm run check` | pasa | runtime, cliente, CLI, módulos SMTP/auth y tests |
+| Empaquetado | `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` | pasa, 41 archivos | dry-run, no publicación; caché predeterminado read-only |
 | Instalación tarball | `/tmp/postry-0.1.0.tgz` en prefijo limpio offline | instala 16 paquetes; flujo `queued → captured_local` | Node 22.22.2 |
 | npm audit | `npm audit --audit-level=high` | 0 vulnerabilidades | advisories consultados en registro npm |
 | SBOM | `npm sbom --sbom-format=cyclonedx` | CycloneDX 1.5, 15 componentes | generación local; artifact workflow pendiente de PR #2 |

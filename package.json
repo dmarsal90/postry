@@ -8,14 +8,15 @@
   },
   "exports": {
     ".": "./src/index.js",
-    "./client": "./src/client.js"
+    "./client": "./src/client.js",
+    "./dkim": "./src/dkim.js"
   },
   "bin": {
     "postry": "./bin/postry.js"
   },
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/index.js && node --check src/client.js && node --check bin/postry.js && node --check test/postry.test.js",
+    "check": "node --check src/index.js && node --check src/client.js && node --check src/domain-diagnostics.js && node --check src/domain-auth.js && node --check src/dkim.js && node --check src/dsn.js && node --check src/mime.js && node --check src/smtp-transport.js && node --check bin/postry.js && node --check test/postry.test.js",
     "pack:check": "npm pack --dry-run"
   },
   "license": "UNLICENSED",
@@ -23,8 +24,5 @@
   "dependencies": {
     "mailparser": "3.15.12",
     "smtp-server": "3.23.2"
-  },
-  "devDependencies": {
-    "nodemailer": "11.2.0"
   }
 }

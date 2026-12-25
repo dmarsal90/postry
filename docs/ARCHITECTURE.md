@@ -13,9 +13,14 @@ flowchart TB
   SQLite --> Queue[Jobs con leases]
   Queue --> Worker[Worker local]
   Worker --> Capture[Captura local]
-  SMTPClient[Cliente SMTP de prueba] --> SMTP[Listener SMTP loopback]
+  Worker --> DirectSMTP[Transporte SMTP Postry: MX + STARTTLS]
+  DirectSMTP --> RemoteSMTP[MX remoto]
+  DKIM[DKIM signer] --> DirectSMTP
+  SMTPClient[Instancia Postry independiente] --> SMTP[Listener SMTP entrante]
   SMTP --> MimeParser[MailParser]
+  SMTP --> DomainAuth[SPF / DKIM / DMARC]
   MimeParser --> SQLite
+  SQLite --> Events[Outbox de eventos y webhooks]
 ```
 
-No hay listener activo al importar el paquete. REST y SMTP se inician por llamada explícita y se ligan a loopback.
+No hay listener activo al importar el paquete. REST siempre queda en loopback. SMTP se inicia por llamada explícita y queda en loopback por defecto; un listener público requiere habilitación expresa, certificado TLS y validación SPF/DMARC. La categoría pública sigue pendiente de staging.

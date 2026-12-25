@@ -9,7 +9,7 @@ El entorno disponible tiene Node.js 22.22.2. Node documenta `node:sqlite`, pero 
 
 ## Decisión
 
-El core local usa ESM JavaScript y `node:sqlite`. El paquete exige Node >=22.13.0. Para protocolos de correo se fijan `smtp-server` y `mailparser`; `nodemailer` queda como dependencia de desarrollo para cliente de prueba. La advertencia experimental en Node 22 es una limitación explícita y la decisión debe revisarse antes de release. La persistencia queda detrás de la fachada `Postry` para permitir migración posterior.
+El core usa ESM JavaScript y `node:sqlite`. El paquete exige Node >=22.13.0. `smtp-server` implementa el servidor entrante, `mailparser` analiza MIME y el transporte saliente propio usa `node:net`, `node:tls` y DNS nativos; DKIM usa `node:crypto`. No se usa Nodemailer para el transporte. La advertencia experimental en Node 22 es una limitación explícita y debe revisarse antes de release. La persistencia queda detrás de la fachada `Postry` para permitir migración posterior.
 
 ## Consecuencias
 
