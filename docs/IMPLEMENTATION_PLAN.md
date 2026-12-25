@@ -1,0 +1,50 @@
+# Plan de implementación
+
+## Fase 0 — Fundaciones
+
+1. Registrar toolchain y decisión de runtime/SQLite en ADR.
+2. Crear estructura, instrucciones, documentación de producto/técnica, límites de seguridad y plan de pruebas.
+3. Preparar empaquetado reproducible sin dependencias de runtime y quality gates locales.
+4. Dejar explícitos los bloqueos de red/permisos y tareas sin evidencia.
+
+**Salida:** instalación reproducible desde tarball, comandos de verificación ejecutables, decisiones y riesgos registrados. Sin publicación.
+
+## Fase 1 — Paquete embebible mínimo
+
+1. Migraciones SQLite, directorio con permisos restringidos y cierre idempotente.
+2. Tenants/proyectos, API keys con digest, buzones y comprobación de autorización.
+3. Cola persistente local con captura durable e idempotencia.
+4. API REST ligada a loopback, cliente HTTP y CLI `init`, `doctor`, `start`, `version`.
+5. Pruebas de seguridad negativas y persistencia tras reinicio; instalar el tarball en un proyecto temporal limpio.
+
+**Salida:** flujo local E2E repetible. SMTP local, adjuntos, cifrado en reposo y auth de usuarios quedan explícitamente fuera hasta implementarse.
+
+## Fase 2 — SMTP de Internet
+
+Entrada/salida SMTP, DNS y autenticación de dominio solo con pruebas de protocolo local primero. No activar listeners públicos por defecto. Gate: sin open relay, recepción durable antes de 250 y evidencia de infraestructura en entorno autorizado.
+
+## Fase 3 — Buzones y proveedores
+
+Hilos, drafts, alias, plantillas y adaptadores OAuth/SMTP/IMAP con contract tests y fixtures. No se declarará proveedor listo sin validar scopes, ciclo de vida de tokens y sincronización.
+
+## Fase 4 — Perfil escalable
+
+PostgreSQL, cola distribuida y almacenamiento S3 compatible, con paridad, recuperación, backup/restore y benchmark reproducible.
+
+## Fase 5 — Dashboard y UX
+
+Dashboard optativo, SDK de buzón, OpenAPI y ejemplos de integración. Gate de accesibilidad, aislamiento y secretos.
+
+## Fase 6 — Hardening y release candidate
+
+Revisión independiente, regresión/fuzz, SBOM, documentación operativa y gates completos. Publicación requiere autorización aparte.
+
+## Backlog abierto
+
+- [ ] Habilitar rama Git: `.git` es de solo lectura en este entorno.
+- [ ] Confirmar compatibilidad de una versión Node LTS actual con `node:sqlite`; Node 22 local funciona con advertencia experimental.
+- [ ] Cifrar API key material/secretos con clave maestra externa antes de uso productivo.
+- [ ] Validación completa MIME, adjuntos, límites por tenant y políticas de retención.
+- [ ] SMTP local controlado y pruebas de reinicio/ambigüedad de cola.
+- [ ] CI, SAST/SCA, SBOM y revisión de licencias cuando el acceso a dependencias esté disponible.
+- [ ] Obtener decisión del propietario sobre licencia antes de distribuir públicamente.

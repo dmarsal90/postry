@@ -1,0 +1,7 @@
+node_modules/
+postry-data/
+*.sqlite
+*.sqlite-shm
+*.sqlite-wal
+coverage/
+dist/
