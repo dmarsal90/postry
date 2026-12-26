@@ -1,0 +1,122 @@
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/audit/tests/helpers.mjs
+  38:9   warning  Generic Object Injection Sink  security/detect-object-injection
+  38:29  warning  Generic Object Injection Sink  security/detect-object-injection
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/audit/v2/tests/helpers.mjs
+  15:9   warning  Generic Object Injection Sink  security/detect-object-injection
+  15:33  warning  Generic Object Injection Sink  security/detect-object-injection
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/audit/v2/tests/resilience.audit.mjs
+   23:5   warning  Generic Object Injection Sink                                                  security/detect-object-injection
+   23:23  warning  Generic Object Injection Sink                                                  security/detect-object-injection
+   51:5   warning  Generic Object Injection Sink                                                  security/detect-object-injection
+   51:25  warning  Generic Object Injection Sink                                                  security/detect-object-injection
+  106:16  warning  Found readdirSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  106:54  warning  Found statSync from package "node:fs" with non literal argument at index 0     security/detect-non-literal-fs-filename
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/base/src/dkim.js
+  34:19  warning  Function Call Object Injection Sink  security/detect-object-injection
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/base/src/domain-auth.js
+  68:32  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/base/src/domain-diagnostics.js
+  10:94  warning  Unsafe Regular Expression                   security/detect-unsafe-regex
+  29:66  warning  Unsafe Regular Expression                   security/detect-unsafe-regex
+  65:22  warning  Variable Assigned to Object Injection Sink  security/detect-object-injection
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/base/src/index.js
+    28:29  warning  Found createReadStream from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+    60:5   warning  Found mkdirSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+    61:11  warning  Found chmodSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+   149:10  warning  Found existsSync from package "node:fs" with non literal argument at index 0        security/detect-non-literal-fs-filename
+   155:5   warning  Found mkdirSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+   156:11  warning  Found chmodSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+   158:11  warning  Found chmodSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+   360:59  warning  Generic Object Injection Sink                                                       security/detect-object-injection
+   362:59  warning  Generic Object Injection Sink                                                       security/detect-object-injection
+   815:24  warning  Found readFileSync from package "node:fs" with non literal argument at index 0      security/detect-non-literal-fs-filename
+   851:43  warning  Unsafe Regular Expression                                                           security/detect-unsafe-regex
+   879:43  warning  Unsafe Regular Expression                                                           security/detect-unsafe-regex
+  1105:9   warning  Found existsSync from package "node:fs" with non literal argument at index 0        security/detect-non-literal-fs-filename
+  1106:5   warning  Found mkdirSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+  1108:11  warning  Found chmodSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+  1109:73  warning  Found statSync from package "node:fs" with non literal argument at index 0          security/detect-non-literal-fs-filename
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/base/src/postgres-store.js
+  271:60  warning  Generic Object Injection Sink                                                   security/detect-object-injection
+  273:59  warning  Generic Object Injection Sink                                                   security/detect-object-injection
+  684:29  warning  Found readFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/base/src/provider-adapters.js
+   8:19  warning  Variable Assigned to Object Injection Sink  security/detect-object-injection
+  12:16  warning  Generic Object Injection Sink               security/detect-object-injection
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/base/src/smtp-transport.js
+   73:121  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  139:137  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/scripts/license-audit.js
+  25:17  warning  Found readdirSync from package "node:fs" with non literal argument at index 0   security/detect-non-literal-fs-filename
+  41:40  warning  Found readFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  45:7   warning  Found existsSync from package "node:fs" with non literal argument at index 0    security/detect-non-literal-fs-filename
+  46:20  warning  Found readFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  47:34  warning  Unsafe Regular Expression                                                       security/detect-unsafe-regex
+  52:28  warning  Found readdirSync from package "node:fs" with non literal argument at index 0   security/detect-non-literal-fs-filename
+  54:29  warning  Found readFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/src/dkim.js
+  37:19  warning  Function Call Object Injection Sink  security/detect-object-injection
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/src/domain-auth.js
+  50:30  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  70:32  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/src/domain-diagnostics.js
+  10:94  warning  Unsafe Regular Expression                   security/detect-unsafe-regex
+  29:66  warning  Unsafe Regular Expression                   security/detect-unsafe-regex
+  65:22  warning  Variable Assigned to Object Injection Sink  security/detect-object-injection
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/src/domain-verification.js
+  10:72  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/src/index.js
+    36:29   warning  Found createReadStream from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+    68:5    warning  Found mkdirSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+    69:11   warning  Found chmodSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+   187:10   warning  Found existsSync from package "node:fs" with non literal argument at index 0        security/detect-non-literal-fs-filename
+   193:5    warning  Found mkdirSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+   194:11   warning  Found chmodSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+   196:11   warning  Found chmodSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+   518:107  warning  Generic Object Injection Sink                                                       security/detect-object-injection
+   520:72   warning  Generic Object Injection Sink                                                       security/detect-object-injection
+  1003:24   warning  Found readFileSync from package "node:fs" with non literal argument at index 0      security/detect-non-literal-fs-filename
+  1047:43   warning  Unsafe Regular Expression                                                           security/detect-unsafe-regex
+  1075:43   warning  Unsafe Regular Expression                                                           security/detect-unsafe-regex
+  1308:9    warning  Found existsSync from package "node:fs" with non literal argument at index 0        security/detect-non-literal-fs-filename
+  1309:5    warning  Found mkdirSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+  1311:11   warning  Found chmodSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+  1312:73   warning  Found statSync from package "node:fs" with non literal argument at index 0          security/detect-non-literal-fs-filename
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/src/postgres-store.js
+  418:60  warning  Generic Object Injection Sink                                                   security/detect-object-injection
+  420:59  warning  Generic Object Injection Sink                                                   security/detect-object-injection
+  849:29  warning  Found readFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/src/provider-adapters.js
+   8:19  warning  Variable Assigned to Object Injection Sink  security/detect-object-injection
+  12:16  warning  Generic Object Injection Sink               security/detect-object-injection
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/src/smtp-transport.js
+   88:121  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  154:137  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+
+/tmp/claude-1000/s/503941984873/scratchpad/v2/src/test/postry.test.js
+  205:65  warning  Found readFile from package "node:fs/promises" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  413:24  warning  Found readFile from package "node:fs/promises" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  414:25  warning  Found readFile from package "node:fs/promises" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+✖ 78 problems (0 errors, 78 warnings)
+
+License audit passed for 111 locked packages; notices match package-lock.json.

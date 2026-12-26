@@ -1,0 +1,268 @@
+{
+ "head": "334964d54c127eae773303a9f1f87dc9466a26f5",
+ "branch": "fix/independent-security-audit",
+ "workingTreeManifestSha256": "da7776e67456652789d8fbdb200f2cc48a476577219baae086921534552506ce",
+ "workingTreeDiffSha256": "d71324f25febe39f5dd4a367d5685b15b33ab5a6fb330834233639e029b4d07f",
+ "date": "2026-12-26",
+ "counts": {
+  "HIGH": 4,
+  "MEDIUM": 5,
+  "LOW": 4
+ },
+ "findings": [
+  {
+   "id": "V2-001",
+   "severity": "HIGH",
+   "status": "CONFIRMED",
+   "blocksRelease": true,
+   "priority": "P0",
+   "origin": "introducido por la remediación",
+   "title": "Cualquier tenant puede secuestrar un dominio sin demostrar propiedad",
+   "files": [
+    "src/index.js:264",
+    "src/postgres-store.js:186"
+   ],
+   "description": "domain es clave primaria global y se reserva al registrar, antes de verificar. No caduca ni puede borrarse.",
+   "evidence": "tenancy.audit.mjs y postgres.audit.mjs: el propietario recibe 409 \"domain is already registered\".",
+   "impact": "Denegación permanente entre tenants: nadie más puede usar ese dominio.",
+   "cwe": "CWE-863, CWE-400",
+   "control": "ASVS V8 (aislamiento)",
+   "recommendation": "Unicidad solo para registros verificados; pendientes por (tenant, proyecto, dominio) con caducidad.",
+   "acceptance": "El propietario real registra y verifica aunque existan reservas ajenas; SQLite y PostgreSQL."
+  },
+  {
+   "id": "V2-002",
+   "severity": "HIGH",
+   "status": "CONFIRMED",
+   "blocksRelease": true,
+   "priority": "P0",
+   "origin": "preexistente (no detectado en la 1ª auditoría)",
+   "title": "Un solo mensaje entrante congela el motor (ReDoS)",
+   "files": [
+    "src/dkim.js:21"
+   ],
+   "description": "replace(/[ \\t]+$/g) por línea es cuadrático ante espacios seguidos de otro carácter. Se ejecuta de forma síncrona antes de consultar DNS y basta una cabecera DKIM-Signature.",
+   "evidence": "100 kB: 7,4 s; mensaje de 150 kB por SMTP: bucle de eventos bloqueado 16 s. Por ser cuadrático, 1 MiB serían del orden de minutos (extrapolación).",
+   "impact": "Un remitente sin autenticar detiene API, SMTP y workers en un receptor con DMARC activo (obligatorio para escuchar en público).",
+   "cwe": "CWE-1333",
+   "control": "ASVS V2; disponibilidad",
+   "recommendation": "Recortar con un bucle lineal o (?<![ \\t])[ \\t]+$, y limitar longitud de línea.",
+   "acceptance": "1 MiB hostil verificado en < 1 s."
+  },
+  {
+   "id": "V2-016",
+   "severity": "HIGH",
+   "status": "CONFIRMED",
+   "blocksRelease": true,
+   "priority": "P0",
+   "origin": "preexistente (no detectado en la 1ª auditoría)",
+   "title": "La firma y verificación DKIM no son interoperables",
+   "files": [
+    "src/dkim.js:26",
+    "src/dkim.js:64",
+    "src/dkim.js:78"
+   ],
+   "description": "canonicalHeader añade CRLF también a la cabecera DKIM-Signature, contra RFC 6376 §3.7. Postry solo se verifica a sí mismo.",
+   "evidence": "evidence/dkim-interop.log: mailauth rechaza la firma de Postry y Postry rechaza la de nodemailer. Quitando ese CRLF las 4 combinaciones pasan (dkim-interop-rootcause.log).",
+   "impact": "Toda firma saliente falla en el receptor; el correo entrante legítimo falla DKIM y puede rechazarse por DMARC p=reject.",
+   "cwe": "CWE-347",
+   "control": "RFC 6376 §3.7",
+   "recommendation": "Canonicalizar DKIM-Signature sin CRLF final en firmante y verificador.",
+   "acceptance": "Prueba V2-016 y verificación cruzada con una implementación independiente."
+  },
+  {
+   "id": "V2-018",
+   "severity": "HIGH",
+   "status": "CONFIRMED",
+   "blocksRelease": true,
+   "priority": "P0",
+   "origin": "regresión de la remediación",
+   "title": "El modo local por CLI, API y ejemplo ya no puede usarse",
+   "files": [
+    "bin/postry.js:38",
+    "examples/local-mailbox.mjs",
+    "src/index.js:282"
+   ],
+   "description": "Toda dirección exige un TXT real. init propone local.test, que nunca resolverá; la CLI no ofrece otra vía.",
+   "evidence": "evidence/tarball-smoke.log: verify, mailbox y send rechazados en instalación limpia.",
+   "impact": "El caso de uso principal (captura local de desarrollo) queda roto. Solo funciona inyectando un resolver en código.",
+   "cwe": "CWE-1059",
+   "control": "Requisito funcional",
+   "recommendation": "Exención explícita y acotada en modo local (dominios .test/.localhost, listeners loopback, sin entrega externa), nunca activa con transporte SMTP real.",
+   "acceptance": "init → buzón → envío → lectura funciona desde el tarball sin DNS; con entrega externa sigue exigiendo verificación."
+  },
+  {
+   "id": "V2-007",
+   "severity": "MEDIUM",
+   "status": "CONFIRMED",
+   "blocksRelease": false,
+   "priority": "P1",
+   "origin": "preexistente, agravado por el heartbeat",
+   "title": "Sin plazo absoluto de sesión SMTP",
+   "files": [
+    "src/smtp-transport.js:90"
+   ],
+   "description": "Solo hay timeout de inactividad. Un peer que gotea líneas mantiene la sesión; el heartbeat nuevo renueva el lease indefinidamente.",
+   "evidence": "protocol V2-007: sesión abierta tras 4 s con timeoutMs 300.",
+   "impact": "Un MX hostil puede detener la cola secuencial de todos los tenants durante horas.",
+   "cwe": "CWE-400",
+   "control": "Disponibilidad",
+   "recommendation": "Plazo absoluto por comando y por sesión.",
+   "acceptance": "Prueba V2-007."
+  },
+  {
+   "id": "V2-008",
+   "severity": "MEDIUM",
+   "status": "CONFIRMED",
+   "blocksRelease": true,
+   "priority": "P0",
+   "origin": "regresión de la remediación",
+   "title": "Un asunto aceptado por la API nunca se entrega",
+   "files": [
+    "src/mime.js:29",
+    "src/postgres-store.js:691"
+   ],
+   "description": "foldedHeader lanza si una palabra supera 998 octetos; validateMessage admite asuntos de 998. En PostgreSQL createMimeMessage queda fuera del try.",
+   "evidence": "protocol V2-008 (queued con error) y postgres V2-008 (reclamado sin fin).",
+   "impact": "Mensaje aceptado y perdido; en PostgreSQL, trabajo envenenado.",
+   "cwe": "CWE-755",
+   "control": "Integridad de la cola",
+   "recommendation": "Codificar o plegar palabras largas, o rechazar en la API; capturar el error en PostgreSQL.",
+   "acceptance": "Pruebas V2-008 en ambos backends."
+  },
+  {
+   "id": "V2-010",
+   "severity": "MEDIUM",
+   "status": "CONFIRMED",
+   "blocksRelease": false,
+   "priority": "P1",
+   "origin": "introducido por la remediación",
+   "title": "Direcciones UTF-8 enviadas sin SMTPUTF8",
+   "files": [
+    "src/mime.js:9"
+   ],
+   "description": "addressValue admite cualquier no-espacio y el cliente no negocia SMTPUTF8.",
+   "evidence": "protocol V2-010.",
+   "impact": "Rechazo o corrupción en el peer.",
+   "cwe": "CWE-838",
+   "control": "RFC 6531",
+   "recommendation": "Rechazar en la API o negociar SMTPUTF8.",
+   "acceptance": "Prueba V2-010."
+  },
+  {
+   "id": "V2-011",
+   "severity": "MEDIUM",
+   "status": "CONFIRMED",
+   "blocksRelease": false,
+   "priority": "P1",
+   "origin": "preexistente",
+   "title": "Un rechazo de configuración del relay rebota el correo definitivamente",
+   "files": [
+    "src/smtp-transport.js:8"
+   ],
+   "description": "Cualquier 5xx en MAIL (p. ej. 530/535) se trata como permanente.",
+   "evidence": "delivery V2-011: bounced al primer intento.",
+   "impact": "Una credencial mal puesta vacía la cola como rebotes. Es una decisión de diseño discutible: el mensaje queda registrado como bounced.",
+   "cwe": "CWE-703",
+   "control": "RFC 5321",
+   "recommendation": "Tratar errores de saludo/AUTH/MAIL del relay como temporales o pausar el transporte.",
+   "acceptance": "Prueba V2-011."
+  },
+  {
+   "id": "V2-014",
+   "severity": "MEDIUM",
+   "status": "CONFIRMED",
+   "blocksRelease": false,
+   "priority": "P1",
+   "origin": "introducido por la remediación",
+   "title": "Una base afectada por POSTRY-004 ya no arranca",
+   "files": [
+    "src/index.js:163"
+   ],
+   "description": "La migración 6 aborta ante duplicados sin decir cuáles ni ofrecer herramienta.",
+   "evidence": "upgrade.audit.mjs V2-014 (base creada con 334964d).",
+   "impact": "El servicio no inicia tras actualizar. Es fail-closed, pero sin salida documentada.",
+   "cwe": "CWE-754",
+   "control": "Migración",
+   "recommendation": "Informar las direcciones en conflicto y ofrecer un procedimiento o comando de resolución.",
+   "acceptance": "Prueba V2-014 o procedimiento probado."
+  },
+  {
+   "id": "V2-015",
+   "severity": "LOW",
+   "status": "CONFIRMED",
+   "blocksRelease": false,
+   "priority": "P1",
+   "origin": "introducido por la remediación",
+   "title": "sendDraft en PostgreSQL rechaza una idempotency key que SQLite reutiliza",
+   "files": [
+    "src/postgres-store.js:433"
+   ],
+   "description": "Inserta sin consultar el mensaje existente.",
+   "evidence": "postgres V2-015: 409.",
+   "impact": "Divergencia entre backends.",
+   "cwe": "CWE-440",
+   "control": "Idempotencia",
+   "recommendation": "Misma lógica que send().",
+   "acceptance": "Prueba V2-015."
+  },
+  {
+   "id": "V2-019",
+   "severity": "LOW",
+   "status": "CONFIRMED",
+   "blocksRelease": false,
+   "priority": "P1",
+   "origin": "introducido por la remediación",
+   "title": "Cualquier TypeError interno se devuelve como 400 con su mensaje",
+   "files": [
+    "src/index.js:995"
+   ],
+   "description": "handle() mapea TypeError a 400 y expone error.message.",
+   "evidence": "Inspección.",
+   "impact": "Fallos internos ocultos como errores del cliente y posible fuga de detalles.",
+   "cwe": "CWE-209",
+   "control": "ASVS V16",
+   "recommendation": "Mapear solo errores de validación propios.",
+   "acceptance": "Un TypeError inducido devuelve 500 genérico."
+  },
+  {
+   "id": "V2-020",
+   "severity": "LOW",
+   "status": "CONFIRMED",
+   "blocksRelease": false,
+   "priority": "P1",
+   "origin": "introducido por la remediación",
+   "title": "Un tenant puede averiguar si una dirección existe",
+   "files": [
+    "src/index.js:348",
+    "src/postgres-store.js:260"
+   ],
+   "description": "La dirección se inserta en el registro global antes de comprobar el dominio: 409 frente a 403.",
+   "evidence": "Inspección del orden.",
+   "impact": "Enumeración entre tenants.",
+   "cwe": "CWE-204",
+   "control": "ASVS V8",
+   "recommendation": "Comprobar el dominio antes del registro.",
+   "acceptance": "Dirección ajena existente o no devuelve 403."
+  },
+  {
+   "id": "V2-021",
+   "severity": "LOW",
+   "status": "CONFIRMED",
+   "blocksRelease": false,
+   "priority": "P1",
+   "origin": "introducido por la remediación",
+   "title": "La propiedad de dominio no caduca ni se revalida",
+   "files": [
+    "src/index.js:282"
+   ],
+   "description": "Una vez verificado, se mantiene aunque el TXT desaparezca o el dominio cambie de dueño.",
+   "evidence": "Inspección.",
+   "impact": "Un antiguo propietario conserva el envío.",
+   "cwe": "CWE-672",
+   "control": "ASVS V8",
+   "recommendation": "Revalidación periódica y revocación.",
+   "acceptance": "Sin TXT durante el periodo, se suspende el envío."
+  }
+ ]
+}

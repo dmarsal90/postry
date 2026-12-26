@@ -6,17 +6,55 @@ const headerValue = (value) => {
   return /^[\x20-\x7e]*$/.test(text) ? text : `=?UTF-8?B?${Buffer.from(text, 'utf8').toString('base64')}?=`;
 };
 
+function addressValue(value) {
+  const text = String(value);
+  if (/[\r\n\0<>]/.test(text) || !/^[^\s@]+@[^\s@]+$/.test(text)) throw new TypeError('MIME address is invalid');
+  return text;
+}
+
+function encodedWords(value) {
+  const words = [];
+  let chunk = '';
+  for (const character of value) {
+    if (Buffer.byteLength(chunk + character) > 42 && chunk) {
+      words.push(`=?UTF-8?B?${Buffer.from(chunk).toString('base64')}?=`);
+      chunk = '';
+    }
+    chunk += character;
+  }
+  if (chunk) words.push(`=?UTF-8?B?${Buffer.from(chunk).toString('base64')}?=`);
+  return words.join(' ');
+}
+
+function foldedHeader(name, value) {
+  const lines = [];
+  let line = `${name}:`;
+  for (const part of value.split(/(, | )/).filter(Boolean)) {
+    const candidate = line + (line.endsWith(':') ? ' ' : '') + part;
+    if (Buffer.byteLength(candidate, 'utf8') > 78 && line !== `${name}:`) {
+      lines.push(line);
+      line = ` ${part.trimStart()}`;
+    } else line = candidate;
+  }
+  lines.push(line);
+  if (lines.some((item) => Buffer.byteLength(item, 'utf8') > 998)) throw new TypeError(`${name} header exceeds the RFC line limit`);
+  return lines.join('\r\n');
+}
+
 const encodeBody = (value) => Buffer.from(value, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n').replace(/\r\n$/, '');
 
 export function createMimeMessage(message, { messageId = randomUUID(), date = new Date(), dkim } = {}) {
-  const from = headerValue(message.from);
-  const recipients = message.to.map(headerValue);
-  const subject = headerValue(message.subject);
+  const from = addressValue(message.from);
+  const recipients = message.to.map(addressValue);
+  const subjectText = String(message.subject);
+  if (/[\r\n\0]/.test(subjectText)) throw new TypeError('MIME header contains a control character');
+  const subject = /^[\x20-\x7e]*$/.test(subjectText) && Buffer.byteLength(subjectText, 'utf8') <= 70
+    ? subjectText : encodedWords(subjectText);
   if (!recipients.length) throw new TypeError('message needs at least one recipient');
   const headers = [
-    `From: ${from}`,
-    `To: ${recipients.join(', ')}`,
-    `Subject: ${subject}`,
+    foldedHeader('From', from),
+    foldedHeader('To', recipients.join(', ')),
+    foldedHeader('Subject', subject),
     `Date: ${date.toUTCString()}`,
     `Message-ID: <${messageId}@postry.local>`,
     `X-Postry-Message-ID: ${messageId}`,

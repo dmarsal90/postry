@@ -8,7 +8,7 @@ const requiredScope = ({ tenantId, projectId }) => {
 };
 
 export class PostgresQueue {
-  constructor({ connectionString, pool, maxAttempts = 5 } = {}) {
+  constructor({ connectionString, pool, maxAttempts = 20 } = {}) {
     if (!pool && (typeof connectionString !== 'string' || !connectionString)) throw new TypeError('connectionString or pool is required');
     if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100) throw new RangeError('maxAttempts must be from 1 to 100');
     this.pool = pool ?? new Pool({ connectionString, max: 10, application_name: 'postry-queue' });

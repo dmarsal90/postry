@@ -1,0 +1,140 @@
+v22.13.0
+TAP version 13
+# (node:14) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: PostgreSQL queue claims jobs across independent workers and enforces scope and leases
+ok 1 - PostgreSQL queue claims jobs across independent workers and enforces scope and leases
+  ---
+  duration_ms: 288.332999
+  ...
+# Subtest: PostgreSQL store persists scoped messages and atomically enqueues durable work
+ok 2 - PostgreSQL store persists scoped messages and atomically enqueues durable work
+  ---
+  duration_ms: 255.893625
+  ...
+# Subtest: PostgreSQL store delivers queued mail through a local Postry SMTP receiver
+ok 3 - PostgreSQL store delivers queued mail through a local Postry SMTP receiver
+  ---
+  duration_ms: 273.647143
+  ...
+# Subtest: PostgreSQL SMTP receiver persists mail and rejects unknown recipients
+ok 4 - PostgreSQL SMTP receiver persists mail and rejects unknown recipients
+  ---
+  duration_ms: 323.29744
+  ...
+# Subtest: PostgresStore.close stops an API listener it owns
+ok 5 - PostgresStore.close stops an API listener it owns
+  ---
+  duration_ms: 7.108853
+  ...
+# (node:15) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: domain diagnostics report MX, SPF and DMARC from injected DNS results
+ok 6 - domain diagnostics report MX, SPF and DMARC from injected DNS results
+  ---
+  duration_ms: 5.024352
+  ...
+# Subtest: domain diagnostics distinguish missing and temporary DNS errors
+ok 7 - domain diagnostics distinguish missing and temporary DNS errors
+  ---
+  duration_ms: 1.217763
+  ...
+# Subtest: domain diagnostics reject invalid DNS names before lookup
+ok 8 - domain diagnostics reject invalid DNS names before lookup
+  ---
+  duration_ms: 1.414646
+  ...
+# Subtest: creates tenant, project and key; key secret is not stored in the database
+ok 9 - creates tenant, project and key; key secret is not stored in the database
+  ---
+  duration_ms: 34.691146
+  ...
+# Subtest: migrates the original completed-job schema without losing data
+ok 10 - migrates the original completed-job schema without losing data
+  ---
+  duration_ms: 12.754169
+  ...
+# Subtest: durable queue survives restart and captures idempotently
+ok 11 - durable queue survives restart and captures idempotently
+  ---
+  duration_ms: 14.73649
+  ...
+# Subtest: SQLite backup restores a consistent snapshot with a matching checksum
+ok 12 - SQLite backup restores a consistent snapshot with a matching checksum
+  ---
+  duration_ms: 20.714953
+  ...
+# Subtest: rejects a revoked key and rejects a key scoped to another project
+ok 13 - rejects a revoked key and rejects a key scoped to another project
+  ---
+  duration_ms: 6.679954
+  ...
+# Subtest: validates message header injection and payload size
+ok 14 - validates message header injection and payload size
+  ---
+  duration_ms: 13.007835
+  ...
+# Subtest: rejects deterministic header injection corpus without persisting messages
+ok 15 - rejects deterministic header injection corpus without persisting messages
+  ---
+  duration_ms: 13.51768
+  ...
+# Subtest: drafts, templates and provider contracts are scoped to the authenticated project
+ok 16 - drafts, templates and provider contracts are scoped to the authenticated project
+  ---
+  duration_ms: 12.74048
+  ...
+# Subtest: loopback API exposes scoped mailbox, queue and message flows
+ok 17 - loopback API exposes scoped mailbox, queue and message flows
+  ---
+  duration_ms: 128.63465
+  ...
+# Subtest: expired queue lease is reclaimed and stale worker cannot complete it
+ok 18 - expired queue lease is reclaimed and stale worker cannot complete it
+  ---
+  duration_ms: 18.544966
+  ...
+# Subtest: background worker drains the persistent queue
+ok 19 - background worker drains the persistent queue
+  ---
+  duration_ms: 12.129853
+  ...
+# Subtest: queue backpressure and bounded retry exhaustion are visible
+ok 20 - queue backpressure and bounded retry exhaustion are visible
+  ---
+  duration_ms: 8.228138
+  ...
+# Subtest: loopback SMTP receiver rejects relay and durably stores accepted MIME before 250
+ok 21 - loopback SMTP receiver rejects relay and durably stores accepted MIME before 250
+  ---
+  duration_ms: 502.500169
+  ...
+# Subtest: independent Postry instances deliver through STARTTLS and persist acceptance
+ok 22 - independent Postry instances deliver through STARTTLS and persist acceptance # SKIP OpenSSL is required to create the ephemeral STARTTLS certificate
+  ---
+  duration_ms: 4.448717
+  ...
+# Subtest: inbound delivery stays isolated across domains and tenants
+ok 23 - inbound delivery stays isolated across domains and tenants
+  ---
+  duration_ms: 126.274135
+  ...
+# Subtest: public SMTP requires explicit opt-in, TLS material and domain authentication
+ok 24 - public SMTP requires explicit opt-in, TLS material and domain authentication
+  ---
+  duration_ms: 4.762376
+  ...
+# Subtest: S3-compatible object store signs requests and round-trips objects against a loopback fixture
+ok 25 - S3-compatible object store signs requests and round-trips objects against a loopback fixture
+  ---
+  duration_ms: 111.82064
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 1556.569918

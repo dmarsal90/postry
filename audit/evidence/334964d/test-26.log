@@ -1,0 +1,34 @@
+v26.15.1
+✔ PostgreSQL queue claims jobs across independent workers and enforces scope and leases (241.337241ms)
+✔ PostgreSQL store persists scoped messages and atomically enqueues durable work (212.973698ms)
+✔ PostgreSQL store delivers queued mail through a local Postry SMTP receiver (213.214164ms)
+✔ PostgreSQL SMTP receiver persists mail and rejects unknown recipients (403.384365ms)
+✔ PostgresStore.close stops an API listener it owns (5.637215ms)
+✔ domain diagnostics report MX, SPF and DMARC from injected DNS results (5.567722ms)
+✔ domain diagnostics distinguish missing and temporary DNS errors (0.896351ms)
+✔ domain diagnostics reject invalid DNS names before lookup (1.95187ms)
+✔ creates tenant, project and key; key secret is not stored in the database (24.791481ms)
+✔ migrates the original completed-job schema without losing data (17.018642ms)
+✔ durable queue survives restart and captures idempotently (12.668822ms)
+✔ SQLite backup restores a consistent snapshot with a matching checksum (18.20302ms)
+✔ rejects a revoked key and rejects a key scoped to another project (8.865864ms)
+✔ validates message header injection and payload size (13.082705ms)
+✔ rejects deterministic header injection corpus without persisting messages (19.029947ms)
+✔ drafts, templates and provider contracts are scoped to the authenticated project (16.172159ms)
+✔ loopback API exposes scoped mailbox, queue and message flows (138.123285ms)
+✔ expired queue lease is reclaimed and stale worker cannot complete it (12.061198ms)
+✔ background worker drains the persistent queue (7.702089ms)
+✔ queue backpressure and bounded retry exhaustion are visible (7.848687ms)
+✔ loopback SMTP receiver rejects relay and durably stores accepted MIME before 250 (465.366345ms)
+﹣ independent Postry instances deliver through STARTTLS and persist acceptance (4.032249ms) # OpenSSL is required to create the ephemeral STARTTLS certificate
+✔ inbound delivery stays isolated across domains and tenants (123.272394ms)
+✔ public SMTP requires explicit opt-in, TLS material and domain authentication (5.571005ms)
+✔ S3-compatible object store signs requests and round-trips objects against a loopback fixture (79.256314ms)
+ℹ tests 25
+ℹ suites 0
+ℹ pass 24
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 1442.538899

@@ -35,6 +35,20 @@ export class PostryClient {
     });
   }
 
+  createDomain(domain) {
+    return this.#request('/api/v1/domains', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ domain }),
+    });
+  }
+
+  verifyDomain(domain) {
+    return this.#request(`/api/v1/domains/${encodeURIComponent(domain)}/verify`, { method: 'POST' });
+  }
+
+  listDomains() {
+    return this.#request('/api/v1/domains');
+  }
+
   listMessages({ limit = 50 } = {}) {
     return this.#request(`/api/v1/messages?limit=${encodeURIComponent(limit)}`);
   }

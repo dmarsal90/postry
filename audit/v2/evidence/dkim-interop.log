@@ -1,0 +1,4 @@
+postry signs  -> postry verifies  : pass
+postry signs  -> mailauth verifies: fail
+nodemailer signs -> mailauth verifies: pass
+nodemailer signs -> postry verifies  : fail signature_mismatch

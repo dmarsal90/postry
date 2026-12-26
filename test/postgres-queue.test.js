@@ -11,6 +11,12 @@ import { Postry } from '../src/index.js';
 
 const connectionString = process.env.POSTRY_TEST_POSTGRES_URL;
 
+async function verifyDomain(store, key, domain) {
+  const created = await store.createDomain({ apiKey: key.secret, domain });
+  return store.verifyDomain({ apiKey: key.secret, domain,
+    resolver: { resolveTxt: async (name) => name === created.verificationRecord.name ? [[created.verificationRecord.value]] : [] } });
+}
+
 test('PostgreSQL queue claims jobs across independent workers and enforces scope and leases', { skip: !connectionString }, async () => {
   const first = new PostgresQueue({ connectionString, maxAttempts: 2 });
   const second = new PostgresQueue({ connectionString, maxAttempts: 2 });
@@ -68,6 +74,8 @@ test('PostgreSQL store persists scoped messages and atomically enqueues durable 
     tenantId = tenant.id;
     const project = await store.createProject({ tenantId: tenant.id, name: 'queue integration project' });
     const key = await store.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'test key' });
+    await verifyDomain(store, key, 'postgres.local.test');
+    await verifyDomain(store, key, 'local.test');
     const mailboxAddress = `inbox-${randomUUID()}@postgres.local.test`;
     const mailbox = await store.createMailbox({ apiKey: key.secret, address: mailboxAddress });
     const alias = await store.createAlias({ apiKey: key.secret, mailboxId: mailbox.id, address: `alias-${randomUUID()}@postgres.local.test` });
@@ -158,7 +166,7 @@ test('PostgreSQL store persists scoped messages and atomically enqueues durable 
     const otherKey = await store.createApiKey({ tenantId: otherTenant.id, projectId: otherProject.id, name: 'other key' });
     await assert.rejects(store.getMessage({ apiKey: otherKey.secret, id: sent.id }), { statusCode: 404 });
     await assert.rejects(store.listMailboxMessages({ apiKey: otherKey.secret, mailboxId: mailbox.id }), { statusCode: 404 });
-    await assert.rejects(store.createMailbox({ apiKey: otherKey.secret, address: mailboxAddress }), { code: '23505' });
+    await assert.rejects(store.createMailbox({ apiKey: otherKey.secret, address: mailboxAddress }), { statusCode: 409 });
   } finally {
     if (tenantId) {
       await store.pool.query('DELETE FROM postry_jobs WHERE tenant_id=$1', [tenantId]).catch(() => {});
@@ -179,6 +187,7 @@ test('PostgreSQL store delivers queued mail through a local Postry SMTP receiver
     const receiverTenant = receiver.createTenant({ name: 'pg smtp receiver' });
     const receiverProject = receiver.createProject({ tenantId: receiverTenant.id, name: 'receiver' });
     const receiverKey = receiver.createApiKey({ tenantId: receiverTenant.id, projectId: receiverProject.id, name: 'receiver key' });
+    await verifyDomain(receiver, receiverKey, 'local.test');
     const mailbox = receiver.createMailbox({ tenantId: receiverTenant.id, projectId: receiverProject.id, address: 'pg-target@local.test', apiKey: receiverKey.secret });
     listener = await receiver.listenSmtp({ port: 0 });
     store.smtpTransport.port = listener.port;
@@ -186,6 +195,7 @@ test('PostgreSQL store delivers queued mail through a local Postry SMTP receiver
     tenantId = tenant.id;
     const project = await store.createProject({ tenantId, name: 'sender' });
     const key = await store.createApiKey({ tenantId, projectId: project.id, name: 'sender key' });
+    await verifyDomain(store, key, 'local.test');
     const sent = await store.send({ apiKey: key.secret, from: 'sender@local.test', to: [mailbox.address], subject: 'Postgres SMTP delivery', text: 'persisted then delivered' });
     const delivery = await store.deliverNext({ workerId: 'postgres-delivery-worker' });
     assert.equal(delivery.id, sent.id);
@@ -216,6 +226,7 @@ test('PostgreSQL SMTP receiver persists mail and rejects unknown recipients', { 
     tenantId = tenant.id;
     const project = await store.createProject({ tenantId, name: 'receiver' });
     const key = await store.createApiKey({ tenantId, projectId: project.id, name: 'receiver key' });
+    await verifyDomain(store, key, 'local.test');
     const mailbox = await store.createMailbox({ apiKey: key.secret, address: `pg-inbound-${randomUUID()}@local.test` });
     const listener = await store.listenSmtp({ port: 0 });
     sender = await Postry.create({ dataDir: senderDataDir,
@@ -224,6 +235,9 @@ test('PostgreSQL SMTP receiver persists mail and rejects unknown recipients', { 
       const senderTenant = sender.createTenant({ name: 'independent smtp sender' });
       const senderProject = sender.createProject({ tenantId: senderTenant.id, name: 'sender' });
       const senderKey = sender.createApiKey({ tenantId: senderTenant.id, projectId: senderProject.id, name: 'sender key' });
+      const senderDomain = sender.createDomain({ apiKey: senderKey.secret, domain: 'local.test' });
+      await sender.verifyDomain({ apiKey: senderKey.secret, domain: 'local.test',
+        resolver: { resolveTxt: async () => [[senderDomain.verificationRecord.value]] } });
       const sent = sender.send({ apiKey: senderKey.secret, from: 'sender@local.test', to: [mailbox.address],
         subject: 'PostgreSQL inbound SMTP', text: 'accepted and persisted' });
       const delivery = await sender.deliverNext({ workerId: 'sqlite-to-postgres-smtp' });

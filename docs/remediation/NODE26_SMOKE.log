@@ -1,0 +1,6 @@
+{
+  "node": "v26.15.1",
+  "sqlite": "node:sqlite",
+  "supported": true
+}
+v26.15.1: local SQLite send PASS

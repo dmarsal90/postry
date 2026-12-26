@@ -1,5 +1,6 @@
 import { isIP } from 'node:net';
 import { resolveMx, resolveTxt, resolve4, resolve6 } from 'node:dns/promises';
+import { getDomain } from 'tldts';
 
 const defaultResolver = { resolveMx, resolveTxt, resolve4, resolve6 };
 const domainOf = (address) => {
@@ -46,6 +47,7 @@ async function getTxt(resolver, name) {
 export async function evaluateSpf({ ip, mailFrom, helo = '', resolver = defaultResolver }) {
   const senderDomain = domainOf(mailFrom) || helo.toLowerCase();
   if (!isIP(ip) || !senderDomain) return { result: 'permerror', domain: senderDomain, reason: 'invalid_identity' };
+  const clientIp4 = ip.match(/^::ffff:(\d{1,3}(?:\.\d{1,3}){3})$/i)?.[1];
   let lookups = 0;
   const txt = (name) => { if (++lookups > 10) throw Object.assign(new Error('SPF DNS lookup limit exceeded'), { code: 'SPF_LOOKUP_LIMIT' }); return getTxt(resolver, name); };
   const lookup4 = async (name) => { if (++lookups > 10) throw Object.assign(new Error('SPF DNS lookup limit exceeded'), { code: 'SPF_LOOKUP_LIMIT' }); try { return await resolver.resolve4(name); } catch (error) { if (['ENODATA', 'ENOTFOUND'].includes(error.code)) return []; throw error; } };
@@ -59,10 +61,14 @@ export async function evaluateSpf({ ip, mailFrom, helo = '', resolver = defaultR
     if (records.length === 0) return 'none';
     if (records.length > 1) return 'permerror';
     const terms = records[0].trim().split(/\s+/).slice(1);
+    let redirect;
     for (const term of terms) {
       if (term.includes('=')) {
         const [modifier, target] = term.split('=', 2);
-        if (modifier.toLowerCase() === 'redirect') return evaluate(target, depth + 1);
+        if (modifier.toLowerCase() === 'redirect') {
+          if (redirect) return 'permerror';
+          redirect = target;
+        }
         continue;
       }
       const match = term.match(/^([+?~-]?)([a-z0-9]+)(?::([^/]+))?(?:\/([0-9]+))?(?:\/([0-9]+))?$/i);
@@ -72,9 +78,11 @@ export async function evaluateSpf({ ip, mailFrom, helo = '', resolver = defaultR
       const result = qualifier === '-' ? 'fail' : qualifier === '~' ? 'softfail' : qualifier === '?' ? 'neutral' : 'pass';
       if (mechanism === 'all') return result;
       if (mechanism === 'ip4' || mechanism === 'ip6') {
-        const [network, explicitPrefix] = (argument ?? '').split('/');
         const version = mechanism === 'ip4' ? 4 : 6;
-        if (isIP(network) === version && inCidr(ip, network, explicitPrefix)) return result;
+        const network = argument ?? '';
+        const candidate = version === 4 ? (clientIp4 ?? ip) : ip;
+        const prefix = version === 4 ? cidr4 : cidr6;
+        if (isIP(network) === version && inCidr(candidate, network, prefix)) return result;
         continue;
       }
       if (mechanism === 'a') {
@@ -104,7 +112,7 @@ export async function evaluateSpf({ ip, mailFrom, helo = '', resolver = defaultR
       }
       return 'permerror';
     }
-    return 'permerror';
+    return redirect ? evaluate(redirect, depth + 1) : 'neutral';
   };
 
   try {
@@ -117,12 +125,13 @@ export async function evaluateSpf({ ip, mailFrom, helo = '', resolver = defaultR
 
 export async function evaluateDmarc({ fromDomain, envelopeDomain, spfResult, dkimResults = [], resolver = defaultResolver, organizationalDomain }) {
   const domain = fromDomain.toLowerCase();
+  const getOrganizationalDomain = organizationalDomain ?? ((name) => getDomain(name, { allowPrivateDomains: true }) ?? name);
   let recordDomain = domain;
   let records = [];
   try { records = (await getTxt(resolver, `_dmarc.${recordDomain}`)).filter((record) => /^v=dmarc1(?:\s|;|$)/i.test(record)); }
   catch (error) { return { result: 'temperror', reason: error.code ?? 'DNS_LOOKUP_FAILED', policy: 'none', aligned: false }; }
   if (!records.length && domain.split('.').length > 2) {
-    recordDomain = organizationalDomain ? organizationalDomain(domain) : domain.split('.').slice(-2).join('.');
+    recordDomain = getOrganizationalDomain(domain);
     try { records = (await getTxt(resolver, `_dmarc.${recordDomain}`)).filter((record) => /^v=dmarc1(?:\s|;|$)/i.test(record)); }
     catch (error) { return { result: 'temperror', reason: error.code ?? 'DNS_LOOKUP_FAILED', policy: 'none', aligned: false }; }
   }
@@ -136,11 +145,12 @@ export async function evaluateDmarc({ fromDomain, envelopeDomain, spfResult, dki
   const aligned = (authDomain, strict) => {
     if (!authDomain) return false;
     if (strict) return authDomain.toLowerCase() === domain;
-    const organization = organizationalDomain ?? ((name) => name.split('.').slice(-2).join('.'));
+    const organization = getOrganizationalDomain;
     return organization(authDomain.toLowerCase()) === organization(domain);
   };
   const spfAligned = spfResult?.result === 'pass' && aligned(envelopeDomain, tags.aspf === 's');
   const dkimAligned = dkimResults.some((result) => result.status === 'pass' && aligned(result.domain, tags.adkim === 's'));
   const pass = spfAligned || dkimAligned;
-  return { result: pass ? 'pass' : 'fail', policy: tags.p, aligned: pass, spfAligned, dkimAligned, recordDomain };
+  const policy = recordDomain !== domain && tags.sp ? tags.sp : tags.p;
+  return { result: pass ? 'pass' : 'fail', policy, aligned: pass, spfAligned, dkimAligned, recordDomain };
 }

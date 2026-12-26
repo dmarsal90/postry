@@ -1,0 +1,19 @@
+Node: v22.22.2
+Tarball SHA256: be41317a4c0de36ced4de7fe4b2bf1848e4fbca6a4d508a36f22e3a59baab226
+Tarball file count: 53
+postry 0.1.0
+(node:11) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{
+  "node": "v22.22.2",
+  "sqlite": "node:sqlite",
+  "supported": true
+}
+(node:19) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+(node:27) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"cliInit":"PASS","domain":"local.test","txtRecordName":"_postry-verification.local.test","mailboxDeferred":true}
+{"install":"PASS","cliSdk":"PASS","sqlite":"PASS","localCapture":"PASS","atomicDraft":"PASS"}
+(node:42) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)

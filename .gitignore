@@ -1,4 +1,8 @@
 node_modules/
+.env
+.env.*
+!.env.example
+.phase6-sandbox/
 postry-data/
 *.sqlite
 *.sqlite-shm

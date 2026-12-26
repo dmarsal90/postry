@@ -1,0 +1,53 @@
+== exports
+import ok postry
+import ok postry/client
+import ok postry/dkim
+import ok postry/providers
+import ok postry/postgres-queue
+import ok postry/postgres-store
+import ok postry/s3-object-store
+(node:8) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+== readme quick start
+605fb854-b496-47eb-9b9c-e9388ed9d1e4 captured_local
+== cli
+postry 0.1.0
+(node:26) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{
+  "node": "v22.24.0",
+  "sqlite": "node:sqlite",
+  "supported": true
+}
+init=0
+{
+  "tenant": {
+    "id": "812e0aae-a5cd-4a24-8140-0fa7d172a3d4",
+    "name": "local"
+  },
+  "project": {
+    "id": "4f7524dc-c1d1-4082-86ab-b5598b135112",
+    "tenantId": "812e0aae-a5cd-4a24-8140-0fa7d172a3d4",
+    "name": "default"
+  },
+  "domain": {
+    "domain": "local.test",
+    "verified": false,
+    "verificationRecord": {
+      "name": "_postry-verification.local.test",
+      "value": "postry-verification=[REDACTED]"
+    }
+  },
+  "suggestedMailbox": "inbox@local.test",
+  "apiKey": "[REDACTED]",
+  "next": "Publish the returned DNS TXT record, verify the domain with the API/SDK, then create the mailbox.",
+  "warning": "Save this API key now; it is shown only once."
+}
+== local flow with the CLI defaults (no DNS available, as for any .test domain)
+verify REFUSED: domain verification DNS lookup failed
+mailbox REFUSED: mailbox domain has not been verified for this project
+send REFUSED: sender domain has not been verified for this project
+total 244
+-rw-r--r--    1 root     root        217088 Dec 26 18:35 postry.sqlite
+-rw-r--r--    1 root     root         32768 Dec 26 18:35 postry.sqlite-shm
+-rw-r--r--    1 root     root             0 Dec 26 18:35 postry.sqlite-wal

@@ -4,7 +4,7 @@ Actualizado: 2026-12-26
 
 ## Checkpoint
 
-La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 (commit `410410d`, PR #3), fase 3 (commit `1ee04f3`, PR #4), fase 4 (commit `cbf696b`, PR #5) y fase 5 (commit `b767bea`, PR #6) también están en `main`. La fase 6 tiene hardening y regresiones locales en preparación, pero no se ha abierto PR ni se declara release candidate cerrado porque faltan revisión independiente, SAST, revisión legal del borrador y decisión sobre la dependencia runtime de Nodemailer. No hay staging público, así que interoperabilidad pública y entregabilidad real continúan pendientes.
+La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 (commit `410410d`, PR #3), fase 3 (commit `1ee04f3`, PR #4), fase 4 (commit `cbf696b`, PR #5) y fase 5 (commit `b767bea`, PR #6) también están en `main`. La fase 6 está en remediación independiente desde `334964d54c127eae773303a9f1f87dc9466a26f5`, rama `fix/independent-security-audit`. El resultado actual sigue `NOT_READY`: suite original 28/28 y suite independiente 37/37 PASS; permanecen gates de SAST candidato, reintentos largos, estado incierto, control de abuso y aprobación legal. No se ha abierto PR, hecho merge ni publicado. La licencia final, revisión humana y validaciones SMTP públicas continúan pendientes.
 
 ## Fase 0
 
@@ -69,7 +69,7 @@ La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 (commit
 - `npm test` → 17/17 aprobadas. Incluye migración legacy y reinicio con drafts, API/cliente, plantillas, alias entrante, threading y contratos de adaptador; SMTP/HTTP solo usan loopback.
 - `npm run check` → aprobado.
 - `git diff --check` → aprobado.
-- `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 42 archivos.
+- `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 53 archivos.
 
 ## Fase 4 — Perfil escalable
 
@@ -153,17 +153,22 @@ La auditoría con lector de pantalla y navegadores externos no se ejecutó en es
 - [ ] Texto legal final pendiente; el paquete sigue `private: true` y `UNLICENSED`.
 - [ ] Decisión arquitectónica sobre Nodemailer transitivo pendiente.
 
-La verificación de fase 6 no está completa todavía. No se declara release candidate cerrado hasta ejecutar SAST, resolver la desviación de dependencia y recibir las revisiones independiente y legal. Publicar, desplegar o probar entrega real queda fuera de esta fase y requiere la autorización e infraestructura indicadas en [NPM_RELEASE.md](NPM_RELEASE.md) y [SMTP_STAGING.md](SMTP_STAGING.md).
+La verificación de fase 6 no está completa. Nodemailer 11.2.0 transitivo está autorizado y `npm audit` no reporta avisos. POSTRY-005, POSTRY-017 y POSTRY-025 pasan sus pruebas independientes; el candidato sigue `NOT_READY` por gates de reintentos largos, resultado SMTP incierto, rate limit/cuotas, SAST del candidato e aprobación legal. El informe por hallazgo está en [docs/remediation/REMEDIATION_REPORT.md](remediation/REMEDIATION_REPORT.md).
 
 ### Gates ejecutados en sandbox
 
-- `npm test` → 24 aprobadas, 0 fallidas, 1 omitida; las cinco pruebas PostgreSQL pasaron contra PostgreSQL 17.12. La prueba STARTTLS se omitió porque el sandbox no tiene un OpenSSL compatible con su libc; el flujo STARTTLS pasó en CI de fase 5.
-- `npm run check` → aprobado.
+- `npm test` en Node 22.22.2, OpenSSL 3.0.22 y PostgreSQL 17.12 → 28/28 aprobadas, 0 omitidas. La suite incluye verificación de dominio y sendDraft atómico en SQLite/PostgreSQL.
+- `node --test audit/tests/domain-auth.audit.mjs audit/tests/engine.audit.mjs audit/tests/postgres.audit.mjs` → 37/37 aprobadas, 0 fallidas, 0 omitidas.
+- `npm run check` → sintaxis y `licenses:check` pasan; ESLint devuelve 42 warnings y 0 errores. No se suprimieron reglas ni rutas.
+- `npm audit --audit-level=low` → 0 vulnerabilidades en 111 paquetes del lockfile.
+- `npm run pack:check` → dry-run de 53 archivos; `docs/remediation/` se excluye del paquete.
+- Gitleaks v8.30.1 → sin hallazgos en 907,850 bytes de fuente sanitizada ni en 26 commits.
+- Semgrep CE 1.189.0 → 66 reglas sobre 81 targets, 0 hallazgos; CodeQL CLI no disponible localmente y falta CI del candidato.
 - `git diff --check` → aprobado.
 - `npm_config_cache=/scratch/npm-cache npm run pack:check` → aprobado, 55 archivos en el sandbox de pruebas. El dry-run posterior con los documentos de licencia/SAST verificó 58 archivos; `.env` y el sandbox temporal quedaron excluidos.
-- `npm sbom --package-lock-only --sbom-format=cyclonedx` → CycloneDX 1.5, 29 componentes.
+- SBOM CycloneDX 1.5 desde el lockfile: 111 componentes; el artefacto y su hash se registran en el informe de evidencias.
 - `git diff --check` → aprobado.
-- Contenedor sin salida de red, source sanitizada readonly, entorno allowlist, límites de CPU/memoria/PIDs/archivos y scratch tmpfs; no se montaron `.env` ni los lockfiles locales no rastreados.
+- Las suites se ejecutaron en contenedor con fuente sanitizada de solo lectura, sin red externa (solo la prueba PostgreSQL tuvo acceso a su red interna aislada), límites de recursos y sin montar `.env`.
 
 ## Riesgos y pendientes
 
@@ -171,3 +176,5 @@ La verificación de fase 6 no está completa todavía. No se declara release can
 - No hay rate limiting por IP, política de abuso, DNSBL, escaneo antimalware ni backup/restore verificado.
 - Las pruebas locales no acreditan interoperabilidad pública, reputación ni entregabilidad.
 - La guía de despliegue está en [SMTP_STAGING.md](SMTP_STAGING.md); todavía no se desplegó una instancia pública.
+- POSTRY-005 aplica verificación TXT por proyecto; falta revalidación periódica y DKIM administrado por dominio.
+- POSTRY-025 usa consultas candidatas de cola separadas e índices, verificado por EXPLAIN independiente.

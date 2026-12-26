@@ -1,0 +1,448 @@
+TAP version 13
+# (node:13) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: POSTRY-001 SPF honours ip4 CIDR prefixes
+ok 1 - POSTRY-001 SPF honours ip4 CIDR prefixes
+  ---
+  duration_ms: 5.493901
+  type: 'test'
+  ...
+# Subtest: POSTRY-002 DMARC does not align unrelated domains under a public suffix
+ok 2 - POSTRY-002 DMARC does not align unrelated domains under a public suffix
+  ---
+  duration_ms: 2.650041
+  type: 'test'
+  ...
+# Subtest: POSTRY-010 DMARC applies sp= to subdomains
+ok 3 - POSTRY-010 DMARC applies sp= to subdomains
+  ---
+  duration_ms: 0.524462
+  type: 'test'
+  ...
+# Subtest: POSTRY-011 SPF with no matching mechanism is neutral, not permerror
+ok 4 - POSTRY-011 SPF with no matching mechanism is neutral, not permerror
+  ---
+  duration_ms: 0.778696
+  type: 'test'
+  ...
+# Subtest: POSTRY-011 SPF matches IPv4-mapped client addresses against ip4
+ok 5 - POSTRY-011 SPF matches IPv4-mapped client addresses against ip4
+  ---
+  duration_ms: 5.097952
+  type: 'test'
+  ...
+# Subtest: POSTRY-012 DKIM rejects a signature that does not cover From
+ok 6 - POSTRY-012 DKIM rejects a signature that does not cover From
+  ---
+  duration_ms: 4.236979
+  type: 'test'
+  ...
+# Subtest: POSTRY-013 DKIM accepts oversigned (absent) headers as RFC 6376 requires
+ok 7 - POSTRY-013 DKIM accepts oversigned (absent) headers as RFC 6376 requires
+  ---
+  duration_ms: 4.538847
+  type: 'test'
+  ...
+# Subtest: POSTRY-014 DKIM verifies 8-bit non-UTF-8 bodies on the original bytes
+not ok 8 - POSTRY-014 DKIM verifies 8-bit non-UTF-8 bodies on the original bytes
+  ---
+  duration_ms: 23.899262
+  type: 'test'
+  location: '/w/audit/tests/domain-auth.audit.mjs:64:1'
+  failureType: 'testCodeFailure'
+  error: 'mailbox domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    #requireVerifiedDomain (file:///w/src/index.js:320:40)
+    Postry.createMailbox (file:///w/src/index.js:349:34)
+    TestContext.<anonymous> (file:///w/audit/tests/domain-auth.audit.mjs:71:20)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-003 control: a plain spoofed From is rejected
+not ok 9 - POSTRY-003 control: a plain spoofed From is rejected
+  ---
+  duration_ms: 13.085582
+  type: 'test'
+  location: '/w/audit/tests/domain-auth.audit.mjs:88:1'
+  failureType: 'testCodeFailure'
+  error: 'mailbox domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    #requireVerifiedDomain (file:///w/src/index.js:320:40)
+    Postry.createMailbox (file:///w/src/index.js:349:34)
+    rejectListener (file:///w/audit/tests/domain-auth.audit.mjs:82:20)
+    async TestContext.<anonymous> (file:///w/audit/tests/domain-auth.audit.mjs:89:26)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-003 a second From address cannot bypass DMARC reject
+not ok 10 - POSTRY-003 a second From address cannot bypass DMARC reject
+  ---
+  duration_ms: 16.639621
+  type: 'test'
+  location: '/w/audit/tests/domain-auth.audit.mjs:94:1'
+  failureType: 'testCodeFailure'
+  error: 'mailbox domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    #requireVerifiedDomain (file:///w/src/index.js:320:40)
+    Postry.createMailbox (file:///w/src/index.js:349:34)
+    rejectListener (file:///w/audit/tests/domain-auth.audit.mjs:82:20)
+    async TestContext.<anonymous> (file:///w/audit/tests/domain-auth.audit.mjs:95:26)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-003 a duplicate From header cannot bypass DMARC reject
+not ok 11 - POSTRY-003 a duplicate From header cannot bypass DMARC reject
+  ---
+  duration_ms: 8.484155
+  type: 'test'
+  location: '/w/audit/tests/domain-auth.audit.mjs:100:1'
+  failureType: 'testCodeFailure'
+  error: 'mailbox domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    #requireVerifiedDomain (file:///w/src/index.js:320:40)
+    Postry.createMailbox (file:///w/src/index.js:349:34)
+    rejectListener (file:///w/audit/tests/domain-auth.audit.mjs:82:20)
+    async TestContext.<anonymous> (file:///w/audit/tests/domain-auth.audit.mjs:101:26)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: control: bare-LF dot sequences do not smuggle a second message
+not ok 12 - control: bare-LF dot sequences do not smuggle a second message
+  ---
+  duration_ms: 9.169539
+  type: 'test'
+  location: '/w/audit/tests/domain-auth.audit.mjs:106:1'
+  failureType: 'testCodeFailure'
+  error: 'mailbox domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    #requireVerifiedDomain (file:///w/src/index.js:320:40)
+    Postry.createMailbox (file:///w/src/index.js:349:34)
+    TestContext.<anonymous> (file:///w/audit/tests/domain-auth.audit.mjs:108:20)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: control: the signer and verifier round-trip
+ok 13 - control: the signer and verifier round-trip
+  ---
+  duration_ms: 3.44138
+  type: 'test'
+  ...
+# (node:25) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: POSTRY-004 another tenant cannot break delivery to an alias
+not ok 14 - POSTRY-004 another tenant cannot break delivery to an alias
+  ---
+  duration_ms: 21.380458
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:13:1'
+  failureType: 'testCodeFailure'
+  error: 'mailbox domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    #requireVerifiedDomain (file:///w/src/index.js:320:40)
+    Postry.createMailbox (file:///w/src/index.js:349:34)
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:15:20)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: POSTRY-004 impact: the victim alias still accepts RCPT afterwards
+not ok 15 - POSTRY-004 impact: the victim alias still accepts RCPT afterwards
+  ---
+  duration_ms: 10.836168
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:21:1'
+  failureType: 'testCodeFailure'
+  error: 'mailbox domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    #requireVerifiedDomain (file:///w/src/index.js:320:40)
+    Postry.createMailbox (file:///w/src/index.js:349:34)
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:23:20)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-005 a tenant cannot send as a domain it has not proven
+ok 16 - POSTRY-005 a tenant cannot send as a domain it has not proven
+  ---
+  duration_ms: 10.573833
+  type: 'test'
+  ...
+# Subtest: POSTRY-006 graceful close during delivery does not redeliver after restart
+not ok 17 - POSTRY-006 graceful close during delivery does not redeliver after restart
+  ---
+  duration_ms: 17.695181
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:37:1'
+  failureType: 'testCodeFailure'
+  error: 'sender domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    #requireVerifiedDomain (file:///w/src/index.js:320:40)
+    Postry.send (file:///w/src/index.js:535:32)
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:41:8)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-007 a delivery slower than its lease is not sent twice
+not ok 18 - POSTRY-007 a delivery slower than its lease is not sent twice
+  ---
+  duration_ms: 20.935129
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:52:1'
+  failureType: 'testCodeFailure'
+  error: 'sender domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    #requireVerifiedDomain (file:///w/src/index.js:320:40)
+    Postry.send (file:///w/src/index.js:535:32)
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:55:8)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-020 100 recipients and a long subject stay within 998-octet lines
+ok 19 - POSTRY-020 100 recipients and a long subject stay within 998-octet lines
+  ---
+  duration_ms: 2.362561
+  type: 'test'
+  ...
+# Subtest: POSTRY-020 non-ASCII addresses are not encoded-word mangled
+ok 20 - POSTRY-020 non-ASCII addresses are not encoded-word mangled
+  ---
+  duration_ms: 0.523485
+  type: 'test'
+  ...
+# Subtest: POSTRY-021 a DSN with a folded Content-Type is recognised
+ok 21 - POSTRY-021 a DSN with a folded Content-Type is recognised
+  ---
+  duration_ms: 0.843932
+  type: 'test'
+  ...
+# Subtest: POSTRY-018 an SMTP peer cannot grow the client buffer without bound
+ok 22 - POSTRY-018 an SMTP peer cannot grow the client buffer without bound
+  ---
+  duration_ms: 9.569818
+  type: 'test'
+  ...
+# Subtest: POSTRY-022 template rendering bounds its output
+ok 23 - POSTRY-022 template rendering bounds its output
+  ---
+  duration_ms: 12.269449
+  type: 'test'
+  ...
+# Subtest: POSTRY-023 inbound RCPT per transaction is capped
+not ok 24 - POSTRY-023 inbound RCPT per transaction is capped
+  ---
+  duration_ms: 9.062048
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:101:1'
+  failureType: 'testCodeFailure'
+  error: 'mailbox domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    #requireVerifiedDomain (file:///w/src/index.js:320:40)
+    Postry.createMailbox (file:///w/src/index.js:349:34)
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:103:20)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-024 the worker drains a backlog faster than one job per poll interval
+not ok 25 - POSTRY-024 the worker drains a backlog faster than one job per poll interval
+  ---
+  duration_ms: 9.615636
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:111:1'
+  failureType: 'testCodeFailure'
+  error: 'sender domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    #requireVerifiedDomain (file:///w/src/index.js:320:40)
+    Postry.send (file:///w/src/index.js:535:32)
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:113:40)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-025 queue and listing queries use indexes
+not ok 26 - POSTRY-025 queue and listing queries use indexes
+  ---
+  duration_ms: 10.821222
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:119:1'
+  failureType: 'testCodeFailure'
+  error: 'MULTI-INDEX OR | INDEX 1 | SEARCH jobs USING COVERING INDEX jobs_queue_ready_idx (status=?) | INDEX 2 | SEARCH jobs USING COVERING INDEX jobs_queue_ready_idx (status=?) | USE TEMP B-TREE FOR ORDER BY || SEARCH inbound_messages USING INDEX inbound_mailbox_listing_idx (mailbox_id=? AND tenant_id=? AND project_id=?)'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: 'MULTI-INDEX OR | INDEX 1 | SEARCH jobs USING COVERING INDEX jobs_queue_ready_idx (status=?) | INDEX 2 | SEARCH jobs USING COVERING INDEX jobs_queue_ready_idx (status=?) | USE TEMP B-TREE FOR ORDER BY || SEARCH inbound_messages USING INDEX inbound_mailbox_listing_idx (mailbox_id=? AND tenant_id=? AND project_id=?)'
+  operator: 'doesNotMatch'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:124:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-030 the documented README quick start runs
+ok 27 - POSTRY-030 the documented README quick start runs
+  ---
+  duration_ms: 10.519494
+  type: 'test'
+  ...
+# Subtest: POSTRY-031 OpenAPI Event shape matches the response
+not ok 28 - POSTRY-031 OpenAPI Event shape matches the response
+  ---
+  duration_ms: 8.300603
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:132:1'
+  failureType: 'testCodeFailure'
+  error: 'sender domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    #requireVerifiedDomain (file:///w/src/index.js:320:40)
+    Postry.send (file:///w/src/index.js:535:32)
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:134:8)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-040 malformed percent-encoding is a 400, not a 500
+ok 29 - POSTRY-040 malformed percent-encoding is a 400, not a 500
+  ---
+  duration_ms: 33.071943
+  type: 'test'
+  ...
+# Subtest: POSTRY-046 a temporary 451 is not turned into a permanent bounce within seconds
+not ok 30 - POSTRY-046 a temporary 451 is not turned into a permanent bounce within seconds
+  ---
+  duration_ms: 7.70909
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:147:1'
+  failureType: 'testCodeFailure'
+  error: 'sender domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    #requireVerifiedDomain (file:///w/src/index.js:320:40)
+    Postry.send (file:///w/src/index.js:535:32)
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:150:8)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# (node:37) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: POSTRY-004 PostgreSQL: another tenant cannot alias an existing mailbox address
+not ok 31 - POSTRY-004 PostgreSQL: another tenant cannot alias an existing mailbox address
+  ---
+  duration_ms: 128.981191
+  type: 'test'
+  location: '/w/audit/tests/postgres.audit.mjs:36:1'
+  failureType: 'testCodeFailure'
+  error: 'mailbox domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    invalid (file:///w/src/postgres-store.js:15:62)
+    #requireVerifiedDomain (file:///w/src/postgres-store.js:240:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async PostgresStore.createMailbox (file:///w/src/postgres-store.js:264:7)
+    async TestContext.<anonymous> (file:///w/audit/tests/postgres.audit.mjs:41:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: POSTRY-008 PostgreSQL pool survives a dropped idle connection
+ok 32 - POSTRY-008 PostgreSQL pool survives a dropped idle connection
+  ---
+  duration_ms: 795.854905
+  type: 'test'
+  ...
+# Subtest: POSTRY-009 PostgreSQL API survives a malformed request target
+ok 33 - POSTRY-009 PostgreSQL API survives a malformed request target
+  ---
+  duration_ms: 967.494166
+  type: 'test'
+  ...
+# Subtest: POSTRY-015 PostgreSQL inbound multi-recipient storage is atomic
+not ok 34 - POSTRY-015 PostgreSQL inbound multi-recipient storage is atomic
+  ---
+  duration_ms: 101.823745
+  type: 'test'
+  location: '/w/audit/tests/postgres.audit.mjs:69:1'
+  failureType: 'testCodeFailure'
+  error: 'mailbox domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    invalid (file:///w/src/postgres-store.js:15:62)
+    #requireVerifiedDomain (file:///w/src/postgres-store.js:240:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async PostgresStore.createMailbox (file:///w/src/postgres-store.js:264:7)
+    async TestContext.<anonymous> (file:///w/audit/tests/postgres.audit.mjs:72:17)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-016 PostgreSQL: a 550 on every recipient ends as bounced without retries
+not ok 35 - POSTRY-016 PostgreSQL: a 550 on every recipient ends as bounced without retries
+  ---
+  duration_ms: 33.159944
+  type: 'test'
+  location: '/w/audit/tests/postgres.audit.mjs:83:1'
+  failureType: 'testCodeFailure'
+  error: 'sender domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    invalid (file:///w/src/postgres-store.js:15:62)
+    #requireVerifiedDomain (file:///w/src/postgres-store.js:240:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async PostgresStore.send (file:///w/src/postgres-store.js:599:5)
+    async TestContext.<anonymous> (file:///w/audit/tests/postgres.audit.mjs:87:16)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-017 PostgreSQL: concurrent sendDraft sends once
+not ok 36 - POSTRY-017 PostgreSQL: concurrent sendDraft sends once
+  ---
+  duration_ms: 47.635571
+  type: 'test'
+  location: '/w/audit/tests/postgres.audit.mjs:92:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    0 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 0
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/postgres.audit.mjs:97:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: control: PostgreSQL cross-tenant reads are refused
+not ok 37 - control: PostgreSQL cross-tenant reads are refused
+  ---
+  duration_ms: 33.387358
+  type: 'test'
+  location: '/w/audit/tests/postgres.audit.mjs:100:1'
+  failureType: 'testCodeFailure'
+  error: 'sender domain has not been verified for this project'
+  code: 'ERR_TEST_FAILURE'
+  stack: |-
+    invalid (file:///w/src/postgres-store.js:15:62)
+    #requireVerifiedDomain (file:///w/src/postgres-store.js:240:33)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async PostgresStore.send (file:///w/src/postgres-store.js:599:5)
+    async TestContext.<anonymous> (file:///w/audit/tests/postgres.audit.mjs:104:16)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..37
+# tests 37
+# suites 0
+# pass 18
+# fail 19
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3573.730208

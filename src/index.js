@@ -11,6 +11,8 @@ import { evaluateDmarc, evaluateSpf } from './domain-auth.js';
 import { verifyDkim } from './dkim.js';
 import { parseDeliveryStatusReport } from './dsn.js';
 import { readFileSync } from 'node:fs';
+import { resolveTxt } from 'node:dns/promises';
+import { normalizeMailDomain, domainOfAddress, domainVerificationRecord } from './domain-verification.js';
 
 const MAX_MESSAGE_BYTES = 1024 * 1024;
 const DASHBOARD_FILES = new Map([
@@ -22,6 +24,12 @@ const now = () => new Date().toISOString();
 const digest = (secret) => createHash('sha256').update(secret).digest();
 const json = (value) => JSON.stringify(value);
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
+const deliveryRetryDelay = (transport, attempts) => {
+  if (transport.retryDelayMs === 0) return 0;
+  const base = transport.retryDelayMs ?? 30_000;
+  const delay = Math.min(6 * 60 * 60 * 1000, base * (2 ** Math.min(Math.max(0, attempts - 1), 20)));
+  return Math.round(delay * (0.8 + Math.random() * 0.4));
+};
 
 async function fileSha256(path) {
   const hash = createHash('sha256');
@@ -64,11 +72,16 @@ export class Postry {
     db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;');
     db.exec(`
       CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
+      CREATE TABLE IF NOT EXISTS smtp_rate_limits (scope TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL);
       CREATE TABLE IF NOT EXISTS tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL);
       CREATE TABLE IF NOT EXISTS projects (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, name TEXT NOT NULL, created_at TEXT NOT NULL,
         UNIQUE (tenant_id, id), FOREIGN KEY (tenant_id) REFERENCES tenants(id) ON DELETE CASCADE);
+      CREATE TABLE IF NOT EXISTS verified_domains (domain TEXT NOT NULL COLLATE NOCASE, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
+        verification_digest BLOB NOT NULL, created_at TEXT NOT NULL, verified_at TEXT,
+        PRIMARY KEY(domain,tenant_id,project_id),
+        FOREIGN KEY (tenant_id,project_id) REFERENCES projects(tenant_id,id) ON DELETE CASCADE);
       CREATE TABLE IF NOT EXISTS api_keys (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, name TEXT NOT NULL,
-        digest BLOB NOT NULL UNIQUE, created_at TEXT NOT NULL, revoked_at TEXT,
+        digest BLOB NOT NULL UNIQUE, created_at TEXT NOT NULL, revoked_at TEXT, expires_at TEXT,
         FOREIGN KEY (tenant_id, project_id) REFERENCES projects(tenant_id, id) ON DELETE CASCADE);
       CREATE TABLE IF NOT EXISTS mailboxes (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, address TEXT NOT NULL,
         created_at TEXT NOT NULL, UNIQUE (tenant_id, project_id, address),
@@ -105,9 +118,14 @@ export class Postry {
       CREATE TABLE IF NOT EXISTS drafts (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, from_address TEXT NOT NULL,
         to_json TEXT NOT NULL, subject TEXT NOT NULL, text_body TEXT NOT NULL, html_body TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
         FOREIGN KEY (tenant_id, project_id) REFERENCES projects(tenant_id, id) ON DELETE CASCADE);
+      CREATE TABLE IF NOT EXISTS draft_sends (tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, draft_id TEXT NOT NULL, message_id TEXT NOT NULL,
+        idempotency_key TEXT, created_at TEXT NOT NULL, PRIMARY KEY(tenant_id,project_id,draft_id),
+        FOREIGN KEY (tenant_id,project_id,message_id) REFERENCES messages(tenant_id,project_id,id) ON DELETE CASCADE,
+        FOREIGN KEY (tenant_id,project_id) REFERENCES projects(tenant_id,id) ON DELETE CASCADE);
       CREATE TABLE IF NOT EXISTS mailbox_aliases (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT NOT NULL,
         address TEXT NOT NULL UNIQUE, created_at TEXT NOT NULL,
         FOREIGN KEY (tenant_id, project_id, mailbox_id) REFERENCES mailboxes(tenant_id, project_id, id) ON DELETE CASCADE);
+      CREATE TABLE IF NOT EXISTS mailbox_addresses (address TEXT PRIMARY KEY COLLATE NOCASE);
       CREATE TABLE IF NOT EXISTS templates (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, name TEXT NOT NULL,
         subject TEXT NOT NULL, text_body TEXT NOT NULL, html_body TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL,
         UNIQUE(tenant_id, project_id, name), FOREIGN KEY (tenant_id, project_id) REFERENCES projects(tenant_id, id) ON DELETE CASCADE);
@@ -137,8 +155,50 @@ export class Postry {
     if (!inboundV5Columns.some((column) => column.name === 'in_reply_to')) db.exec('ALTER TABLE inbound_messages ADD COLUMN in_reply_to TEXT');
     if (!inboundV5Columns.some((column) => column.name === 'references_json')) db.exec("ALTER TABLE inbound_messages ADD COLUMN references_json TEXT NOT NULL DEFAULT '[]'");
     db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (5, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
+    if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=6').get()) {
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        // Preserve legacy rows even when an earlier release admitted collisions.
+        // The unique registry blocks new collisions; the legacy addresses stay
+        // ambiguous and SMTP recipient lookup rejects them until an operator repairs ownership.
+        db.exec(`INSERT OR IGNORE INTO mailbox_addresses(address) SELECT lower(address) FROM mailboxes
+          UNION SELECT lower(address) FROM mailbox_aliases;
+          INSERT INTO schema_migrations(version, applied_at) VALUES (6, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`);
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    }
+    db.exec(`CREATE INDEX IF NOT EXISTS jobs_queue_ready_idx ON jobs(status,created_at,id,available_at,lease_expires_at);
+      CREATE INDEX IF NOT EXISTS inbound_mailbox_listing_idx ON inbound_messages(mailbox_id,tenant_id,project_id,created_at DESC);
+      CREATE INDEX IF NOT EXISTS messages_scope_listing_idx ON messages(tenant_id,project_id,created_at DESC);
+      CREATE INDEX IF NOT EXISTS delivery_events_scope_listing_idx ON delivery_events(tenant_id,project_id,created_at DESC);`);
+    db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (7, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
+    db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (8, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
+    if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=9').get()) {
+      db.exec(`BEGIN IMMEDIATE;
+        CREATE TABLE verified_domains_v9 (domain TEXT NOT NULL COLLATE NOCASE, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
+          verification_digest BLOB NOT NULL, created_at TEXT NOT NULL, verified_at TEXT,
+          PRIMARY KEY(domain,tenant_id,project_id),
+          FOREIGN KEY (tenant_id,project_id) REFERENCES projects(tenant_id,id) ON DELETE CASCADE);
+        INSERT INTO verified_domains_v9 SELECT domain,tenant_id,project_id,verification_digest,created_at,verified_at FROM verified_domains;
+        DROP TABLE verified_domains;
+        ALTER TABLE verified_domains_v9 RENAME TO verified_domains;
+        CREATE UNIQUE INDEX verified_domains_verified_owner ON verified_domains(domain) WHERE verified_at IS NOT NULL;
+        INSERT INTO schema_migrations(version,applied_at) VALUES (9,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+        COMMIT;`);
+    }
+    if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=10').get()) {
+      const keyColumns = db.prepare('PRAGMA table_info(api_keys)').all();
+      if (!keyColumns.some((column) => column.name === 'expires_at')) db.exec('ALTER TABLE api_keys ADD COLUMN expires_at TEXT');
+      db.exec("INSERT INTO schema_migrations(version,applied_at) VALUES(10,strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
+    }
+    for (const file of [databasePath, `${databasePath}-wal`, `${databasePath}-shm`]) {
+      try { if (existsSync(file)) chmodSync(file, 0o600); } catch { /* platform may not support POSIX modes */ }
+    }
     return new Postry(db, dataDir, databasePath, { maxPendingJobs: options.queue?.maxPendingJobs ?? 1000, smtpTransport: options.smtpTransport ?? null,
-      webhook: options.webhook ?? null, allowPublicSmtp: options.allowPublicSmtp === true });
+      webhook: options.webhook ?? null, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt } });
   }
 
   static async restore({ backupPath, dataDir, ...options } = {}) {
@@ -159,12 +219,14 @@ export class Postry {
     return Postry.create({ ...options, dataDir: targetDir, databaseFile: options.databaseFile ?? 'postry.sqlite' });
   }
 
-  constructor(db, dataDir, databasePath, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp }) {
+  constructor(db, dataDir, databasePath, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver }) {
     if (!Number.isInteger(maxPendingJobs) || maxPendingJobs < 1 || maxPendingJobs > 100_000) throw new RangeError('queue.maxPendingJobs must be an integer from 1 to 100000');
     this.db = db;
     this.dataDir = dataDir;
     this.databasePath = databasePath;
     this.maxPendingJobs = maxPendingJobs;
+    this.retryWindowMs = smtpTransport?.retryWindowMs ?? 72 * 60 * 60 * 1000;
+    if (!Number.isInteger(this.retryWindowMs) || this.retryWindowMs < 60_000 || this.retryWindowMs > 30 * 24 * 60 * 60 * 1000) throw new RangeError('smtpTransport.retryWindowMs must be from 60000 to 2592000000');
     if (smtpTransport !== null && (!smtpTransport || (!smtpTransport.direct && typeof smtpTransport.host !== 'string'))) throw new TypeError('smtpTransport.host is required unless direct MX delivery is enabled');
     this.smtpTransport = smtpTransport;
     if (webhook !== null) {
@@ -178,6 +240,7 @@ export class Postry {
     this.webhook = webhook;
     this.dispatchingEvents = false;
     this.allowPublicSmtp = allowPublicSmtp;
+    this.domainResolver = domainResolver;
     this.closed = false;
     this.listeners = new Set();
     this.workers = new Set();
@@ -203,20 +266,98 @@ export class Postry {
 
   createProject({ tenantId, id = randomUUID(), name }) {
     this.#assertOpen();
-    if (!this.db.prepare('SELECT 1 FROM tenants WHERE id=?').get(tenantId)) throw Object.assign(new Error('tenant not found'), { statusCode: 404 });
+    if (!this.db.prepare('SELECT 1 FROM tenants WHERE id=?').get(tenantId)) {
+      if (tenantId !== 'local') throw Object.assign(new Error('tenant not found'), { statusCode: 404 });
+      this.createTenant({ id: 'local', name: 'Local' });
+    }
     if (typeof name !== 'string' || !name.trim() || name.length > 200) throw badRequest('name is required and must be at most 200 characters');
     this.db.prepare('INSERT INTO projects(id,tenant_id,name,created_at) VALUES(?,?,?,?)').run(id, tenantId, name.trim(), now());
     return { id, tenantId, name: name.trim() };
   }
 
-  createApiKey({ tenantId, projectId, name }) {
+  createApiKey({ tenantId, projectId, name, expiresAt = null }) {
     this.#assertOpen();
     if (typeof name !== 'string' || !name.trim() || name.length > 100) throw badRequest('name is required and must be at most 100 characters');
+    if (expiresAt !== null && (typeof expiresAt !== 'string' || !Number.isFinite(Date.parse(expiresAt)))) throw badRequest('expiresAt must be a valid date');
     const secret = `ptry_${randomBytes(32).toString('base64url')}`;
     const id = randomUUID();
-    this.db.prepare('INSERT INTO api_keys(id,tenant_id,project_id,name,digest,created_at) VALUES(?,?,?,?,?,?)')
-      .run(id, tenantId, projectId, name.trim(), digest(secret), now());
-    return { id, tenantId, projectId, name: name.trim(), secret };
+    this.db.prepare('INSERT INTO api_keys(id,tenant_id,project_id,name,digest,created_at,expires_at) VALUES(?,?,?,?,?,?,?)')
+      .run(id, tenantId, projectId, name.trim(), digest(secret), now(), expiresAt);
+    return { id, tenantId, projectId, name: name.trim(), expiresAt, secret };
+  }
+
+  createDomain({ apiKey, domain }) {
+    this.#assertOpen();
+    const owner = this.#authenticate(apiKey);
+    if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
+    const normalized = normalizeMailDomain(domain);
+    if (owner.tenant_id === 'local' && normalized.endsWith('.test')) {
+      return { domain: normalized, verified: true, localOnly: true };
+    }
+    const token = randomBytes(32).toString('base64url');
+    try {
+      this.db.prepare('INSERT INTO verified_domains(domain,tenant_id,project_id,verification_digest,created_at) VALUES(?,?,?,?,?)')
+        .run(normalized, owner.tenant_id, owner.project_id, digest(token), now());
+    } catch (error) {
+      if (error.code === 'ERR_SQLITE_ERROR' && /UNIQUE constraint failed/.test(error.message)) throw Object.assign(new Error('domain verification is already pending for this project'), { statusCode: 409 });
+      throw error;
+    }
+    return { domain: normalized, verified: false, verificationRecord: domainVerificationRecord(normalized, token) };
+  }
+
+  async verifyDomain({ apiKey, domain, resolver = this.domainResolver } = {}) {
+    this.#assertOpen();
+    const owner = this.#authenticate(apiKey);
+    if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
+    const normalized = normalizeMailDomain(domain);
+    const record = this.db.prepare('SELECT verification_digest,verified_at FROM verified_domains WHERE domain=? AND tenant_id=? AND project_id=?')
+      .get(normalized, owner.tenant_id, owner.project_id);
+    if (!record) throw Object.assign(new Error('domain not found'), { statusCode: 404 });
+    if (record.verified_at) return { domain: normalized, verified: true, verifiedAt: record.verified_at };
+    let txt;
+    try { txt = await resolver.resolveTxt(`_postry-verification.${normalized}`); }
+    catch (error) {
+      if (['ENODATA', 'ENOTFOUND'].includes(error.code)) throw Object.assign(new Error('domain verification TXT record not found'), { statusCode: 403 });
+      throw Object.assign(new Error('domain verification DNS lookup failed'), { statusCode: 503 });
+    }
+    const values = txt.map((parts) => Array.isArray(parts) ? parts.join('') : String(parts));
+    const match = values.find((value) => value.startsWith('postry-verification='));
+    const supplied = match ? digest(match.slice('postry-verification='.length)) : null;
+    if (!supplied || supplied.length !== record.verification_digest.length || !timingSafeEqual(supplied, record.verification_digest)) {
+      throw Object.assign(new Error('domain verification TXT value does not match'), { statusCode: 403 });
+    }
+    const verifiedAt = now();
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const competitor = this.db.prepare('SELECT tenant_id,project_id FROM verified_domains WHERE domain=? AND verified_at IS NOT NULL AND (tenant_id<>? OR project_id<>?)')
+        .get(normalized, owner.tenant_id, owner.project_id);
+      if (competitor) throw Object.assign(new Error('domain is already verified by another project'), { statusCode: 409 });
+      const update = this.db.prepare('UPDATE verified_domains SET verified_at=? WHERE domain=? AND tenant_id=? AND project_id=? AND verified_at IS NULL')
+        .run(verifiedAt, normalized, owner.tenant_id, owner.project_id);
+      if (!update.changes) {
+        const current = this.db.prepare('SELECT verified_at FROM verified_domains WHERE domain=? AND tenant_id=? AND project_id=?').get(normalized, owner.tenant_id, owner.project_id);
+        if (!current) throw Object.assign(new Error('domain not found'), { statusCode: 404 });
+        this.db.exec('COMMIT');
+        return { domain: normalized, verified: true, verifiedAt: current.verified_at };
+      }
+      this.db.exec('COMMIT');
+      return { domain: normalized, verified: true, verifiedAt };
+    } catch (error) { this.db.exec('ROLLBACK'); throw error; }
+  }
+
+  listDomains({ apiKey } = {}) {
+    const owner = this.#authenticate(apiKey);
+    if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
+    return this.db.prepare('SELECT domain,verified_at AS verifiedAt FROM verified_domains WHERE tenant_id=? AND project_id=? ORDER BY domain')
+      .all(owner.tenant_id, owner.project_id).map((row) => ({ ...row, verified: Boolean(row.verifiedAt) }));
+  }
+
+  #requireVerifiedDomain(owner, address, resource) {
+    const domain = domainOfAddress(address);
+    if (owner.tenant_id === 'local' && domain.endsWith('.test')) return;
+    const verified = this.db.prepare('SELECT 1 FROM verified_domains WHERE domain=? AND tenant_id=? AND project_id=? AND verified_at IS NOT NULL')
+      .get(domain, owner.tenant_id, owner.project_id);
+    if (!verified) throw Object.assign(new Error(`${resource} domain has not been verified for this project`), { statusCode: 403 });
   }
 
   revokeApiKey({ tenantId, projectId, keyId }) {
@@ -229,7 +370,7 @@ export class Postry {
   #authenticate(secret) {
     if (typeof secret !== 'string' || secret.length < 20 || secret.length > 256) return null;
     const candidate = digest(secret);
-    const rows = this.db.prepare('SELECT tenant_id, project_id, digest FROM api_keys WHERE revoked_at IS NULL').all();
+    const rows = this.db.prepare('SELECT tenant_id, project_id, digest FROM api_keys WHERE revoked_at IS NULL AND (expires_at IS NULL OR expires_at>?)').all(now());
     for (const row of rows) {
       if (row.digest.length === candidate.length && timingSafeEqual(row.digest, candidate)) return row;
     }
@@ -244,17 +385,16 @@ export class Postry {
     const id = randomUUID();
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      if (this.db.prepare('SELECT 1 FROM mailboxes WHERE lower(address)=? LIMIT 1').get(address)) {
-        throw Object.assign(new Error('mailbox address is already registered'), { statusCode: 409 });
-      }
+      this.db.prepare('INSERT INTO mailbox_addresses(address) VALUES(?)').run(address);
+      this.#requireVerifiedDomain(owner, address, 'mailbox');
       this.db.prepare('INSERT INTO mailboxes(id,tenant_id,project_id,address,created_at) VALUES(?,?,?,?,?)').run(id, owner.tenant_id, owner.project_id, address, now());
       this.db.exec('COMMIT');
     } catch (error) {
       this.db.exec('ROLLBACK');
-      if (error.statusCode) throw error;
       if (error.code === 'ERR_SQLITE_ERROR' && /UNIQUE constraint failed/.test(error.message)) {
         throw Object.assign(new Error('mailbox address is already registered'), { statusCode: 409 });
       }
+      if (error.statusCode) throw error;
       throw error;
     }
     return { id, tenantId: owner.tenant_id, projectId: owner.project_id, address };
@@ -276,12 +416,21 @@ export class Postry {
     address = validateAddress(address, 'address').toLowerCase();
     const mailbox = this.db.prepare('SELECT id FROM mailboxes WHERE id=? AND tenant_id=? AND project_id=?').get(mailboxId, owner.tenant_id, owner.project_id);
     if (!mailbox) throw Object.assign(new Error('mailbox not found'), { statusCode: 404 });
-    if (this.db.prepare('SELECT 1 FROM mailboxes WHERE lower(address)=? UNION SELECT 1 FROM mailbox_aliases WHERE lower(address)=?').get(address, address)) {
-      throw Object.assign(new Error('address is already registered'), { statusCode: 409 });
-    }
     const alias = { id: randomUUID(), tenantId: owner.tenant_id, projectId: owner.project_id, mailboxId, address };
-    this.db.prepare('INSERT INTO mailbox_aliases(id,tenant_id,project_id,mailbox_id,address,created_at) VALUES(?,?,?,?,?,?)')
-      .run(alias.id, alias.tenantId, alias.projectId, alias.mailboxId, alias.address, now());
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      this.db.prepare('INSERT INTO mailbox_addresses(address) VALUES(?)').run(address);
+      this.#requireVerifiedDomain(owner, address, 'alias');
+      this.db.prepare('INSERT INTO mailbox_aliases(id,tenant_id,project_id,mailbox_id,address,created_at) VALUES(?,?,?,?,?,?)')
+        .run(alias.id, alias.tenantId, alias.projectId, alias.mailboxId, alias.address, now());
+      this.db.exec('COMMIT');
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      if (error.code === 'ERR_SQLITE_ERROR' && /UNIQUE constraint failed/.test(error.message)) {
+        throw Object.assign(new Error('address is already registered'), { statusCode: 409 });
+      }
+      throw error;
+    }
     return alias;
   }
 
@@ -327,13 +476,61 @@ export class Postry {
   }
 
   sendDraft({ apiKey, id, idempotencyKey }) {
+    this.#assertOpen();
     const owner = this.#authenticate(apiKey);
     if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
-    const draft = this.getDraft({ apiKey, id });
-    if (!draft.to.length || (!draft.text && !draft.html)) throw badRequest('draft requires recipients and a message body before sending');
-    const result = this.send({ apiKey, from: draft.from, to: draft.to, subject: draft.subject, text: draft.text, html: draft.html, idempotencyKey });
-    this.db.prepare('DELETE FROM drafts WHERE id=? AND tenant_id=? AND project_id=?').run(id, owner.tenant_id, owner.project_id);
-    return result;
+    if (idempotencyKey !== undefined && (typeof idempotencyKey !== 'string' || !idempotencyKey || idempotencyKey.length > 200 || /[\r\n]/.test(idempotencyKey))) {
+      throw badRequest('idempotencyKey is invalid');
+    }
+    this.db.exec('BEGIN IMMEDIATE');
+    try {
+      const prior = this.db.prepare(`SELECT s.message_id AS id,m.status FROM draft_sends s
+        JOIN messages m ON m.id=s.message_id AND m.tenant_id=s.tenant_id AND m.project_id=s.project_id
+        WHERE s.tenant_id=? AND s.project_id=? AND s.draft_id=?`).get(owner.tenant_id, owner.project_id, id);
+      if (prior) {
+        this.db.exec('COMMIT');
+        return { id: prior.id, status: prior.status, duplicate: true };
+      }
+      const draft = this.db.prepare(`SELECT from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html
+        FROM drafts WHERE id=? AND tenant_id=? AND project_id=?`).get(id, owner.tenant_id, owner.project_id);
+      if (!draft) throw Object.assign(new Error('draft not found'), { statusCode: 404 });
+      draft.to = JSON.parse(draft.to);
+      if (!draft.to.length || (!draft.text && !draft.html)) throw badRequest('draft requires recipients and a message body before sending');
+      const message = validateMessage({ ...draft, idempotencyKey });
+      this.#requireVerifiedDomain(owner, message.from, 'sender');
+      const payloadHash = createHash('sha256').update(json(message)).digest('hex');
+      if (idempotencyKey) {
+        const existing = this.db.prepare('SELECT id,status,payload_hash FROM messages WHERE tenant_id=? AND project_id=? AND idempotency_key=?')
+          .get(owner.tenant_id, owner.project_id, idempotencyKey);
+        if (existing) {
+          if (existing.payload_hash !== payloadHash) throw Object.assign(new Error('idempotency key was already used with a different payload'), { statusCode: 409 });
+          this.db.prepare('INSERT INTO draft_sends(tenant_id,project_id,draft_id,message_id,idempotency_key,created_at) VALUES(?,?,?,?,?,?)')
+            .run(owner.tenant_id, owner.project_id, id, existing.id, idempotencyKey, now());
+          this.db.prepare('DELETE FROM drafts WHERE id=? AND tenant_id=? AND project_id=?').run(id, owner.tenant_id, owner.project_id);
+          this.db.exec('COMMIT');
+          return { id: existing.id, status: existing.status, duplicate: true };
+        }
+      }
+      const pending = this.db.prepare("SELECT count(*) AS count FROM jobs WHERE tenant_id=? AND project_id=? AND status IN ('queued','processing')")
+        .get(owner.tenant_id, owner.project_id).count;
+      if (pending >= this.maxPendingJobs) throw Object.assign(new Error('local queue is full'), { statusCode: 503 });
+      const messageId = randomUUID();
+      const createdAt = now();
+      this.db.prepare(`INSERT INTO messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash,created_at)
+        VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(messageId, owner.tenant_id, owner.project_id, message.from, json(message.to), message.subject,
+        message.text, message.html, 'queued', idempotencyKey ?? null, payloadHash, createdAt);
+      this.db.prepare(`INSERT INTO jobs(id,tenant_id,project_id,message_id,status,created_at,available_at,attempts,completed_at)
+        VALUES(?,?,?,?,?,?,?,?,?)`).run(randomUUID(), owner.tenant_id, owner.project_id, messageId, 'queued', createdAt, createdAt, 0, null);
+      this.db.prepare('INSERT INTO draft_sends(tenant_id,project_id,draft_id,message_id,idempotency_key,created_at) VALUES(?,?,?,?,?,?)')
+        .run(owner.tenant_id, owner.project_id, id, messageId, idempotencyKey ?? null, createdAt);
+      const removed = this.db.prepare('DELETE FROM drafts WHERE id=? AND tenant_id=? AND project_id=?').run(id, owner.tenant_id, owner.project_id);
+      if (removed.changes !== 1) throw new Error('draft changed while it was being sent');
+      this.db.exec('COMMIT');
+      return { id: messageId, status: 'queued', duplicate: false };
+    } catch (error) {
+      this.db.exec('ROLLBACK');
+      throw error;
+    }
   }
 
   saveTemplate({ apiKey, name, subject, text = '', html = '' }) {
@@ -356,10 +553,14 @@ export class Postry {
     const template = this.db.prepare('SELECT subject,text_body AS text,html_body AS html FROM templates WHERE tenant_id=? AND project_id=? AND name=?')
       .get(owner.tenant_id, owner.project_id, name);
     if (!template) throw Object.assign(new Error('template not found'), { statusCode: 404 });
+    let renderedBytes = 0;
     const interpolate = (value, escape) => value.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (_, key) => {
-      const raw = key.split('.').reduce((object, part) => object?.[part], variables);
+      const raw = key.split('.').reduce((object, part) => object && Object.hasOwn(Object(object), part) ? object[part] : undefined, variables);
       const text = raw == null ? '' : String(raw);
-      return escape ? text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char])) : text;
+      const replacement = escape ? text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char])) : text;
+      renderedBytes += Buffer.byteLength(replacement);
+      if (renderedBytes > MAX_MESSAGE_BYTES) throw Object.assign(new Error('rendered template exceeds 1 MiB'), { statusCode: 413 });
+      return replacement;
     });
     const subject = interpolate(template.subject, false);
     if (/[\r\n]/.test(subject) || subject.length > 998) throw badRequest('rendered template subject is invalid');
@@ -371,6 +572,7 @@ export class Postry {
     const owner = this.#authenticate(input?.apiKey);
     if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
     const message = validateMessage(input);
+    this.#requireVerifiedDomain(owner, message.from, 'sender');
     const idempotencyKey = input.idempotencyKey ?? null;
     if (idempotencyKey !== null && (typeof idempotencyKey !== 'string' || !idempotencyKey || idempotencyKey.length > 200 || /[\r\n]/.test(idempotencyKey))) {
       throw badRequest('idempotencyKey is invalid');
@@ -411,10 +613,25 @@ export class Postry {
     const expiresAt = new Date(Date.now() + leaseMs).toISOString();
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      const job = this.db.prepare(`SELECT j.id,j.tenant_id,j.project_id,j.message_id,j.attempts,m.from_address,m.to_json,m.subject,m.text_body,m.html_body
-        FROM jobs j JOIN messages m ON m.id=j.message_id AND m.tenant_id=j.tenant_id AND m.project_id=j.project_id
-        WHERE (j.status='queued' AND j.available_at<=?) OR (j.status='processing' AND j.lease_expires_at<=?)
-        ORDER BY j.created_at,j.id LIMIT 1`).get(current, current);
+      if (this.smtpTransport) {
+        const cutoff = new Date(Date.now() - this.retryWindowMs).toISOString();
+        const expired = this.db.prepare("SELECT id,tenant_id,project_id,message_id FROM jobs WHERE status='queued' AND created_at<=?").all(cutoff);
+        for (const item of expired) {
+          this.db.prepare("UPDATE jobs SET status='failed',completed_at=?,last_error_code='retry_window_expired' WHERE id=? AND status='queued'").run(current, item.id);
+          this.db.prepare("UPDATE messages SET status='bounced' WHERE id=? AND tenant_id=? AND project_id=?").run(item.message_id, item.tenant_id, item.project_id);
+        }
+      }
+      const queued = this.db.prepare(`SELECT id,tenant_id,project_id,message_id,attempts,created_at FROM jobs
+        WHERE status='queued' AND available_at<=? ORDER BY created_at,id LIMIT 1`).get(current);
+      const expired = this.db.prepare(`SELECT id,tenant_id,project_id,message_id,attempts,created_at FROM jobs
+        WHERE status='processing' AND lease_expires_at<=? ORDER BY created_at,id LIMIT 1`).get(current);
+      const candidate = !queued ? expired : !expired ? queued :
+        (queued.created_at < expired.created_at || (queued.created_at === expired.created_at && queued.id < expired.id) ? queued : expired);
+      const job = candidate && this.db.prepare(`SELECT ? AS id,? AS tenant_id,? AS project_id,? AS message_id,? AS attempts,
+        m.from_address,m.to_json,m.subject,m.text_body,m.html_body
+        FROM messages m WHERE m.id=? AND m.tenant_id=? AND m.project_id=?`).get(
+        candidate.id, candidate.tenant_id, candidate.project_id, candidate.message_id, candidate.attempts,
+        candidate.message_id, candidate.tenant_id, candidate.project_id);
       if (!job) {
         this.db.exec('COMMIT');
         return null;
@@ -519,6 +736,14 @@ export class Postry {
     if (!this.smtpTransport) throw new Error('smtpTransport must be configured to deliver messages');
     const job = this.claimJob(options);
     if (!job) return null;
+    const leaseMs = options.leaseMs ?? 30_000;
+    const leaseHeartbeat = setInterval(() => {
+      try {
+        this.db.prepare("UPDATE jobs SET lease_expires_at=? WHERE id=? AND status='processing' AND lease_owner=?")
+          .run(new Date(Date.now() + leaseMs).toISOString(), job.id, job.workerId);
+      } catch { /* shutdown owns an in-flight lease until delivery settles */ }
+    }, Math.max(10, Math.floor(leaseMs / 3)));
+    leaseHeartbeat.unref?.();
     for (const recipient of job.message.to) {
       this.db.prepare(`INSERT OR IGNORE INTO delivery_recipients(tenant_id,project_id,message_id,recipient,status,response_code,attempts,updated_at)
         VALUES(?,?,?,?,'queued',NULL,0,?)`).run(job.tenantId, job.projectId, job.messageId, recipient, now());
@@ -528,12 +753,18 @@ export class Postry {
     try {
       const message = createMimeMessage(job.message, { messageId: job.messageId, dkim: this.smtpTransport.dkim });
       let result;
+      const acceptedPersisted = new Set();
       if (this.smtpTransport.direct) {
         const accepted = [];
         const rejected = [];
         for (const recipient of pendingRecipients) {
           try {
             await sendDirectSmtp({ ...this.smtpTransport, sender: job.message.from, recipient, message, envelopeId: job.messageId });
+            this.db.prepare("UPDATE delivery_recipients SET status='accepted',response_code=250,attempts=attempts+1,updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND recipient=?")
+              .run(now(), job.tenantId, job.projectId, job.messageId, recipient);
+            this.#recordEvent({ tenantId: job.tenantId, projectId: job.projectId, messageId: job.messageId,
+              type: 'delivery.accepted', data: { messageId: job.messageId, recipient, responseCode: 250 } });
+            acceptedPersisted.add(recipient);
             accepted.push(recipient);
           } catch (error) {
             rejected.push({ recipient, code: error.responseCode ?? (error.retryable === false ? 550 : 451) });
@@ -550,6 +781,7 @@ export class Postry {
         result = await sendSmtp({ ...this.smtpTransport, sender: job.message.from, recipients: pendingRecipients, message, envelopeId: job.messageId });
       }
       for (const recipient of result.accepted) {
+        if (acceptedPersisted.has(recipient)) continue;
         this.db.prepare("UPDATE delivery_recipients SET status='accepted',response_code=250,attempts=attempts+1,updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND recipient=?")
           .run(now(), job.tenantId, job.projectId, job.messageId, recipient);
         this.#recordEvent({ tenantId: job.tenantId, projectId: job.projectId, messageId: job.messageId, type: 'delivery.accepted', data: { messageId: job.messageId, recipient, responseCode: 250 } });
@@ -563,6 +795,21 @@ export class Postry {
       }
       return this.#finishDeliveryJob(job, result.accepted, result.rejected);
     } catch (error) {
+      if (error.deliveryUncertain) {
+        this.db.exec('BEGIN IMMEDIATE');
+        try {
+          this.db.prepare("UPDATE jobs SET status='delivery_uncertain',last_error_code='smtp_delivery_uncertain',lease_owner=NULL,lease_expires_at=NULL WHERE id=? AND lease_owner=?")
+            .run(job.id, job.workerId);
+          this.db.prepare("UPDATE messages SET status='delivery_uncertain' WHERE id=? AND tenant_id=? AND project_id=?")
+            .run(job.messageId, job.tenantId, job.projectId);
+          this.db.prepare("UPDATE delivery_recipients SET status='delivery_uncertain',updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND status='queued'")
+            .run(now(), job.tenantId, job.projectId, job.messageId);
+          this.#recordEvent({ tenantId: job.tenantId, projectId: job.projectId, messageId: job.messageId,
+            type: 'delivery.uncertain', data: { messageId: job.messageId } });
+          this.db.exec('COMMIT');
+        } catch (failure) { this.db.exec('ROLLBACK'); throw failure; }
+        return { id: job.messageId, status: 'delivery_uncertain', errorCode: 'SMTP_DELIVERY_UNCERTAIN' };
+      }
       for (const rejected of error.rejected ?? []) {
         const status = rejected.code >= 500 ? 'bounced' : 'queued';
         this.db.prepare('UPDATE delivery_recipients SET status=?,response_code=?,attempts=attempts+1,updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND recipient=?')
@@ -574,8 +821,8 @@ export class Postry {
         jobId: job.id,
         workerId: job.workerId,
         errorCode: error.retryable === false ? 'smtp_permanent_failure' : 'smtp_delivery_failure',
-        retryDelayMs: this.smtpTransport.retryDelayMs ?? 1000,
-        maxAttempts: error.retryable === false ? 1 : (this.smtpTransport.maxAttempts ?? 5),
+        retryDelayMs: error.retryable === false ? 0 : deliveryRetryDelay(this.smtpTransport, job.attempts),
+        maxAttempts: error.retryable === false ? 1 : (this.smtpTransport.maxAttempts ?? 100),
       });
       if (!retried) return { id: job.messageId, status: 'lease_lost' };
       const state = this.db.prepare('SELECT status FROM jobs WHERE id=?').get(job.id)?.status;
@@ -590,6 +837,8 @@ export class Postry {
           data: { messageId: job.messageId, code: error.code ?? 'SMTP_DELIVERY_FAILURE' } });
       }
       return { id: job.messageId, status: state === 'failed' ? 'bounced' : 'queued', errorCode: error.code ?? 'SMTP_DELIVERY_FAILURE' };
+    } finally {
+      clearInterval(leaseHeartbeat);
     }
   }
 
@@ -598,7 +847,7 @@ export class Postry {
       .get(job.tenantId, job.projectId, job.messageId).count;
     if (pending) {
       const retried = this.failJob({ jobId: job.id, workerId: job.workerId, errorCode: 'smtp_recipient_deferred',
-        retryDelayMs: this.smtpTransport.retryDelayMs ?? 1000, maxAttempts: this.smtpTransport.maxAttempts ?? 5 });
+        retryDelayMs: deliveryRetryDelay(this.smtpTransport, job.attempts), maxAttempts: this.smtpTransport.maxAttempts ?? 20 });
       if (!retried) return { id: job.messageId, status: 'lease_lost', accepted, rejected };
       const state = this.db.prepare('SELECT status FROM jobs WHERE id=?').get(job.id)?.status;
       if (state === 'failed') {
@@ -637,17 +886,23 @@ export class Postry {
     const tick = async () => {
       if (stopped || this.closed) return;
       inFlight = (async () => {
-      try {
-        if (this.smtpTransport) await this.deliverNext({ workerId, leaseMs });
-        else this.processNext({ workerId, leaseMs });
-        await this.dispatchEvents();
-      } catch (error) {
-        try { onError({ code: /^[A-Z0-9_]{1,50}$/.test(error.code ?? '') ? error.code : 'worker_error' }); } catch { /* observers must not crash the worker */ }
-      }
+        try {
+          let processed = 0;
+          while (!stopped && processed < 50) {
+            const result = this.smtpTransport ? await this.deliverNext({ workerId, leaseMs }) : this.processNext({ workerId, leaseMs });
+            if (!result) break;
+            processed += 1;
+            await this.dispatchEvents();
+          }
+          return processed;
+        } catch (error) {
+          try { onError({ code: /^[A-Z0-9_]{1,50}$/.test(error.code ?? '') ? error.code : 'worker_error' }); } catch { /* observers must not crash the worker */ }
+          return 0;
+        }
       })();
-      await inFlight;
+      const processed = await inFlight;
       inFlight = null;
-      if (!stopped && !this.closed) timer = setTimeout(tick, pollIntervalMs);
+      if (!stopped && !this.closed) timer = setTimeout(tick, processed === 50 ? 0 : pollIntervalMs);
     };
     this.workers.add(worker);
     tick();
@@ -669,7 +924,10 @@ export class Postry {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw badRequest('limit must be an integer from 1 to 100');
     return this.db.prepare(`SELECT id,event_type AS type,payload_json AS payload,status,attempts,created_at AS createdAt,delivered_at AS deliveredAt
       FROM delivery_events WHERE tenant_id=? AND project_id=? ORDER BY created_at DESC LIMIT ?`)
-      .all(owner.tenant_id, owner.project_id, limit).map((row) => ({ ...row, payload: JSON.parse(row.payload) }));
+      .all(owner.tenant_id, owner.project_id, limit).map((row) => {
+        const payload = JSON.parse(row.payload);
+        return { ...row, payload, data: payload.data };
+      });
   }
 
   async dispatchEvents({ limit = 20, nowMs = Date.now() } = {}) {
@@ -804,7 +1062,7 @@ export class Postry {
       const handle = async (operation, successStatus = 200) => {
         try { return sendJson(successStatus, await operation()); }
         catch (error) {
-          const status = error.statusCode ?? (error instanceof SyntaxError ? 400 : 500);
+          const status = error.statusCode ?? (error instanceof SyntaxError || error instanceof URIError || error instanceof TypeError ? 400 : 500);
           return sendJson(status, { error: { code: status === 401 ? 'unauthorized' : 'request_failed', message: status === 500 ? 'internal error' : error.message }, requestId });
         }
       };
@@ -815,6 +1073,14 @@ export class Postry {
         return res.end(readFileSync(new URL(dashboardFile[0], import.meta.url)));
       }
       if (req.method === 'GET' && req.url === '/api/v1/health') return sendJson(200, { status: 'ok', mode: 'local' });
+      if (req.method === 'GET' && req.url === '/api/v1/domains') return handle(() => ({ data: this.listDomains({ apiKey }) }));
+      if (req.method === 'POST' && req.url === '/api/v1/domains') {
+        return handle(async () => this.createDomain({ ...(await readJson()), apiKey }), 201);
+      }
+      const verifyDomainRoute = req.url?.match(/^\/api\/v1\/domains\/([^/?]+)\/verify$/);
+      if (req.method === 'POST' && verifyDomainRoute) {
+        return handle(() => this.verifyDomain({ apiKey, domain: decodeURIComponent(verifyDomainRoute[1]) }));
+      }
       if (req.method === 'GET' && /^\/api\/v1\/mailboxes(?:\?|$)/.test(req.url ?? '')) {
         return handle(() => {
           const url = new URL(req.url, 'http://127.0.0.1');
@@ -861,7 +1127,7 @@ export class Postry {
           const apiKey = auth.startsWith('Bearer ') ? auth.slice(7) : undefined;
           return sendJson(200, { data: this.queueStats({ apiKey }) });
         } catch (error) {
-          const status = error.statusCode ?? 500;
+          const status = error.statusCode ?? (error instanceof URIError ? 400 : 500);
           return sendJson(status, { error: { code: status === 401 ? 'unauthorized' : 'request_failed', message: status === 500 ? 'internal error' : error.message }, requestId });
         }
       }
@@ -872,7 +1138,7 @@ export class Postry {
           const url = new URL(req.url, 'http://127.0.0.1');
           return sendJson(200, { data: this.listEvents({ apiKey, limit: Number(url.searchParams.get('limit') ?? 50) }) });
         } catch (error) {
-          const status = error.statusCode ?? 500;
+          const status = error.statusCode ?? (error instanceof URIError ? 400 : 500);
           return sendJson(status, { error: { code: status === 401 ? 'unauthorized' : 'request_failed', message: status === 500 ? 'internal error' : error.message }, requestId });
         }
       }
@@ -884,7 +1150,7 @@ export class Postry {
           const url = new URL(req.url, 'http://127.0.0.1');
           return sendJson(200, { data: this.listMailboxMessages({ apiKey, mailboxId: decodeURIComponent(mailboxRoute[1]), limit: Number(url.searchParams.get('limit') ?? 50) }) });
         } catch (error) {
-          const status = error.statusCode ?? 500;
+          const status = error.statusCode ?? (error instanceof URIError ? 400 : 500);
           return sendJson(status, { error: { code: status === 401 ? 'unauthorized' : 'request_failed', message: status === 500 ? 'internal error' : error.message }, requestId });
         }
       }
@@ -966,7 +1232,7 @@ export class Postry {
     });
   }
 
-  listenSmtp({ host = '127.0.0.1', port = 0, maxMessageBytes = MAX_MESSAGE_BYTES, key, cert, requireTls = false, domainAuth = {}, onError = () => {} } = {}) {
+  listenSmtp({ host = '127.0.0.1', port = 0, maxMessageBytes = MAX_MESSAGE_BYTES, maxMessagesPerMinutePerIp = 100, key, cert, requireTls = false, domainAuth = {}, onError = () => {} } = {}) {
     this.#assertOpen();
     const loopback = ['127.0.0.1', '::1', 'localhost'].includes(host);
     if (!loopback && !this.allowPublicSmtp) throw new Error('public SMTP listener requires allowPublicSmtp: true');
@@ -974,6 +1240,7 @@ export class Postry {
       throw new Error('public SMTP listener requires TLS and SPF/DMARC validation');
     }
     if (!Number.isInteger(maxMessageBytes) || maxMessageBytes < 1024 || maxMessageBytes > 10 * 1024 * 1024) throw badRequest('maxMessageBytes must be from 1024 to 10485760');
+    if (!Number.isInteger(maxMessagesPerMinutePerIp) || maxMessagesPerMinutePerIp < 1 || maxMessagesPerMinutePerIp > 10000) throw badRequest('maxMessagesPerMinutePerIp is invalid');
     if ((key && !cert) || (!key && cert)) throw badRequest('SMTP TLS requires both key and cert');
     const smtp = new SMTPServer({
       name: 'localhost',
@@ -983,7 +1250,8 @@ export class Postry {
       disabledCommands: ['AUTH'],
       hideSTARTTLS: !key || !cert,
       size: maxMessageBytes,
-      maxClients: 20,
+      maxClients: 100,
+      maxRecipients: 100,
       disableReverseLookup: true,
       logger: false,
       onConnect: (session, callback) => {
@@ -1010,6 +1278,20 @@ export class Postry {
           .catch(() => { session.postrySpf = { result: 'temperror', domain: address.address.split('@').at(-1) }; callback(); });
       },
       onData: (stream, session, callback) => {
+        const rateKey = session.remoteAddress ?? 'unknown';
+        const time = Date.now();
+        let count;
+        this.db.exec('BEGIN IMMEDIATE');
+        try {
+          const previous = this.db.prepare('SELECT window_start,count FROM smtp_rate_limits WHERE scope=?').get(rateKey);
+          const windowStart = previous && time - previous.window_start < 60_000 ? previous.window_start : time;
+          count = windowStart === previous?.window_start ? previous.count + 1 : 1;
+          this.db.prepare(`INSERT INTO smtp_rate_limits(scope,window_start,count) VALUES(?,?,?)
+            ON CONFLICT(scope) DO UPDATE SET window_start=excluded.window_start,count=excluded.count`).run(rateKey, windowStart, count);
+          if (count === 1) this.db.prepare('DELETE FROM smtp_rate_limits WHERE window_start<?').run(time - 60_000);
+          this.db.exec('COMMIT');
+        } catch (error) { this.db.exec('ROLLBACK'); return callback(Object.assign(new Error('rate limit storage unavailable'), { responseCode: 451 })); }
+        if (count > maxMessagesPerMinutePerIp) return callback(Object.assign(new Error('source message rate exceeded'), { responseCode: 421 }));
         const chunks = [];
         let size = 0;
         let oversized = false;
@@ -1036,8 +1318,17 @@ export class Postry {
             const fromDomain = fromAddress.split('@').at(-1)?.toLowerCase() ?? '';
             const envelopeDomain = session.envelope.mailFrom?.address?.split('@').at(-1)?.toLowerCase() ?? '';
             const authResults = { spf: session.postrySpf ?? { result: 'none' }, dkim: [], dmarc: { result: 'none', policy: 'none' } };
+            const headerBoundary = raw.indexOf(Buffer.from('\r\n\r\n'));
+            const headerBlock = raw.subarray(0, headerBoundary < 0 ? raw.length : headerBoundary).toString('latin1');
+            const fromHeaderCount = (headerBlock.match(/^from\s*:/gim) ?? []).length;
+            const parsedFrom = parsed.from?.value;
+            const fromMailbox = parsedFrom?.length === 1 ? parsedFrom[0]?.address : undefined;
+            if (domainAuth.verifyDmarc && (fromHeaderCount !== 1 || parsedFrom?.length !== 1 ||
+                typeof fromMailbox !== 'string' || !/^[^\s<>@]+@[^\s<>@]+$/.test(fromMailbox))) {
+              return finish(Object.assign(new Error('message must contain exactly one From mailbox for DMARC'), { responseCode: 550 }));
+            }
             if (domainAuth.verifyDmarc && fromDomain) {
-              authResults.dkim = [await verifyDkim(raw.toString('utf8'), { resolveTxt: domainAuth.resolver?.resolveTxt })];
+              authResults.dkim = [await verifyDkim(raw, { resolveTxt: domainAuth.resolver?.resolveTxt })];
               authResults.dmarc = await evaluateDmarc({ fromDomain, envelopeDomain, spfResult: authResults.spf,
                 dkimResults: authResults.dkim, resolver: domainAuth.resolver, organizationalDomain: domainAuth.organizationalDomain });
               if (authResults.dmarc.policy === 'reject' && authResults.dmarc.result !== 'pass') {
@@ -1059,7 +1350,7 @@ export class Postry {
                   parsed.subject ?? '', parsed.text ?? '', typeof parsed.html === 'string' ? parsed.html : '', raw, now(), status, JSON.stringify(authResults),
                   parsed.messageId ?? null, parsed.inReplyTo ?? null,
                   JSON.stringify(Array.isArray(parsed.references) ? parsed.references : (String(parsed.references ?? '').match(/<[^>]+>/g) ?? [])));
-                this.#applyDsn(parseDeliveryStatusReport(raw.toString('utf8')), mailbox.tenant_id, mailbox.project_id);
+                if (!session.envelope.mailFrom?.address) this.#applyDsn(parseDeliveryStatusReport(raw.toString('utf8')), mailbox.tenant_id, mailbox.project_id);
                 this.#recordEvent({ tenantId: mailbox.tenant_id, projectId: mailbox.project_id, type: 'inbound.received',
                   data: { mailboxId: mailbox.id, recipient, status, authResults } });
               }
@@ -1111,8 +1402,8 @@ export class Postry {
 
   async close() {
     if (this.closed) return;
-    this.closed = true;
     await Promise.all([...this.workers].map((worker) => worker.close()));
+    this.closed = true;
     await Promise.all([...this.listeners].map((listenerClose) => listenerClose()));
     this.listeners.clear();
     this.db.close();

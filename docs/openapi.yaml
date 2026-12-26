@@ -9,6 +9,40 @@ servers:
 security:
   - bearerAuth: []
 paths:
+  /api/v1/domains:
+    get:
+      summary: Lista dominios del proyecto autenticado y su verificación
+      responses:
+        '200': { description: Dominios registrados }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      summary: Registra un dominio y entrega el valor DNS TXT de verificación
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [domain]
+              properties:
+                domain: { type: string, format: hostname }
+      responses:
+        '201': { description: Dominio registrado; publicar verificationRecord antes de verificar }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/domains/{domain}/verify:
+    post:
+      summary: Comprueba el TXT _postry-verification del dominio
+      parameters:
+        - name: domain
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200': { description: Propiedad DNS verificada }
+        '403': { description: Registro DNS ausente o incorrecto }
+        '503': { description: Error temporal de resolución DNS }
+  /api/v1/messages:
   /api/v1/health:
     get:
       security: []

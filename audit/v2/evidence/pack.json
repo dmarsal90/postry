@@ -1,0 +1,281 @@
+[
+  {
+    "id": "postry@0.1.0",
+    "name": "postry",
+    "version": "0.1.0",
+    "size": 98345,
+    "unpackedSize": 575979,
+    "shasum": "d2edb95f4f8f46bc29b5988f2ea26bdad3477773",
+    "integrity": "sha512-nx0+ql2EVvYTN7Azr+Q26MpgG3s5ohHXhT5oglNRuenJ9/BkHh2rseAoRWrqaVSHKwymAerKH9rVRChxDNbYrw==",
+    "filename": "postry-0.1.0.tgz",
+    "files": [
+      {
+        "path": "CHANGELOG.md",
+        "size": 369,
+        "mode": 420
+      },
+      {
+        "path": "CONTRIBUTING.md",
+        "size": 401,
+        "mode": 420
+      },
+      {
+        "path": "README.es.md",
+        "size": 3629,
+        "mode": 420
+      },
+      {
+        "path": "README.md",
+        "size": 3021,
+        "mode": 420
+      },
+      {
+        "path": "SECURITY.md",
+        "size": 1138,
+        "mode": 420
+      },
+      {
+        "path": "THIRD_PARTY_NOTICES.md",
+        "size": 261547,
+        "mode": 420
+      },
+      {
+        "path": "bin/postry.js",
+        "size": 3933,
+        "mode": 493
+      },
+      {
+        "path": "dashboard/dashboard.css",
+        "size": 2620,
+        "mode": 420
+      },
+      {
+        "path": "dashboard/dashboard.js",
+        "size": 3834,
+        "mode": 420
+      },
+      {
+        "path": "dashboard/index.html",
+        "size": 2363,
+        "mode": 420
+      },
+      {
+        "path": "docs/adr/0001-runtime-and-sqlite.md",
+        "size": 1367,
+        "mode": 420
+      },
+      {
+        "path": "docs/API.md",
+        "size": 6496,
+        "mode": 420
+      },
+      {
+        "path": "docs/APP_FLOW.md",
+        "size": 1099,
+        "mode": 420
+      },
+      {
+        "path": "docs/ARCHITECTURE.md",
+        "size": 1478,
+        "mode": 420
+      },
+      {
+        "path": "docs/BACKUP_RESTORE.md",
+        "size": 1105,
+        "mode": 420
+      },
+      {
+        "path": "docs/COMPARATIVE_ANALYSIS.md",
+        "size": 1549,
+        "mode": 420
+      },
+      {
+        "path": "docs/COMPLIANCE_MATRIX.md",
+        "size": 3595,
+        "mode": 420
+      },
+      {
+        "path": "docs/DATA_SCHEMA.md",
+        "size": 1965,
+        "mode": 420
+      },
+      {
+        "path": "docs/DELIVERABILITY.md",
+        "size": 1262,
+        "mode": 420
+      },
+      {
+        "path": "docs/DEPENDENCY_REVIEW.md",
+        "size": 4073,
+        "mode": 420
+      },
+      {
+        "path": "docs/EVIDENCE_INDEX.md",
+        "size": 3111,
+        "mode": 420
+      },
+      {
+        "path": "docs/IMPLEMENTATION_PLAN.md",
+        "size": 7473,
+        "mode": 420
+      },
+      {
+        "path": "docs/INCIDENT_RESPONSE.md",
+        "size": 495,
+        "mode": 420
+      },
+      {
+        "path": "docs/LICENCIA_PROPIETARIA_BORRADOR.md",
+        "size": 3718,
+        "mode": 420
+      },
+      {
+        "path": "docs/NPM_RELEASE.md",
+        "size": 882,
+        "mode": 420
+      },
+      {
+        "path": "docs/openapi.yaml",
+        "size": 15594,
+        "mode": 420
+      },
+      {
+        "path": "docs/OPERATIONS.md",
+        "size": 1331,
+        "mode": 420
+      },
+      {
+        "path": "docs/PRD.md",
+        "size": 1306,
+        "mode": 420
+      },
+      {
+        "path": "docs/PROVIDERS.md",
+        "size": 353,
+        "mode": 420
+      },
+      {
+        "path": "docs/RELEASE_CANDIDATE.md",
+        "size": 1706,
+        "mode": 420
+      },
+      {
+        "path": "docs/RISK_REGISTER.md",
+        "size": 1060,
+        "mode": 420
+      },
+      {
+        "path": "docs/SAST_SETUP.md",
+        "size": 2159,
+        "mode": 420
+      },
+      {
+        "path": "docs/SCALE_PROFILE.md",
+        "size": 3784,
+        "mode": 420
+      },
+      {
+        "path": "docs/SECURITY_ARCHITECTURE.md",
+        "size": 2016,
+        "mode": 420
+      },
+      {
+        "path": "docs/SMTP_STAGING.md",
+        "size": 3657,
+        "mode": 420
+      },
+      {
+        "path": "docs/STATUS.md",
+        "size": 13584,
+        "mode": 420
+      },
+      {
+        "path": "docs/THREAT_MODEL.md",
+        "size": 3070,
+        "mode": 420
+      },
+      {
+        "path": "docs/TRD.md",
+        "size": 1786,
+        "mode": 420
+      },
+      {
+        "path": "examples/local-mailbox.mjs",
+        "size": 1029,
+        "mode": 420
+      },
+      {
+        "path": "package.json",
+        "size": 2166,
+        "mode": 420
+      },
+      {
+        "path": "src/client.js",
+        "size": 4019,
+        "mode": 420
+      },
+      {
+        "path": "src/dkim.js",
+        "size": 5742,
+        "mode": 420
+      },
+      {
+        "path": "src/domain-auth.js",
+        "size": 8653,
+        "mode": 420
+      },
+      {
+        "path": "src/domain-diagnostics.js",
+        "size": 3489,
+        "mode": 420
+      },
+      {
+        "path": "src/domain-verification.js",
+        "size": 1074,
+        "mode": 420
+      },
+      {
+        "path": "src/dsn.js",
+        "size": 1100,
+        "mode": 420
+      },
+      {
+        "path": "src/index.js",
+        "size": 86500,
+        "mode": 420
+      },
+      {
+        "path": "src/mime.js",
+        "size": 3370,
+        "mode": 420
+      },
+      {
+        "path": "src/postgres-queue.js",
+        "size": 5699,
+        "mode": 420
+      },
+      {
+        "path": "src/postgres-store.js",
+        "size": 62692,
+        "mode": 420
+      },
+      {
+        "path": "src/provider-adapters.js",
+        "size": 801,
+        "mode": 420
+      },
+      {
+        "path": "src/s3-object-store.js",
+        "size": 5249,
+        "mode": 420
+      },
+      {
+        "path": "src/smtp-transport.js",
+        "size": 10467,
+        "mode": 420
+      }
+    ],
+    "entryCount": 53,
+    "bundled": []
+  }
+]

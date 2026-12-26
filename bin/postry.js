@@ -38,11 +38,15 @@ try {
   } else if (command === 'init') {
     const mail = await createEngine();
     try {
-      const tenant = await mail.createTenant({ name: option('--tenant', 'local') });
+      const tenant = await mail.createTenant({ id: 'local', name: option('--tenant', 'local') });
       const project = await mail.createProject({ tenantId: tenant.id, name: option('--project', 'default') });
       const key = await mail.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'initial' });
-      const mailbox = await mail.createMailbox({ address: option('--mailbox', 'inbox@local.test'), apiKey: key.secret });
-      console.log(JSON.stringify({ tenant, project, mailbox, apiKey: key.secret, warning: 'Save this key now; it is shown only once.' }, null, 2));
+      const mailbox = option('--mailbox', 'inbox@local.test');
+      const domain = option('--domain', mailbox.slice(mailbox.lastIndexOf('@') + 1));
+      const registeredDomain = await mail.createDomain({ apiKey: key.secret, domain });
+      console.log(JSON.stringify({ tenant, project, domain: registeredDomain, suggestedMailbox: mailbox, apiKey: key.secret,
+        next: 'Create the suggested mailbox and use local capture. .test domains stay inside this SQLite instance and need no DNS.',
+        warning: 'Save this API key now; it is shown only once.' }, null, 2));
     } finally { await mail.close(); }
   } else if (command === 'start') {
     const mail = await createEngine();

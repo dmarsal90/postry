@@ -1,0 +1,8 @@
+license-audit:47                                     10k=0.4ms 40k=0.2ms
+domain-auth:50                                       10k=0.1ms 40k=0.0ms
+domain-auth:70                                       10k=0.1ms 40k=0.3ms
+domain-diagnostics:10/29, domain-verification:10     10k=0.1ms 40k=0.1ms
+index:1047                                           10k=0.0ms 40k=0.1ms
+index:1075                                           10k=0.0ms 40k=0.1ms
+smtp-transport:88/154                                10k=0.0ms 40k=0.0ms
+NOT FLAGGED dkim:21 trailing-space                   10k=77.6ms 40k=1120.3ms

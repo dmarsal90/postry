@@ -9,6 +9,9 @@ Solo se escucha en loopback y no usa TLS local. La clave se envía como `Authori
 | Método y ruta | Acceso | Respuesta |
 |---|---|---|
 | `GET /api/v1/health` | pública en loopback | `{ "status": "ok", "mode": "local" }` |
+| `POST /api/v1/domains` | API key | registra el dominio y devuelve el desafío TXT de una sola vez |
+| `POST /api/v1/domains/:domain/verify` | API key | 200 si DNS prueba control; 403 si falta/no coincide el TXT; 503 ante fallo temporal DNS |
+| `GET /api/v1/domains` | API key | dominios y estado del proyecto autenticado |
 | `POST /api/v1/messages` | API key | 202 con `{ id, status: "queued", duplicate }` |
 | `GET /api/v1/messages?limit=50` | API key | `{ data: [...] }`, límite 1–100 |
 | `POST /api/v1/mailboxes` | API key | 201 con mailbox del proyecto de la clave |
@@ -25,6 +28,8 @@ Solo se escucha en loopback y no usa TLS local. La clave se envía como `Authori
 | `GET /api/v1/mailboxes/:id/threads?limit=50` | API key | agrupa mensajes entrantes por referencias MIME |
 
 Send acepta `from`, `to`, `subject`, `text` o `html`, y `idempotencyKey`. También acepta `Idempotency-Key`. Límite actual: 1 MiB por contenido, 100 destinatarios. Conflicto 409 si la misma clave idempotente se reutiliza con payload distinto. Los errores usan `{ error: { code, message }, requestId }`.
+
+Antes de `createMailbox`, `createAlias` y `send`, el proyecto debe registrar su dominio y demostrar control de `_postry-verification.<dominio>` con el valor `postry-verification=<token>` devuelto al crearlo. Postry persiste solo SHA-256 del token y lo compara en tiempo constante. El dominio es globalmente único entre proyectos; los recursos y remitentes quedan limitados al proyecto autenticado. `PostryClient` expone `createDomain(domain)`, `verifyDomain(domain)` y `listDomains()`.
 
 La respuesta significa que el mensaje y el job se confirmaron en SQLite. Sin `smtpTransport`, el worker local captura como `captured_local`. Con `smtpTransport.direct: true`, el transporte propio resuelve MX; `accepted_by_smtp` significa que el MX remoto aceptó el mensaje, no que llegó a inbox.
 
@@ -45,7 +50,7 @@ La API del motor ofrece `await postry.backup({ destination })`, que devuelve la 
 
 Los adaptadores `PostgresStore`, `PostgresQueue` y `S3ObjectStore` están documentados en [SCALE_PROFILE.md](SCALE_PROFILE.md). `PostgresStore` es un backend separado; Postry no cambia automáticamente la persistencia de la fachada SQLite a PostgreSQL.
 
-`PostgresStore.listenApi({ host, port })` ofrece rutas compatibles con los endpoints de mensajes, mailboxes, drafts, templates, aliases, threads, events y queue; se puede consumir con `PostryClient`. `PostgresStore.listenSmtp()` limita la recepción a loopback. El CLI permite seleccionar PostgreSQL con `--backend postgres` y `POSTRY_DATABASE_URL`.
+`PostgresStore.listenApi({ host, port })` ofrece rutas compatibles con los endpoints de dominios, mensajes, mailboxes, drafts, templates, aliases, threads, events y queue; se puede consumir con `PostryClient`. `PostgresStore.listenSmtp()` limita la recepción a loopback. El CLI permite seleccionar PostgreSQL con `--backend postgres` y `POSTRY_DATABASE_URL`.
 
 El contrato OpenAPI 3.1 está en [openapi.yaml](openapi.yaml). `PostryClient.listMailboxes({ limit })` y `listMailboxMessages(mailboxId, { limit })` son parte del SDK JavaScript. El dashboard optativo se sirve desde `/dashboard` por el listener local; su API key se conserva solo en memoria y el render usa `textContent` para el contenido de mensajes.
 

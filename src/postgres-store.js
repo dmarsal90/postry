@@ -1,4 +1,5 @@
-import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
+import { resolveTxt } from 'node:dns/promises';
 import { createServer } from 'node:http';
 import { readFileSync } from 'node:fs';
 import { Pool } from 'pg';
@@ -7,11 +8,18 @@ import { simpleParser } from 'mailparser';
 import { sendDirectSmtp, sendSmtp } from './smtp-transport.js';
 import { createMimeMessage } from './mime.js';
 import { PostgresQueue } from './postgres-queue.js';
+import { normalizeMailDomain, domainOfAddress, domainVerificationRecord } from './domain-verification.js';
 
 const timestamp = () => new Date().toISOString();
 const keyDigest = (secret) => createHash('sha256').update(secret).digest('hex');
 const invalid = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const MAX_API_BODY_BYTES = 1024 * 1024 + 8192;
+const deliveryRetryDelay = (transport, attempts) => {
+  if (transport.retryDelayMs === 0) return 0;
+  const base = transport.retryDelayMs ?? 30_000;
+  const delay = Math.min(6 * 60 * 60 * 1000, base * (2 ** Math.min(Math.max(0, attempts - 1), 20)));
+  return Math.round(delay * (0.8 + Math.random() * 0.4));
+};
 const DASHBOARD_FILES = new Map([
   ['/dashboard', ['../dashboard/index.html', 'text/html; charset=utf-8']],
   ['/dashboard.js', ['../dashboard/dashboard.js', 'text/javascript; charset=utf-8']],
@@ -42,14 +50,19 @@ function messagePayload(input) {
 }
 
 export class PostgresStore {
-  constructor({ connectionString, pool, maxPendingJobs = 1000, maxAttempts = 5, smtpTransport = null } = {}) {
+  constructor({ connectionString, pool, maxPendingJobs = 1000, maxAttempts = 100, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = 72 * 60 * 60 * 1000 } = {}) {
     if (!pool && (typeof connectionString !== 'string' || !connectionString)) throw new TypeError('connectionString or pool is required');
     if (!Number.isInteger(maxPendingJobs) || maxPendingJobs < 1 || maxPendingJobs > 100_000) throw new RangeError('maxPendingJobs must be from 1 to 100000');
     if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100) throw new RangeError('maxAttempts must be from 1 to 100');
+    if (!Number.isInteger(retryWindowMs) || retryWindowMs < 60_000 || retryWindowMs > 30 * 24 * 60 * 60 * 1000) throw new RangeError('retryWindowMs must be from 60000 to 2592000000');
     this.pool = pool ?? new Pool({ connectionString, max: 10, application_name: 'postry-store' });
     this.ownsPool = !pool;
+    this.onPoolError = () => {};
+    this.pool.on('error', this.onPoolError);
+    this.pool.on('connect', (client) => client.on('error', this.onPoolError));
     this.maxPendingJobs = maxPendingJobs;
     this.maxAttempts = maxAttempts;
+    this.retryWindowMs = retryWindowMs;
     this.queue = new PostgresQueue({ pool: this.pool, maxAttempts });
     this.listeners = new Set();
     this.workers = new Set();
@@ -57,6 +70,7 @@ export class PostgresStore {
       throw new TypeError('smtpTransport.host is required unless direct MX delivery is enabled');
     }
     this.smtpTransport = smtpTransport;
+    this.domainResolver = domainResolver;
   }
 
   async migrate() {
@@ -67,12 +81,26 @@ export class PostgresStore {
         PRIMARY KEY(tenant_id,id), FOREIGN KEY(tenant_id) REFERENCES postry_tenants(id) ON DELETE CASCADE);
       CREATE TABLE IF NOT EXISTS postry_api_keys (
         id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, name TEXT NOT NULL, digest CHAR(64) NOT NULL UNIQUE,
-        created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), revoked_at TIMESTAMPTZ,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), revoked_at TIMESTAMPTZ, expires_at TIMESTAMPTZ,
+        FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+      CREATE TABLE IF NOT EXISTS postry_verified_domains (
+        domain TEXT NOT NULL, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, verification_digest CHAR(64) NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), verified_at TIMESTAMPTZ,
+        PRIMARY KEY(domain,tenant_id,project_id),
         FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
       CREATE TABLE IF NOT EXISTS postry_mailboxes (
         id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, address TEXT NOT NULL,
         created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
         FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+      ALTER TABLE postry_api_keys ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+      DO $$ BEGIN
+        IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='postry_verified_domains'::regclass AND contype='p'
+          AND pg_get_constraintdef(oid)='PRIMARY KEY (domain)') THEN
+          ALTER TABLE postry_verified_domains DROP CONSTRAINT postry_verified_domains_pkey;
+          ALTER TABLE postry_verified_domains ADD PRIMARY KEY(domain,tenant_id,project_id);
+        END IF;
+      END $$;
+      CREATE UNIQUE INDEX IF NOT EXISTS postry_verified_domain_owner ON postry_verified_domains(domain) WHERE verified_at IS NOT NULL;
       CREATE UNIQUE INDEX IF NOT EXISTS postry_mailboxes_address_unique ON postry_mailboxes(lower(address));
       CREATE UNIQUE INDEX IF NOT EXISTS postry_mailboxes_scope_id ON postry_mailboxes(tenant_id,project_id,id);
       CREATE TABLE IF NOT EXISTS postry_mailbox_aliases (
@@ -80,6 +108,7 @@ export class PostgresStore {
         created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
         FOREIGN KEY(tenant_id,project_id,mailbox_id) REFERENCES postry_mailboxes(tenant_id,project_id,id) ON DELETE CASCADE);
       CREATE UNIQUE INDEX IF NOT EXISTS postry_mailbox_alias_address_unique ON postry_mailbox_aliases(lower(address));
+      CREATE TABLE IF NOT EXISTS postry_mailbox_addresses (address TEXT PRIMARY KEY);
       CREATE TABLE IF NOT EXISTS postry_drafts (
         id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, from_address TEXT NOT NULL, to_json JSONB NOT NULL,
         subject TEXT NOT NULL, text_body TEXT NOT NULL, html_body TEXT NOT NULL,
@@ -104,6 +133,12 @@ export class PostgresStore {
         created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), available_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
         attempts INTEGER NOT NULL DEFAULT 0, lease_owner TEXT, lease_expires_at TIMESTAMPTZ, last_error_code TEXT, completed_at TIMESTAMPTZ,
         FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+      CREATE TABLE IF NOT EXISTS postry_draft_sends (
+        tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, draft_id UUID NOT NULL, message_id UUID NOT NULL,
+        idempotency_key TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+        PRIMARY KEY(tenant_id,project_id,draft_id), UNIQUE(tenant_id,project_id,idempotency_key),
+        FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE,
+        FOREIGN KEY(tenant_id,project_id,message_id) REFERENCES postry_messages(tenant_id,project_id,id) ON DELETE CASCADE);
       CREATE INDEX IF NOT EXISTS postry_jobs_claim_idx ON postry_jobs(status,available_at,created_at);
       CREATE INDEX IF NOT EXISTS postry_jobs_scope_idx ON postry_jobs(tenant_id,project_id,status);
       CREATE TABLE IF NOT EXISTS postry_delivery_recipients (
@@ -122,6 +157,13 @@ export class PostgresStore {
         id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id UUID,
         event_type TEXT NOT NULL, payload JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
         FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);`);
+    const duplicates = await this.pool.query(`SELECT lower(address) AS address, count(*) AS count FROM (
+      SELECT address FROM postry_mailboxes UNION ALL SELECT address FROM postry_mailbox_aliases
+    ) registered GROUP BY lower(address) HAVING count(*) > 1`);
+    if (duplicates.rowCount) throw new Error('mailbox address migration found duplicate mailbox or alias addresses');
+    await this.pool.query(`INSERT INTO postry_mailbox_addresses(address)
+      SELECT lower(address) FROM postry_mailboxes UNION SELECT lower(address) FROM postry_mailbox_aliases
+      ON CONFLICT DO NOTHING`);
     return true;
   }
 
@@ -138,20 +180,94 @@ export class PostgresStore {
     return result.rows[0];
   }
 
-  async createApiKey({ tenantId, projectId, name }) {
+  async createApiKey({ tenantId, projectId, name, expiresAt = null }) {
     if (typeof name !== 'string' || !name.trim() || name.length > 100) throw invalid('name is required and must be at most 100 characters');
+    if (expiresAt !== null && !Number.isFinite(Date.parse(expiresAt))) throw invalid('expiresAt must be a valid date');
     const secret = `ptry_${randomBytes(32).toString('base64url')}`;
-    const result = await this.pool.query(`INSERT INTO postry_api_keys(id,tenant_id,project_id,name,digest)
-      VALUES($1,$2,$3,$4,$5) RETURNING id,tenant_id AS "tenantId",project_id AS "projectId",name,created_at AS "createdAt"`,
-    [randomUUID(), tenantId, projectId, name.trim(), keyDigest(secret)]);
+    const result = await this.pool.query(`INSERT INTO postry_api_keys(id,tenant_id,project_id,name,digest,expires_at)
+      VALUES($1,$2,$3,$4,$5,$6) RETURNING id,tenant_id AS "tenantId",project_id AS "projectId",name,created_at AS "createdAt",expires_at AS "expiresAt"`,
+    [randomUUID(), tenantId, projectId, name.trim(), keyDigest(secret), expiresAt]);
     return { ...result.rows[0], secret };
   }
 
   async #authenticate(apiKey) {
     if (typeof apiKey !== 'string' || apiKey.length < 20 || apiKey.length > 256) return null;
     const result = await this.pool.query(`SELECT tenant_id AS "tenantId",project_id AS "projectId" FROM postry_api_keys
-      WHERE digest=$1 AND revoked_at IS NULL`, [keyDigest(apiKey)]);
+      WHERE digest=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>clock_timestamp())`, [keyDigest(apiKey)]);
     return result.rows[0] ?? null;
+  }
+
+  async createDomain({ apiKey, domain }) {
+    const owner = await this.#authenticate(apiKey);
+    if (!owner) throw invalid('unauthorized', 401);
+    const normalized = normalizeMailDomain(domain);
+    const token = randomBytes(32).toString('base64url');
+    try {
+      await this.pool.query(`INSERT INTO postry_verified_domains(domain,tenant_id,project_id,verification_digest)
+        VALUES($1,$2,$3,$4)`, [normalized, owner.tenantId, owner.projectId, keyDigest(token)]);
+    } catch (error) {
+      if (error.code === '23505') throw invalid('domain verification is already pending for this project', 409);
+      throw error;
+    }
+    return { domain: normalized, verified: false, verificationRecord: domainVerificationRecord(normalized, token) };
+  }
+
+  async verifyDomain({ apiKey, domain, resolver = this.domainResolver } = {}) {
+    const owner = await this.#authenticate(apiKey);
+    if (!owner) throw invalid('unauthorized', 401);
+    const normalized = normalizeMailDomain(domain);
+    const result = await this.pool.query(`SELECT verification_digest,verified_at AS "verifiedAt" FROM postry_verified_domains
+      WHERE domain=$1 AND tenant_id=$2 AND project_id=$3`, [normalized, owner.tenantId, owner.projectId]);
+    if (!result.rowCount) throw invalid('domain not found', 404);
+    if (result.rows[0].verifiedAt) return { domain: normalized, verified: true, verifiedAt: result.rows[0].verifiedAt };
+    let txt;
+    try { txt = await resolver.resolveTxt(`_postry-verification.${normalized}`); }
+    catch (error) {
+      if (['ENODATA', 'ENOTFOUND'].includes(error.code)) throw invalid('domain verification TXT record not found', 403);
+      throw invalid('domain verification DNS lookup failed', 503);
+    }
+    const values = txt.map((parts) => Array.isArray(parts) ? parts.join('') : String(parts));
+    const match = values.find((value) => value.startsWith('postry-verification='));
+    const supplied = match ? keyDigest(match.slice('postry-verification='.length)) : null;
+    const expected = result.rows[0].verification_digest;
+    if (!supplied || supplied.length !== expected.length || !timingSafeEqual(Buffer.from(supplied), Buffer.from(expected))) {
+      throw invalid('domain verification TXT value does not match', 403);
+    }
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const locked = await client.query(`SELECT verified_at AS "verifiedAt" FROM postry_verified_domains
+        WHERE domain=$1 AND tenant_id=$2 AND project_id=$3 FOR UPDATE`, [normalized, owner.tenantId, owner.projectId]);
+      if (!locked.rowCount) throw invalid('domain not found', 404);
+      if (locked.rows[0].verifiedAt) { await client.query('COMMIT'); return { domain: normalized, verified: true, verifiedAt: locked.rows[0].verifiedAt }; }
+      const competitor = await client.query(`SELECT 1 FROM postry_verified_domains WHERE domain=$1 AND verified_at IS NOT NULL
+        AND (tenant_id<>$2 OR project_id<>$3)`, [normalized, owner.tenantId, owner.projectId]);
+      if (competitor.rowCount) throw invalid('domain is already verified by another project', 409);
+      const verified = await client.query(`UPDATE postry_verified_domains SET verified_at=clock_timestamp()
+        WHERE domain=$1 AND tenant_id=$2 AND project_id=$3 AND verified_at IS NULL RETURNING verified_at AS "verifiedAt"`,
+      [normalized, owner.tenantId, owner.projectId]);
+      await client.query('COMMIT');
+      return { domain: normalized, verified: true, verifiedAt: verified.rows[0].verifiedAt };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      if (error.code === '23505') throw invalid('domain is already verified by another project', 409);
+      throw error;
+    } finally { client.release(); }
+  }
+
+  async listDomains({ apiKey } = {}) {
+    const owner = await this.#authenticate(apiKey);
+    if (!owner) throw invalid('unauthorized', 401);
+    const result = await this.pool.query(`SELECT domain,verified_at AS "verifiedAt" FROM postry_verified_domains
+      WHERE tenant_id=$1 AND project_id=$2 ORDER BY domain`, [owner.tenantId, owner.projectId]);
+    return result.rows.map((row) => ({ ...row, verified: Boolean(row.verifiedAt) }));
+  }
+
+  async #requireVerifiedDomain(owner, value, resource, client = this.pool) {
+    const domain = domainOfAddress(value);
+    const result = await client.query(`SELECT 1 FROM postry_verified_domains WHERE domain=$1 AND tenant_id=$2
+      AND project_id=$3 AND verified_at IS NOT NULL`, [domain, owner.tenantId, owner.projectId]);
+    if (!result.rowCount) throw invalid(`${resource} domain has not been verified for this project`, 403);
   }
 
   async #recordEvent({ tenantId, projectId, messageId = null, type, data }) {
@@ -171,10 +287,21 @@ export class PostgresStore {
     const owner = await this.#authenticate(apiKey);
     if (!owner) throw invalid('unauthorized', 401);
     const mailbox = { id: randomUUID(), tenantId: owner.tenantId, projectId: owner.projectId, address: address(mailboxAddress, 'address') };
-    const result = await this.pool.query(`INSERT INTO postry_mailboxes(id,tenant_id,project_id,address)
-      VALUES($1,$2,$3,$4) RETURNING id,tenant_id AS "tenantId",project_id AS "projectId",address`,
-    [mailbox.id, mailbox.tenantId, mailbox.projectId, mailbox.address]);
-    return result.rows[0];
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('INSERT INTO postry_mailbox_addresses(address) VALUES($1)', [mailbox.address]);
+      await this.#requireVerifiedDomain(owner, mailbox.address, 'mailbox', client);
+      const result = await client.query(`INSERT INTO postry_mailboxes(id,tenant_id,project_id,address)
+        VALUES($1,$2,$3,$4) RETURNING id,tenant_id AS "tenantId",project_id AS "projectId",address`,
+      [mailbox.id, mailbox.tenantId, mailbox.projectId, mailbox.address]);
+      await client.query('COMMIT');
+      return result.rows[0];
+    } catch (error) {
+      await client.query('ROLLBACK');
+      if (error.code === '23505') throw invalid('mailbox address is already registered', 409);
+      throw error;
+    } finally { client.release(); }
   }
 
   async listMailboxes({ apiKey, limit = 50 } = {}) {
@@ -190,12 +317,24 @@ export class PostgresStore {
   async createAlias({ apiKey, mailboxId, address: aliasAddress }) {
     const owner = await this.#authenticate(apiKey);
     if (!owner) throw invalid('unauthorized', 401);
-    const result = await this.pool.query(`INSERT INTO postry_mailbox_aliases(id,tenant_id,project_id,mailbox_id,address)
-      SELECT $1,$2,$3,id,$4 FROM postry_mailboxes WHERE id=$5 AND tenant_id=$2 AND project_id=$3
-      RETURNING id,tenant_id AS "tenantId",project_id AS "projectId",mailbox_id AS "mailboxId",address`,
-    [randomUUID(), owner.tenantId, owner.projectId, address(aliasAddress, 'address'), mailboxId]);
-    if (!result.rowCount) throw invalid('mailbox not found', 404);
-    return result.rows[0];
+    const normalizedAddress = address(aliasAddress, 'address');
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      await client.query('INSERT INTO postry_mailbox_addresses(address) VALUES($1)', [normalizedAddress]);
+      await this.#requireVerifiedDomain(owner, normalizedAddress, 'alias', client);
+      const result = await client.query(`INSERT INTO postry_mailbox_aliases(id,tenant_id,project_id,mailbox_id,address)
+        SELECT $1,$2,$3,id,$4 FROM postry_mailboxes WHERE id=$5 AND tenant_id=$2 AND project_id=$3
+        RETURNING id,tenant_id AS "tenantId",project_id AS "projectId",mailbox_id AS "mailboxId",address`,
+      [randomUUID(), owner.tenantId, owner.projectId, normalizedAddress, mailboxId]);
+      if (!result.rowCount) throw invalid('mailbox not found', 404);
+      await client.query('COMMIT');
+      return result.rows[0];
+    } catch (error) {
+      await client.query('ROLLBACK');
+      if (error.code === '23505') throw invalid('address is already registered', 409);
+      throw error;
+    } finally { client.release(); }
   }
 
   async saveDraft(input) {
@@ -237,14 +376,60 @@ export class PostgresStore {
   async sendDraft({ apiKey, id, idempotencyKey }) {
     const owner = await this.#authenticate(apiKey);
     if (!owner) throw invalid('unauthorized', 401);
-    const draft = await this.pool.query(`SELECT from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html
-      FROM postry_drafts WHERE id=$1 AND tenant_id=$2 AND project_id=$3`, [id, owner.tenantId, owner.projectId]);
-    if (!draft.rowCount) throw invalid('draft not found', 404);
-    const message = draft.rows[0];
-    if (!message.to.length || (!message.text && !message.html)) throw invalid('draft requires recipients and a message body before sending');
-    const result = await this.send({ apiKey, ...message, idempotencyKey });
-    await this.pool.query('DELETE FROM postry_drafts WHERE id=$1 AND tenant_id=$2 AND project_id=$3', [id, owner.tenantId, owner.projectId]);
-    return result;
+    const client = await this.pool.connect();
+    let payloadHash;
+    try {
+      await client.query('BEGIN');
+      const draft = await client.query(`SELECT from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html
+        FROM postry_drafts WHERE id=$1 AND tenant_id=$2 AND project_id=$3 FOR UPDATE`, [id, owner.tenantId, owner.projectId]);
+      if (!draft.rowCount) {
+        const previous = await client.query(`SELECT s.message_id AS id,m.status FROM postry_draft_sends s
+          JOIN postry_messages m ON m.id=s.message_id AND m.tenant_id=s.tenant_id AND m.project_id=s.project_id
+          WHERE s.draft_id=$1 AND s.tenant_id=$2 AND s.project_id=$3`, [id, owner.tenantId, owner.projectId]);
+        if (!previous.rowCount) throw invalid('draft not found', 404);
+        await client.query('COMMIT');
+        return { id: previous.rows[0].id, status: previous.rows[0].status, duplicate: true };
+      }
+      const message = messagePayload({ ...draft.rows[0], idempotencyKey });
+      payloadHash = createHash('sha256').update(JSON.stringify({ from: message.from, to: message.to,
+        subject: message.subject, text: message.text, html: message.html })).digest('hex');
+      if (!message.to.length || (!message.text && !message.html)) throw invalid('draft requires recipients and a message body');
+      await this.#requireVerifiedDomain(owner, message.from, 'sender', client);
+      await client.query('SELECT id FROM postry_projects WHERE tenant_id=$1 AND id=$2 FOR UPDATE', [owner.tenantId, owner.projectId]);
+      const pending = await client.query(`SELECT count(*)::integer AS count FROM postry_jobs
+        WHERE tenant_id=$1 AND project_id=$2 AND status IN ('queued','processing')`, [owner.tenantId, owner.projectId]);
+      if (pending.rows[0].count >= this.maxPendingJobs) throw invalid('PostgreSQL queue is full', 503);
+      const messageId = randomUUID();
+      const jobId = randomUUID();
+      const eventId = randomUUID();
+      await client.query(`INSERT INTO postry_messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash)
+        VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,'queued',$9,$10)`,
+      [messageId, owner.tenantId, owner.projectId, message.from, JSON.stringify(message.to), message.subject, message.text,
+        message.html, message.idempotencyKey, payloadHash]);
+      await client.query(`INSERT INTO postry_jobs(id,tenant_id,project_id,payload,status)
+        VALUES($1,$2,$3,$4::jsonb,'queued')`, [jobId, owner.tenantId, owner.projectId, JSON.stringify({ messageId })]);
+      const event = { id: eventId, type: 'message.queued', createdAt: timestamp(), data: { messageId } };
+      await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)',
+        [eventId, owner.tenantId, owner.projectId, messageId, event.type, JSON.stringify(event)]);
+      await client.query(`INSERT INTO postry_draft_sends(tenant_id,project_id,draft_id,message_id,idempotency_key)
+        VALUES($1,$2,$3,$4,$5)`, [owner.tenantId, owner.projectId, id, messageId, message.idempotencyKey]);
+      const removed = await client.query('DELETE FROM postry_drafts WHERE id=$1 AND tenant_id=$2 AND project_id=$3',
+        [id, owner.tenantId, owner.projectId]);
+      if (!removed.rowCount) throw new Error('draft changed while it was being sent');
+      await client.query('COMMIT');
+      return { id: messageId, status: 'queued', duplicate: false };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      if (error.code === '23505' && idempotencyKey) {
+        const existing = await this.pool.query(`SELECT id,status,payload_hash AS "payloadHash" FROM postry_messages
+          WHERE tenant_id=$1 AND project_id=$2 AND idempotency_key=$3`, [owner.tenantId, owner.projectId, idempotencyKey]);
+        if (existing.rowCount && existing.rows[0].payloadHash === payloadHash) {
+          return { id: existing.rows[0].id, status: existing.rows[0].status, duplicate: true };
+        }
+        throw invalid('idempotency key was already used', 409);
+      }
+      throw error;
+    } finally { client.release(); }
   }
 
   async saveTemplate({ apiKey, name, subject, text = '', html = '' }) {
@@ -267,24 +452,29 @@ export class PostgresStore {
     const result = await this.pool.query('SELECT subject,text_body AS text,html_body AS html FROM postry_templates WHERE tenant_id=$1 AND project_id=$2 AND name=$3',
       [owner.tenantId, owner.projectId, name]);
     if (!result.rowCount) throw invalid('template not found', 404);
+    let renderedBytes = 0;
     const interpolate = (value, escape) => value.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (_, path) => {
-      const raw = path.split('.').reduce((object, part) => object?.[part], variables);
+      const raw = path.split('.').reduce((object, part) => object != null && Object.hasOwn(Object(object), part) ? object[part] : undefined, variables);
       const text = raw == null ? '' : String(raw);
-      return escape ? text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char])) : text;
+      const replacement = escape ? text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char])) : text;
+      renderedBytes += Buffer.byteLength(replacement);
+      if (renderedBytes > 1024 * 1024) throw invalid('rendered template exceeds 1 MiB', 413);
+      return replacement;
     });
     const subject = interpolate(result.rows[0].subject, false);
     if (/[\r\n]/.test(subject) || subject.length > 998) throw invalid('rendered template subject is invalid');
     return { subject, text: interpolate(result.rows[0].text, false), html: interpolate(result.rows[0].html, true) };
   }
 
-  async storeInbound({ tenantId, projectId, mailboxId, envelopeFrom = null, subject = '', text = '', html = '', rawMime, status = 'accepted', authResults = {}, messageId = null, inReplyTo = null, references = [] }) {
+  async storeInbound({ tenantId, projectId, mailboxId, envelopeFrom = null, subject = '', text = '', html = '', rawMime, status = 'accepted', authResults = {}, messageId = null, inReplyTo = null, references = [], _client = null }) {
     if (typeof tenantId !== 'string' || !tenantId || typeof projectId !== 'string' || !projectId) throw invalid('tenantId and projectId are required');
     if (!Buffer.isBuffer(rawMime)) throw invalid('rawMime must be a Buffer');
     const id = randomUUID();
     const eventId = randomUUID();
-    const client = await this.pool.connect();
+    const ownsClient = !_client;
+    const client = _client ?? await this.pool.connect();
     try {
-      await client.query('BEGIN');
+      if (ownsClient) await client.query('BEGIN');
       const inserted = await client.query(`INSERT INTO postry_inbound_messages(id,tenant_id,project_id,mailbox_id,envelope_from,subject,text_body,html_body,
         raw_mime,status,auth_results,message_id_header,in_reply_to,references_json)
         SELECT $1,$2,$3,id,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13::jsonb FROM postry_mailboxes
@@ -295,12 +485,12 @@ export class PostgresStore {
       const payload = { id: eventId, type: 'inbound.received', createdAt: timestamp(), data: { mailboxId, status } };
       await client.query('INSERT INTO postry_events(id,tenant_id,project_id,event_type,payload) VALUES($1,$2,$3,$4,$5::jsonb)',
         [eventId, tenantId, projectId, 'inbound.received', JSON.stringify(payload)]);
-      await client.query('COMMIT');
+      if (ownsClient) await client.query('COMMIT');
       return { id, mailboxId, status };
     } catch (error) {
-      await client.query('ROLLBACK');
+      if (ownsClient) await client.query('ROLLBACK');
       throw error;
-    } finally { client.release(); }
+    } finally { if (ownsClient) client.release(); }
   }
 
   async listenSmtp({ host = '127.0.0.1', port = 0, key, cert, requireTls = false, maxMessageBytes = 1024 * 1024 } = {}) {
@@ -310,7 +500,7 @@ export class PostgresStore {
     const smtp = new SMTPServer({
       name: 'localhost', ...(key && cert ? { key, cert } : {}), secure: false,
       authOptional: true, disabledCommands: ['AUTH'], hideSTARTTLS: !key || !cert,
-      size: maxMessageBytes, maxClients: 20, disableReverseLookup: true, logger: false,
+      size: maxMessageBytes, maxClients: 20, maxRecipients: 100, disableReverseLookup: true, logger: false,
       onConnect: (session, callback) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(session.remoteAddress)
         ? callback() : callback(Object.assign(new Error('local receiver only'), { responseCode: 554 })),
       onMailFrom: (_address, session, callback) => requireTls && !session.secure
@@ -336,8 +526,11 @@ export class PostgresStore {
           const rawMime = Buffer.concat(chunks);
           void simpleParser(rawMime).then(async (parsed) => {
             const recipients = [...new Set(session.envelope.rcptTo.map((item) => address(item.address, 'recipient')))];
+            const client = await this.pool.connect();
+            try {
+              await client.query('BEGIN');
             for (const recipient of recipients) {
-              const matches = await this.pool.query(`SELECT id,tenant_id AS "tenantId",project_id AS "projectId" FROM postry_mailboxes WHERE lower(address)=$1
+              const matches = await client.query(`SELECT id,tenant_id AS "tenantId",project_id AS "projectId" FROM postry_mailboxes WHERE lower(address)=$1
                 UNION ALL SELECT m.id,m.tenant_id AS "tenantId",m.project_id AS "projectId" FROM postry_mailbox_aliases a
                 JOIN postry_mailboxes m ON m.id=a.mailbox_id AND m.tenant_id=a.tenant_id AND m.project_id=a.project_id WHERE lower(a.address)=$1 LIMIT 2`, [recipient]);
               if (matches.rowCount !== 1) throw Object.assign(new Error('recipient no longer exists'), { responseCode: 451 });
@@ -346,8 +539,13 @@ export class PostgresStore {
                 envelopeFrom: session.envelope.mailFrom?.address ?? null, subject: parsed.subject ?? '', text: parsed.text ?? '',
                 html: typeof parsed.html === 'string' ? parsed.html : '', rawMime, messageId: parsed.messageId ?? null,
                 inReplyTo: parsed.inReplyTo ?? null,
-                references: Array.isArray(parsed.references) ? parsed.references : (String(parsed.references ?? '').match(/<[^>]+>/g) ?? []) });
+                references: Array.isArray(parsed.references) ? parsed.references : (String(parsed.references ?? '').match(/<[^>]+>/g) ?? []), _client: client });
             }
+              await client.query('COMMIT');
+            } catch (error) {
+              await client.query('ROLLBACK');
+              throw error;
+            } finally { client.release(); }
             callback(null, 'Message stored locally');
           }).catch((error) => callback(Object.assign(new Error(error.responseCode ? error.message : 'temporary storage error'), { responseCode: error.responseCode ?? 451 })));
         });
@@ -440,6 +638,7 @@ export class PostgresStore {
     const owner = await this.#authenticate(input?.apiKey);
     if (!owner) throw invalid('unauthorized', 401);
     const message = messagePayload(input);
+    await this.#requireVerifiedDomain(owner, message.from, 'sender');
     const payloadHash = createHash('sha256').update(JSON.stringify({ from: message.from, to: message.to,
       subject: message.subject, text: message.text, html: message.html })).digest('hex');
     const client = await this.pool.connect();
@@ -502,6 +701,11 @@ export class PostgresStore {
   }
 
   async claimMessage(options = {}) {
+    await this.pool.query(`UPDATE postry_jobs SET status='failed',completed_at=clock_timestamp(),last_error_code='retry_window_expired'
+      WHERE status='queued' AND created_at<=clock_timestamp()-($1 * interval '1 millisecond')`, [this.retryWindowMs]);
+    await this.pool.query(`UPDATE postry_messages m SET status='bounced' FROM postry_jobs j
+      WHERE j.payload->>'messageId'=m.id::text AND j.tenant_id=m.tenant_id AND j.project_id=m.project_id
+        AND j.status='failed' AND j.last_error_code='retry_window_expired' AND m.status='queued'`);
     const job = await this.queue.claim(options);
     if (!job) return null;
     const result = await this.pool.query(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html
@@ -512,7 +716,7 @@ export class PostgresStore {
         errorCode: 'message_missing', retryDelayMs: 0 });
       throw new Error('queued message payload could not be found in its tenant/project scope');
     }
-    return { ...job, message: result.rows[0] };
+    return { ...job, leaseMs: options.leaseMs ?? 30_000, message: result.rows[0] };
   }
 
   async deliverNext(options = {}) {
@@ -523,6 +727,20 @@ export class PostgresStore {
   }
 
   async deliverClaimed(job) {
+    let heartbeatError = null;
+    const leaseMs = job.leaseMs ?? 30_000;
+    const heartbeat = setInterval(() => {
+      this.pool.query(`UPDATE postry_jobs SET lease_expires_at=clock_timestamp()+($1 * interval '1 millisecond')
+        WHERE id=$2 AND tenant_id=$3 AND project_id=$4 AND status='processing' AND lease_owner=$5`,
+      [leaseMs, job.id, job.tenant_id, job.project_id, job.workerId]).catch((error) => { heartbeatError = error; });
+    }, Math.max(50, Math.floor(leaseMs / 3)));
+    heartbeat.unref?.();
+    try {
+      return await this.#deliverClaimedWithLease({ ...job, leaseHeartbeatError: () => heartbeatError });
+    } finally { clearInterval(heartbeat); }
+  }
+
+  async #deliverClaimedWithLease(job) {
     const { tenant_id: tenantId, project_id: projectId, messageId } = { ...job, messageId: job.payload.messageId };
     for (const recipient of job.message.to) {
       await this.pool.query(`INSERT INTO postry_delivery_recipients(tenant_id,project_id,message_id,recipient,status)
@@ -531,15 +749,20 @@ export class PostgresStore {
     }
     const pending = await this.pool.query(`SELECT recipient FROM postry_delivery_recipients
       WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND status='queued' ORDER BY recipient`, [tenantId, projectId, messageId]);
-    const message = createMimeMessage(job.message, { messageId, dkim: this.smtpTransport.dkim });
     let result;
+    const acceptedPersisted = new Set();
     try {
+      const message = createMimeMessage(job.message, { messageId, dkim: this.smtpTransport.dkim });
       if (this.smtpTransport.direct) {
         const accepted = [];
         const rejected = [];
         for (const item of pending.rows) {
           try {
             await sendDirectSmtp({ ...this.smtpTransport, sender: job.message.from, recipient: item.recipient, message, envelopeId: messageId });
+            await this.pool.query(`UPDATE postry_delivery_recipients SET status='accepted',response_code=250,attempts=attempts+1,updated_at=clock_timestamp()
+              WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND recipient=$4`, [tenantId, projectId, messageId, item.recipient]);
+            await this.#recordEvent({ tenantId, projectId, messageId, type: 'delivery.accepted', data: { recipient: item.recipient, responseCode: 250 } });
+            acceptedPersisted.add(item.recipient);
             accepted.push(item.recipient);
           } catch (error) { rejected.push({ recipient: item.recipient, code: error.responseCode ?? (error.retryable === false ? 550 : 451) }); }
         }
@@ -551,18 +774,41 @@ export class PostgresStore {
         result = await sendSmtp({ ...this.smtpTransport, sender: job.message.from,
           recipients: pending.rows.map((row) => row.recipient), message, envelopeId: messageId });
       }
+      if (job.leaseHeartbeatError?.()) throw Object.assign(new Error('SMTP delivery lease could not be renewed'), { deliveryUncertain: true, code: 'SMTP_DELIVERY_UNCERTAIN' });
     } catch (error) {
+      if (error.deliveryUncertain) {
+        const client = await this.pool.connect();
+        try {
+          await client.query('BEGIN');
+          await client.query(`UPDATE postry_jobs SET status='delivery_uncertain',last_error_code='smtp_delivery_uncertain',
+            lease_owner=NULL,lease_expires_at=NULL WHERE id=$1 AND tenant_id=$2 AND project_id=$3 AND lease_owner=$4`,
+          [job.id, tenantId, projectId, job.workerId]);
+          await client.query("UPDATE postry_messages SET status='delivery_uncertain' WHERE id=$1 AND tenant_id=$2 AND project_id=$3", [messageId, tenantId, projectId]);
+          await client.query(`UPDATE postry_delivery_recipients SET status='delivery_uncertain',updated_at=clock_timestamp()
+            WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND status='queued'`, [tenantId, projectId, messageId]);
+          const eventId = randomUUID(); const event = { id: eventId, type: 'delivery.uncertain', createdAt: timestamp(), data: { messageId } };
+          await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)',
+            [eventId, tenantId, projectId, messageId, event.type, JSON.stringify(event)]);
+          await client.query('COMMIT');
+        } catch (failure) { await client.query('ROLLBACK'); throw failure; }
+        finally { client.release(); }
+        return { id: messageId, status: 'delivery_uncertain', errorCode: 'SMTP_DELIVERY_UNCERTAIN' };
+      }
       for (const rejected of error.rejected ?? []) {
         const status = rejected.code >= 500 ? 'bounced' : 'queued';
         await this.pool.query(`UPDATE postry_delivery_recipients SET status=$1,response_code=$2,attempts=attempts+1,updated_at=clock_timestamp()
           WHERE tenant_id=$3 AND project_id=$4 AND message_id=$5 AND recipient=$6`, [status, rejected.code, tenantId, projectId, messageId, rejected.recipient]);
       }
       const retry = await this.failMessage({ tenantId, projectId, jobId: job.id, workerId: job.workerId,
-        errorCode: 'smtp_delivery_failure', retryDelayMs: this.smtpTransport.retryDelayMs ?? 1000 });
-      return { id: messageId, status: retry?.status ?? 'lease_lost' };
+        errorCode: 'smtp_delivery_failure',
+        retryDelayMs: error.retryable === false ? 0 : deliveryRetryDelay(this.smtpTransport, job.attempts),
+        maxAttempts: error.retryable === false ? 1 : this.maxAttempts,
+        terminalStatus: error.retryable === false ? 'bounced' : 'failed' });
+      return { id: messageId, status: retry?.status === 'failed' && error.retryable === false ? 'bounced' : retry?.status ?? 'lease_lost' };
     }
 
     for (const recipient of result.accepted) {
+      if (acceptedPersisted.has(recipient)) continue;
       await this.pool.query(`UPDATE postry_delivery_recipients SET status='accepted',response_code=250,attempts=attempts+1,updated_at=clock_timestamp()
         WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND recipient=$4`, [tenantId, projectId, messageId, recipient]);
       await this.#recordEvent({ tenantId, projectId, messageId, type: 'delivery.accepted', data: { recipient, responseCode: 250 } });
@@ -577,7 +823,7 @@ export class PostgresStore {
     const waiting = result.rejected.some((item) => item.code < 500);
     if (waiting) {
       const retry = await this.failMessage({ tenantId, projectId, jobId: job.id, workerId: job.workerId,
-        errorCode: 'smtp_recipient_deferred', retryDelayMs: this.smtpTransport.retryDelayMs ?? 1000 });
+        errorCode: 'smtp_recipient_deferred', retryDelayMs: deliveryRetryDelay(this.smtpTransport, job.attempts) });
       return { id: messageId, status: retry?.status ?? 'lease_lost' };
     }
     const accepted = result.accepted.length;
@@ -612,28 +858,31 @@ export class PostgresStore {
     } finally { client.release(); }
   }
 
-  async failMessage({ tenantId, projectId, jobId, workerId, errorCode = 'processing_failed', retryDelayMs = 1000 }) {
+  async failMessage({ tenantId, projectId, jobId, workerId, errorCode = 'processing_failed', retryDelayMs = 1000, maxAttempts = this.maxAttempts, terminalStatus = 'failed' }) {
     if (!/^[a-z0-9_]{1,50}$/.test(errorCode)) throw invalid('errorCode is invalid');
     if (!Number.isInteger(retryDelayMs) || retryDelayMs < 0 || retryDelayMs > 86_400_000) throw invalid('retryDelayMs is invalid');
+    if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100) throw invalid('maxAttempts is invalid');
+    if (!['failed', 'bounced'].includes(terminalStatus)) throw invalid('terminalStatus is invalid');
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
       const result = await client.query(`UPDATE postry_jobs SET
-        status=CASE WHEN attempts>=$1 THEN 'failed' ELSE 'queued' END,
+        status=CASE WHEN attempts>=$1 OR created_at<=clock_timestamp()-($8 * interval '1 millisecond') THEN 'failed' ELSE 'queued' END,
         available_at=clock_timestamp()+($2 * interval '1 millisecond'),last_error_code=$3,lease_owner=NULL,lease_expires_at=NULL,
-        completed_at=CASE WHEN attempts>=$1 THEN clock_timestamp() ELSE NULL END
+        completed_at=CASE WHEN attempts>=$1 OR created_at<=clock_timestamp()-($8 * interval '1 millisecond') THEN clock_timestamp() ELSE NULL END
         WHERE id=$4 AND tenant_id=$5 AND project_id=$6 AND status='processing' AND lease_owner=$7
           AND lease_expires_at>clock_timestamp() RETURNING status,attempts,payload`,
-      [this.maxAttempts, retryDelayMs, errorCode, jobId, tenantId, projectId, workerId]);
+      [maxAttempts, retryDelayMs, errorCode, jobId, tenantId, projectId, workerId, this.retryWindowMs]);
       if (!result.rowCount) { await client.query('ROLLBACK'); return null; }
       if (result.rows[0].status === 'failed') {
-        const updated = await client.query(`UPDATE postry_messages SET status='failed'
-          WHERE id=$1 AND tenant_id=$2 AND project_id=$3`, [result.rows[0].payload.messageId, tenantId, projectId]);
+        const updated = await client.query(`UPDATE postry_messages SET status=$4
+          WHERE id=$1 AND tenant_id=$2 AND project_id=$3`, [result.rows[0].payload.messageId, tenantId, projectId, terminalStatus]);
         if (!updated.rowCount) throw new Error('failed PostgreSQL job has no scoped message');
         const eventId = randomUUID();
-        const event = { id: eventId, type: 'message.failed', createdAt: timestamp(), data: { messageId: result.rows[0].payload.messageId, errorCode } };
+        const eventType = terminalStatus === 'bounced' ? 'message.bounced' : 'message.failed';
+        const event = { id: eventId, type: eventType, createdAt: timestamp(), data: { messageId: result.rows[0].payload.messageId, errorCode } };
         await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)',
-          [eventId, tenantId, projectId, result.rows[0].payload.messageId, event.type, JSON.stringify(event)]);
+          [eventId, tenantId, projectId, result.rows[0].payload.messageId, eventType, JSON.stringify(event)]);
       }
       await client.query('COMMIT');
       return { status: result.rows[0].status, attempts: result.rows[0].attempts };
@@ -672,11 +921,13 @@ export class PostgresStore {
       const run = async (operation, status = 200) => {
         try { sendJson(status, await operation()); }
         catch (error) {
-          const code = error.statusCode ?? (error instanceof SyntaxError ? 400 : 500);
+          const code = error.statusCode ?? (error instanceof SyntaxError || error instanceof URIError ? 400 : 500);
           sendJson(code, { error: { code: code === 401 ? 'unauthorized' : 'request_failed', message: code === 500 ? 'internal error' : error.message }, requestId });
         }
       };
-      const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+      let url;
+      try { url = new URL(request.url ?? '/', 'http://127.0.0.1'); }
+      catch { return sendJson(400, { error: { code: 'request_failed', message: 'invalid request target' }, requestId }); }
       const dashboardFile = DASHBOARD_FILES.get(url.pathname);
       if (request.method === 'GET' && dashboardFile) {
         response.writeHead(200, { 'content-type': dashboardFile[1], 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
@@ -684,6 +935,16 @@ export class PostgresStore {
         return response.end(readFileSync(new URL(dashboardFile[0], import.meta.url)));
       }
       if (request.method === 'GET' && url.pathname === '/api/v1/health') return sendJson(200, { status: 'ok', mode: 'postgres' });
+      if (request.method === 'GET' && url.pathname === '/api/v1/domains') {
+        return run(async () => ({ data: await this.listDomains({ apiKey }) }));
+      }
+      if (request.method === 'POST' && url.pathname === '/api/v1/domains') {
+        return run(async () => this.createDomain({ apiKey, domain: (await readJson()).domain }), 201);
+      }
+      const verifyDomainRoute = url.pathname.match(/^\/api\/v1\/domains\/([^/]+)\/verify$/);
+      if (request.method === 'POST' && verifyDomainRoute) {
+        return run(() => this.verifyDomain({ apiKey, domain: decodeURIComponent(verifyDomainRoute[1]) }));
+      }
       if (request.method === 'GET' && url.pathname === '/api/v1/mailboxes') {
         return run(async () => ({ data: await this.listMailboxes({ apiKey, limit: Number(url.searchParams.get('limit') ?? 50) }) }));
       }
@@ -766,6 +1027,7 @@ export class PostgresStore {
   async close() {
     await Promise.all([...this.workers].map((worker) => worker.close()));
     await Promise.all([...this.listeners].map((close) => close()));
+    this.pool.removeListener('error', this.onPoolError);
     if (this.ownsPool) await this.pool.end();
   }
 }

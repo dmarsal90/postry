@@ -1,0 +1,76 @@
+--- original/engine.audit.mjs
++++ current/engine.audit.mjs
+@@ -119,9 +119,10 @@
+ test('POSTRY-025 queue and listing queries use indexes', async (t) => {
+   const { mail } = await fixture(t);
+   const plan = (sql) => mail.db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all().map((r) => r.detail).join(' | ');
+-  const claim = plan("SELECT id FROM jobs WHERE (status='queued' AND available_at<='z') OR (status='processing' AND lease_expires_at<='z') ORDER BY created_at,id LIMIT 1");
++  const queued = plan("SELECT id FROM jobs WHERE status='queued' AND available_at<='z' ORDER BY created_at,id LIMIT 1");
++  const expired = plan("SELECT id FROM jobs WHERE status='processing' AND lease_expires_at<='z' ORDER BY created_at,id LIMIT 1");
+   const inbox = plan("SELECT id FROM inbound_messages WHERE mailbox_id='m' AND tenant_id='t' AND project_id='p' ORDER BY created_at DESC LIMIT 50");
+-  assert.doesNotMatch(`${claim} || ${inbox}`, /SCAN|TEMP B-TREE/, `${claim} || ${inbox}`);
++  assert.doesNotMatch(`${queued} || ${expired} || ${inbox}`, /SCAN|TEMP B-TREE/, `${queued} || ${expired} || ${inbox}`);
+ });
+ 
+ test('POSTRY-030 the documented README quick start runs', async (t) => {
+--- original/helpers.mjs
++++ current/helpers.mjs
+@@ -7,9 +7,23 @@
+ 
+ export async function fixture(t, options = {}) {
+   const dataDir = await mkdtemp(join(tmpdir(), 'postry-audit-'));
+-  const mail = await Postry.create({ dataDir, ...options });
++  const txt = new Map();
++  const domainResolver = { resolveTxt: async (name) => {
++    if (!txt.has(name)) throw Object.assign(new Error('nx'), { code: 'ENODATA' });
++    return [[txt.get(name)]];
++  } };
++  const mail = await Postry.create({ dataDir, domainResolver, ...options });
+   t.after(async () => { await mail.close(); await rm(dataDir, { recursive: true, force: true }); });
+-  return { mail, dataDir, ...account(mail) };
++  const accountData = account(mail);
++  await verifyDomain(mail, accountData.key, 'a.test', txt);
++  await verifyDomain(mail, accountData.key, 'local.test', txt);
++  return { mail, dataDir, ...accountData, txt };
++}
++
++export async function verifyDomain(mail, key, domain, txt) {
++  const created = mail.createDomain({ apiKey: key.secret, domain });
++  txt.set(created.verificationRecord.name, created.verificationRecord.value);
++  await mail.verifyDomain({ apiKey: key.secret, domain });
+ }
+ 
+ export function account(mail, label = 'a') {
+--- original/postgres.audit.mjs
++++ current/postgres.audit.mjs
+@@ -13,7 +13,12 @@
+   { encoding: 'utf8', timeout: 15_000 });
+ 
+ async function setup(t, options = {}) {
+-  const store = new PostgresStore({ connectionString, ...options });
++  const txt = new Map();
++  const domainResolver = { resolveTxt: async (name) => {
++    if (!txt.has(name)) throw Object.assign(new Error('nx'), { code: 'ENODATA' });
++    return [[txt.get(name)]];
++  } };
++  const store = new PostgresStore({ connectionString, domainResolver, ...options });
+   await store.migrate();
+   const tenants = [];
+   t.after(async () => {
+@@ -23,11 +28,16 @@
+     }
+     await store.close();
+   });
++  let accountIndex = 0;
+   const account = async () => {
+     const tenant = await store.createTenant({ name: 'audit' });
+     tenants.push(tenant.id);
+     const project = await store.createProject({ tenantId: tenant.id, name: 'audit' });
+     const key = await store.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'audit' });
++    const domain = ['a.test', 'b.test', 'c.test'][accountIndex++] ?? `audit-${tenant.id}.test`;
++    const created = await store.createDomain({ apiKey: key.secret, domain });
++    txt.set(created.verificationRecord.name, created.verificationRecord.value);
++    await store.verifyDomain({ apiKey: key.secret, domain });
+     return { tenant, project, key };
+   };
+   return { store, account };

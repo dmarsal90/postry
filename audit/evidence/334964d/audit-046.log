@@ -1,0 +1,30 @@
+TAP version 13
+# (node:9) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: POSTRY-046 a temporary 451 is not turned into a permanent bounce within seconds
+not ok 1 - POSTRY-046 a temporary 451 is not turned into a permanent bounce within seconds
+  ---
+  duration_ms: 5555.219986
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:147:1'
+  failureType: 'testCodeFailure'
+  error: 'bounced after 6 s of temporary errors'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'bounced'
+  actual: 'bounced'
+  operator: 'notStrictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:157:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 0
+# fail 1
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5824.209481
