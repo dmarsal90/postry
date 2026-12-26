@@ -20,4 +20,6 @@ El workflow CI ejecuta `npm audit --audit-level=high` y genera un SBOM CycloneDX
 
 ## Cierre
 
-La política npm del paquete permanece `private: true` y `UNLICENSED`. El propietario debe elegir la licencia del producto, revisar la expresión dual y aprobar la política para dependencias transitivas. No se debe publicar hasta cerrar esa decisión.
+La preferencia expresada por el propietario es una licencia propietaria con fuente visible para inspección y sin permiso general para copiar, redistribuir o crear derivados del código. La restricción de uso comercial no debe formularse como una prohibición absoluta; falta concretar si el uso comercial requiere autorización o licencia aparte. La idea de prohibir que terceros «repliquen» Postry también requiere una definición legal precisa.
+
+Mientras no exista un texto de licencia revisado, el paquete permanece `private: true` y `UNLICENSED`. Antes de distribuirlo se debe concretar el permiso de uso, redactar/revisar la licencia y resolver la expresión dual y las licencias transitivas. La definición OSI de open source exige no restringir el uso en un campo de actividad y conservar derechos de redistribución; por tanto, esta preferencia no debe anunciarse como open source ([Open Source Initiative](https://opensource.org/definition-annotated)).
