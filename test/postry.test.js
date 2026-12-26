@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
-import { execFileSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { createHash, createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
@@ -174,6 +174,16 @@ test('validates message header injection and payload size', async (t) => {
   assert.throws(() => mail.send(payload(key.secret, { text: 'x'.repeat(1024 * 1024) })), { statusCode: 413 });
 });
 
+test('rejects deterministic header injection corpus without persisting messages', async (t) => {
+  const { mail, key } = await fixture(t);
+  const malformedSubjects = Array.from({ length: 128 }, (_, index) =>
+    `subject-${index}${index % 2 ? '\r' : '\n'}${index % 3 ? 'Bcc' : 'To'}: target@example.test`);
+  for (const subject of malformedSubjects) {
+    assert.throws(() => mail.send(payload(key.secret, { subject })), { statusCode: 400 });
+  }
+  assert.equal(mail.listMessages({ apiKey: key.secret }).length, 0);
+});
+
 test('drafts, templates and provider contracts are scoped to the authenticated project', async (t) => {
   const { dataDir, mail: initialMail, key, tenant } = await fixture(t);
   let mail = initialMail;
@@ -315,6 +325,11 @@ test('loopback SMTP receiver rejects relay and durably stores accepted MIME befo
 });
 
 test('independent Postry instances deliver through STARTTLS and persist acceptance', async (t) => {
+  const openssl = spawnSync('openssl', ['version'], { stdio: 'ignore' });
+  if (openssl.error || openssl.status !== 0) {
+    t.skip('OpenSSL is required to create the ephemeral STARTTLS certificate');
+    return;
+  }
   const tlsDir = await mkdtemp(join(tmpdir(), 'postry-tls-'));
   t.after(() => rm(tlsDir, { recursive: true, force: true }));
   const keyPath = join(tlsDir, 'key.pem');

@@ -4,7 +4,7 @@ Actualizado: 2026-12-25
 
 ## Checkpoint
 
-La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 (commit `410410d`, PR #3), fase 3 (commit `1ee04f3`, PR #4) y fase 4 (commit `cbf696b`, PR #5) también están en `main`. La fase 2 tiene implementación y pruebas funcionales locales de SMTP propio. No hay staging público, así que interoperabilidad pública y entregabilidad real continúan pendientes; esas validaciones externas no bloquean fases posteriores.
+La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 (commit `410410d`, PR #3), fase 3 (commit `1ee04f3`, PR #4), fase 4 (commit `cbf696b`, PR #5) y fase 5 (commit `b767bea`, PR #6) también están en `main`. La fase 6 tiene hardening y regresiones locales en preparación, pero no se ha abierto PR ni se declara release candidate cerrado porque faltan revisión independiente, SAST y decisión de licencia. No hay staging público, así que interoperabilidad pública y entregabilidad real continúan pendientes.
 
 ## Fase 0
 
@@ -130,6 +130,29 @@ La interoperabilidad de S3 con un proveedor y las pruebas SMTP públicas/de entr
 - `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 54 archivos.
 
 La auditoría con lector de pantalla y navegadores externos no se ejecutó en este entorno; no se declara conformidad WCAG certificada.
+
+## Fase 6 — Hardening y release candidate
+
+### Revisión y hardening local
+
+- [x] Revisión de ciclo de vida: `PostgresStore.close()` cierra listeners HTTP y SMTP y workers administrados.
+- [x] Se añadió regresión determinista de 128 casos CR/LF para inyección de headers; cada caso debe rechazar sin persistir mensaje.
+- [x] Se añadió regresión de apagado del listener API PostgreSQL.
+- [x] CI ejecuta `npm audit --audit-level=high` y genera SBOM CycloneDX como artifact en Node 22/24/26.
+- [x] Documentación de operación, límites de staging y publicación privada actualizada.
+- [ ] Revisión independiente por otra persona pendiente.
+- [ ] SAST dedicado y revisión de licencias transitivas pendientes.
+- [ ] Decisión del propietario sobre licencia y autorización de publicación pendientes.
+
+La verificación local de fase 6 no está completa todavía. No se declara release candidate cerrado hasta ejecutar sus gates y resolver la revisión independiente. Publicar, desplegar o probar entrega real queda fuera de esta fase y requiere la autorización e infraestructura indicadas en [NPM_RELEASE.md](NPM_RELEASE.md) y [SMTP_STAGING.md](SMTP_STAGING.md).
+
+### Gates ejecutados en sandbox
+
+- `npm test` → 24 aprobadas, 0 fallidas, 1 omitida; las cinco pruebas PostgreSQL pasaron contra PostgreSQL 17.12. La prueba STARTTLS se omitió porque el sandbox no tiene un OpenSSL compatible con su libc; el flujo STARTTLS pasó en CI de fase 5.
+- `npm run check` → aprobado.
+- `git diff --check` → aprobado.
+- `npm_config_cache=/scratch/npm-cache npm run pack:check` → aprobado, 55 archivos.
+- Contenedor sin salida de red, source sanitizada readonly, entorno allowlist, límites de CPU/memoria/PIDs/archivos y scratch tmpfs; no se montaron `.env` ni los lockfiles locales no rastreados.
 
 ## Riesgos y pendientes
 

@@ -745,13 +745,19 @@ export class PostgresStore {
         server.removeListener('error', fail);
         let closed = false;
         const close = () => new Promise((resolveClose, rejectClose) => {
-          if (closed || !server.listening) { closed = true; return resolveClose(); }
+          if (closed || !server.listening) {
+            closed = true;
+            this.listeners.delete(close);
+            return resolveClose();
+          }
           server.close((error) => {
             closed = true;
+            this.listeners.delete(close);
             if (error) rejectClose(error);
             else resolveClose();
           });
         });
+        this.listeners.add(close);
         resolveListen({ host, port: server.address().port, close });
       });
     });

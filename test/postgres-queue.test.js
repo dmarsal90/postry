@@ -207,7 +207,9 @@ test('PostgreSQL store delivers queued mail through a local Postry SMTP receiver
 
 test('PostgreSQL SMTP receiver persists mail and rejects unknown recipients', { skip: !connectionString }, async () => {
   const store = new PostgresStore({ connectionString });
+  const senderDataDir = await mkdtemp(join(tmpdir(), 'postry-pg-sender-'));
   let tenantId;
+  let sender;
   try {
     await store.migrate();
     const tenant = await store.createTenant({ name: 'postgres smtp inbound' });
@@ -216,7 +218,8 @@ test('PostgreSQL SMTP receiver persists mail and rejects unknown recipients', { 
     const key = await store.createApiKey({ tenantId, projectId: project.id, name: 'receiver key' });
     const mailbox = await store.createMailbox({ apiKey: key.secret, address: `pg-inbound-${randomUUID()}@local.test` });
     const listener = await store.listenSmtp({ port: 0 });
-    const sender = await Postry.create({ smtpTransport: { host: '127.0.0.1', port: listener.port, timeoutMs: 3000 } });
+    sender = await Postry.create({ dataDir: senderDataDir,
+      smtpTransport: { host: '127.0.0.1', port: listener.port, timeoutMs: 3000 } });
     try {
       const senderTenant = sender.createTenant({ name: 'independent smtp sender' });
       const senderProject = sender.createProject({ tenantId: senderTenant.id, name: 'sender' });
@@ -244,5 +247,20 @@ test('PostgreSQL SMTP receiver persists mail and rejects unknown recipients', { 
       await store.pool.query('DELETE FROM postry_tenants WHERE id=$1', [tenantId]).catch(() => {});
     }
     await store.close();
+    await rm(senderDataDir, { recursive: true, force: true });
+  }
+});
+
+test('PostgresStore.close stops an API listener it owns', { skip: !connectionString }, async () => {
+  const store = new PostgresStore({ connectionString });
+  let closed = false;
+  try {
+    const api = await store.listenApi({ port: 0 });
+    assert.equal((await fetch(`http://127.0.0.1:${api.port}/api/v1/health`)).status, 200);
+    await store.close();
+    closed = true;
+    await assert.rejects(fetch(`http://127.0.0.1:${api.port}/api/v1/health`));
+  } finally {
+    if (!closed) await store.close();
   }
 });
