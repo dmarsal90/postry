@@ -85,6 +85,7 @@ La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 en `mai
 
 - [x] Cola PostgreSQL verificada contra PostgreSQL 17.12 en un contenedor local temporal, solo enlazado a loopback; CI usa la misma versión.
 - [ ] S3/MinIO real pendiente. El fixture loopback valida el protocolo firmado básico, pero no compatibilidad con un proveedor.
+- El intento de preparar MinIO local quedó bloqueado por el registro: Docker Hub denegó la imagen y `quay.io` no resolvió DNS. No se modificaron credenciales ni configuración de acceso.
 
 ### Validación operativa
 
@@ -96,6 +97,7 @@ Estas validaciones de infraestructura no bloquean el diseño ni el trabajo local
 ### Gates ejecutados
 
 - `POSTRY_TEST_POSTGRES_URL=… npm test` → 20/20 aprobadas, incluye cola PostgreSQL local, S3 loopback y backup/restore SQLite.
+- `npm ci --ignore-scripts --offline` → instalado desde el lockfile exacto.
 - `npm run check` → aprobado.
 - `git diff --check` → aprobado.
 - `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 48 archivos; `.env` está excluido.
