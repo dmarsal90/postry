@@ -78,8 +78,9 @@ La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 en `mai
 - [x] Backup SQLite consistente con `VACUUM INTO`, SHA-256 y permisos de archivo restrictivos.
 - [x] Restauración en un directorio limpio con `PRAGMA integrity_check` antes y después; prueba de persistencia de mensajes.
 - [x] Cola durable PostgreSQL con dos pools/claimers, `SKIP LOCKED`, retry, lease recovery y aislamiento tenant/proyecto; PostgreSQL 17.12 temporal local.
+- [x] Store PostgreSQL asíncrono para tenants/proyectos, API keys, mailboxes y envío durable con inserción del job en una sola transacción.
 - [x] Cliente S3 SigV4 con prefijo tenant/proyecto y CRUD contra fixture loopback.
-- [ ] La persistencia completa de mensajes en Postgres y su integración con la fachada `Postry` siguen pendientes.
+- [ ] Paridad de SMTP entrante/saliente, drafts, alias, plantillas, eventos y API/CLI sobre PostgreSQL sigue pendiente.
 
 ### Validación de interoperabilidad de infraestructura
 
@@ -89,18 +90,18 @@ La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 en `mai
 
 ### Validación operativa
 
-- [ ] Backup/restore SQLite local probado; faltan cifrado, política de retención, backup remoto, pruebas de fallo/crash y RPO/RTO.
-- [ ] Benchmark reproducible, integración PostgreSQL de mensajes, multipart uploads y compatibilidad de almacenamiento de objetos pendientes.
+- [x] Backup/restore SQLite local probado; faltan cifrado, política de retención, backup remoto, pruebas de fallo/crash y RPO/RTO.
+- [ ] Benchmark reproducible, paridad completa de engine PostgreSQL, multipart uploads y compatibilidad de almacenamiento de objetos pendientes.
 
 Estas validaciones de infraestructura no bloquean el diseño ni el trabajo local de las fases posteriores.
 
 ### Gates ejecutados
 
-- `POSTRY_TEST_POSTGRES_URL=… npm test` → 20/20 aprobadas, incluye cola PostgreSQL local, S3 loopback y backup/restore SQLite.
+- `POSTRY_TEST_POSTGRES_URL=… npm test` → 21/21 aprobadas, incluye PostgresStore/cola con backpressure e intentos agotados, S3 loopback y backup/restore SQLite.
 - `npm ci --ignore-scripts --offline` → instalado desde el lockfile exacto.
 - `npm run check` → aprobado.
 - `git diff --check` → aprobado.
-- `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 48 archivos; `.env` está excluido.
+- `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 49 archivos; `.env` está excluido.
 
 ## Riesgos y pendientes
 

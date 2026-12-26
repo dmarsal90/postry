@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { PostgresQueue } from '../src/postgres-queue.js';
+import { PostgresStore } from '../src/postgres-store.js';
 
 const connectionString = process.env.POSTRY_TEST_POSTGRES_URL;
 
@@ -47,5 +48,63 @@ test('PostgreSQL queue claims jobs across independent workers and enforces scope
   } finally {
     await first.pool.query('DELETE FROM postry_jobs WHERE tenant_id=$1', [tenantId]).catch(() => {});
     await Promise.all([first.close(), second.close()]);
+  }
+});
+
+test('PostgreSQL store persists scoped messages and atomically enqueues durable work', { skip: !connectionString }, async () => {
+  const store = new PostgresStore({ connectionString, maxPendingJobs: 1, maxAttempts: 2 });
+  let tenantId;
+  try {
+    await store.migrate();
+    const tenant = await store.createTenant({ name: 'postgres integration tenant' });
+    tenantId = tenant.id;
+    const project = await store.createProject({ tenantId: tenant.id, name: 'queue integration project' });
+    const key = await store.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'test key' });
+    const mailboxAddress = `inbox-${randomUUID()}@postgres.local.test`;
+    const mailbox = await store.createMailbox({ apiKey: key.secret, address: mailboxAddress });
+    assert.equal(mailbox.projectId, project.id);
+    assert.equal((await store.pool.query('SELECT digest FROM postry_api_keys WHERE id=$1', [key.id])).rows[0].digest.includes(key.secret), false);
+
+    const payload = { apiKey: key.secret, from: 'sender@local.test', to: ['reader@local.test'], subject: 'Postgres store', text: 'durable', idempotencyKey: 'pg-store-1' };
+    const sent = await store.send(payload);
+    assert.equal(sent.status, 'queued');
+    assert.equal((await store.send(payload)).duplicate, true);
+    await assert.rejects(store.send({ ...payload, text: 'different' }), { statusCode: 409 });
+    await assert.rejects(store.send({ ...payload, idempotencyKey: 'pg-store-2', subject: 'queue full' }), { statusCode: 503 });
+    assert.equal((await store.listMessages({ apiKey: key.secret })).length, 1);
+    assert.equal((await store.getMessage({ apiKey: key.secret, id: sent.id })).text, 'durable');
+
+    const job = await store.claimMessage({ workerId: 'postgres-store-worker', leaseMs: 1000 });
+    assert.equal(job.payload.messageId, sent.id);
+    assert.equal(job.message.text, 'durable');
+    assert.equal(await store.completeMessage({ tenantId: tenant.id, projectId: 'wrong-project', jobId: job.id, workerId: job.workerId }), false);
+    assert.equal(await store.completeMessage({ tenantId: tenant.id, projectId: project.id, jobId: job.id, workerId: job.workerId }), true);
+    assert.equal((await store.getMessage({ apiKey: key.secret, id: sent.id })).status, 'captured_local');
+    const reopened = new PostgresStore({ connectionString });
+    try { assert.equal((await reopened.getMessage({ apiKey: key.secret, id: sent.id })).status, 'captured_local'); }
+    finally { await reopened.close(); }
+
+    const failing = await store.send({ ...payload, idempotencyKey: 'pg-store-fail', subject: 'retry until failed' });
+    let failedJob = await store.claimMessage({ workerId: 'postgres-fail-worker-1', leaseMs: 1000 });
+    assert.equal(failedJob.payload.messageId, failing.id);
+    assert.equal((await store.failMessage({ tenantId: tenant.id, projectId: project.id, jobId: failedJob.id,
+      workerId: failedJob.workerId, retryDelayMs: 0 })).status, 'queued');
+    failedJob = await store.claimMessage({ workerId: 'postgres-fail-worker-2', leaseMs: 1000 });
+    assert.equal(failedJob.payload.messageId, failing.id);
+    assert.equal((await store.failMessage({ tenantId: tenant.id, projectId: project.id, jobId: failedJob.id,
+      workerId: failedJob.workerId, retryDelayMs: 0 })).status, 'failed');
+    assert.equal((await store.getMessage({ apiKey: key.secret, id: failing.id })).status, 'failed');
+
+    const otherTenant = await store.createTenant({ name: 'other postgres tenant' });
+    const otherProject = await store.createProject({ tenantId: otherTenant.id, name: 'isolated' });
+    const otherKey = await store.createApiKey({ tenantId: otherTenant.id, projectId: otherProject.id, name: 'other key' });
+    await assert.rejects(store.getMessage({ apiKey: otherKey.secret, id: sent.id }), { statusCode: 404 });
+    await assert.rejects(store.createMailbox({ apiKey: otherKey.secret, address: mailboxAddress }), { code: '23505' });
+  } finally {
+    if (tenantId) {
+      await store.pool.query('DELETE FROM postry_jobs WHERE tenant_id=$1', [tenantId]).catch(() => {});
+      await store.pool.query('DELETE FROM postry_tenants WHERE id=$1', [tenantId]).catch(() => {});
+    }
+    await store.close();
   }
 });
