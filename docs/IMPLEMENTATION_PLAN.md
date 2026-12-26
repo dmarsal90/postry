@@ -61,7 +61,7 @@ La cola compartida PostgreSQL se verificó localmente y CI usa un servicio Postg
 
 Crash/recovery, backup remoto, restore, RPO/RTO y benchmark con hardware/configuración publicados. Pendiente. No bloquea el desarrollo de fases posteriores.
 
-Estado actual: backup/restore SQLite está implementado. `PostgresStore` cubre tenant/proyecto, claves, mailboxes y envío durable junto con la cola, pero todavía es un adaptador separado: `Postry` usa SQLite y faltan flujos entrantes, drafts, plantillas, eventos y API/CLI en PostgreSQL. `S3ObjectStore` tiene CRUD SigV4 probado contra fixture, pero no contra MinIO/S3 real.
+Estado actual: backup/restore SQLite está implementado. `PostgresStore` ya cubre tenants/proyectos, claves, mailboxes, drafts, alias, plantillas, persistencia entrante/saliente, eventos y cola; sigue siendo un adaptador separado porque `Postry` aún usa SQLite y no se conectaron SMTP/API/CLI. `S3ObjectStore` tiene CRUD SigV4 probado contra fixture, pero no contra MinIO/S3 real.
 
 ## Fase 5 — Dashboard y UX
 

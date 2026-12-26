@@ -80,7 +80,7 @@ La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 en `mai
 - [x] Cola durable PostgreSQL con dos pools/claimers, `SKIP LOCKED`, retry, lease recovery y aislamiento tenant/proyecto; PostgreSQL 17.12 temporal local.
 - [x] Store PostgreSQL asíncrono para tenants/proyectos, API keys, mailboxes y envío durable con inserción del job en una sola transacción.
 - [x] Cliente S3 SigV4 con prefijo tenant/proyecto y CRUD contra fixture loopback.
-- [ ] Paridad de SMTP entrante/saliente, drafts, alias, plantillas, eventos y API/CLI sobre PostgreSQL sigue pendiente.
+- [ ] Conectar listener/transporte SMTP y fachada API/CLI a `PostgresStore` sigue pendiente.
 
 ### Validación de interoperabilidad de infraestructura
 
@@ -91,7 +91,8 @@ La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 en `mai
 ### Validación operativa
 
 - [x] Backup/restore SQLite local probado; faltan cifrado, política de retención, backup remoto, pruebas de fallo/crash y RPO/RTO.
-- [ ] Benchmark reproducible, paridad completa de engine PostgreSQL, multipart uploads y compatibilidad de almacenamiento de objetos pendientes.
+- [x] Runner de benchmark `npm run bench:postgres`; run local PostgreSQL 17.12, 100 jobs/4 workers → enqueue 174.86 jobs/s (p50 4.892 ms, p95 10.603 ms), drain 374.94 jobs/s. Medición puntual; no define SLO.
+- [ ] Paridad completa de engine PostgreSQL, multipart uploads y compatibilidad de almacenamiento de objetos pendientes.
 
 Estas validaciones de infraestructura no bloquean el diseño ni el trabajo local de las fases posteriores.
 
@@ -101,7 +102,7 @@ Estas validaciones de infraestructura no bloquean el diseño ni el trabajo local
 - `npm ci --ignore-scripts --offline` → instalado desde el lockfile exacto.
 - `npm run check` → aprobado.
 - `git diff --check` → aprobado.
-- `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 49 archivos; `.env` está excluido.
+- `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 50 archivos; `.env` está excluido.
 
 ## Riesgos y pendientes
 

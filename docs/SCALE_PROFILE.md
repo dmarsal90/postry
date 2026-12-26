@@ -15,7 +15,19 @@ const claimed = await store.claimMessage({ workerId: 'worker-1' });
 await store.completeMessage({ tenantId, projectId, jobId: claimed.id, workerId: claimed.workerId });
 ```
 
-La prueba local usa PostgreSQL 17.12 temporal y pools independientes. Estos adaptadores aún no sustituyen la persistencia SQLite de la fachada `Postry`; faltan SMTP entrante/saliente, drafts, alias, plantillas, eventos y la integración de API/CLI.
+La prueba local usa PostgreSQL 17.12 temporal y pools independientes. `PostgresStore` tiene entidades scoped, drafts, alias, plantillas, mensajes entrantes/salientes, eventos y cola. Estos adaptadores aún no sustituyen la persistencia SQLite de la fachada `Postry`; faltan conectar el listener/transporte SMTP y API/CLI a este backend.
+
+## Benchmark de cola
+
+Con PostgreSQL de prueba activo, ejecuta:
+
+```sh
+POSTRY_BENCH_POSTGRES_URL='postgres://postry:local-password@127.0.0.1:5432/postry_test' npm run bench:postgres
+```
+
+Variables opcionales: `POSTRY_BENCH_COUNT` (100 por defecto, máximo 10000) y `POSTRY_BENCH_WORKERS` (4 por defecto, máximo 64). El comando crea un tenant temporal, mide enqueue y drain con workers concurrentes, imprime versión Node/PostgreSQL, cantidad, throughput y p50/p95 de enqueue, y borra las filas del tenant temporal al terminar. No imprime la URL de conexión.
+
+Compara resultados solo con el mismo hardware, imagen de PostgreSQL, cantidad y configuración; este comando no fija SLO por sí solo.
 
 ## Almacenamiento S3 compatible
 

@@ -62,7 +62,9 @@ test('PostgreSQL store persists scoped messages and atomically enqueues durable 
     const key = await store.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'test key' });
     const mailboxAddress = `inbox-${randomUUID()}@postgres.local.test`;
     const mailbox = await store.createMailbox({ apiKey: key.secret, address: mailboxAddress });
+    const alias = await store.createAlias({ apiKey: key.secret, mailboxId: mailbox.id, address: `alias-${randomUUID()}@postgres.local.test` });
     assert.equal(mailbox.projectId, project.id);
+    assert.equal(alias.mailboxId, mailbox.id);
     assert.equal((await store.pool.query('SELECT digest FROM postry_api_keys WHERE id=$1', [key.id])).rows[0].digest.includes(key.secret), false);
 
     const payload = { apiKey: key.secret, from: 'sender@local.test', to: ['reader@local.test'], subject: 'Postgres store', text: 'durable', idempotencyKey: 'pg-store-1' };
@@ -95,10 +97,32 @@ test('PostgreSQL store persists scoped messages and atomically enqueues durable 
       workerId: failedJob.workerId, retryDelayMs: 0 })).status, 'failed');
     assert.equal((await store.getMessage({ apiKey: key.secret, id: failing.id })).status, 'failed');
 
+    await store.saveTemplate({ apiKey: key.secret, name: 'greeting', subject: 'Hi {{name}}', text: 'Hello {{name}}', html: '<b>{{name}}</b>' });
+    assert.deepEqual(await store.renderTemplate({ apiKey: key.secret, name: 'greeting', variables: { name: '<A>' } }),
+      { subject: 'Hi <A>', text: 'Hello <A>', html: '<b>&lt;A&gt;</b>' });
+    const draft = await store.saveDraft({ apiKey: key.secret, from: 'sender@local.test', to: ['reader@local.test'], subject: 'PG draft', text: 'draft body' });
+    assert.equal((await store.listDrafts({ apiKey: key.secret })).length, 1);
+    const draftSent = await store.sendDraft({ apiKey: key.secret, id: draft.id, idempotencyKey: 'pg-draft-1' });
+    const draftJob = await store.claimMessage({ workerId: 'postgres-draft-worker', leaseMs: 1000 });
+    assert.equal(draftJob.payload.messageId, draftSent.id);
+    assert.equal(await store.completeMessage({ tenantId: tenant.id, projectId: project.id, jobId: draftJob.id, workerId: draftJob.workerId }), true);
+    assert.equal((await store.listDrafts({ apiKey: key.secret })).length, 0);
+
+    const inbound = await store.storeInbound({ tenantId: tenant.id, projectId: project.id, mailboxId: mailbox.id,
+      envelopeFrom: 'sender@local.test', subject: 'Inbound', text: 'from smtp fixture', rawMime: Buffer.from('Subject: Inbound\r\n\r\nfrom smtp fixture'),
+      messageId: '<pg-inbound@local.test>', references: ['<pg-root@local.test>'] });
+    assert.equal((await store.listMailboxMessages({ apiKey: key.secret, mailboxId: mailbox.id }))[0].id, inbound.id);
+    assert.equal((await store.listThreads({ apiKey: key.secret, mailboxId: mailbox.id })).length, 1);
+    const events = await store.listEvents({ apiKey: key.secret });
+    assert.ok(events.some((event) => event.type === 'inbound.received'));
+    assert.ok(events.some((event) => event.type === 'message.captured_local'));
+    assert.ok(events.some((event) => event.type === 'message.failed'));
+
     const otherTenant = await store.createTenant({ name: 'other postgres tenant' });
     const otherProject = await store.createProject({ tenantId: otherTenant.id, name: 'isolated' });
     const otherKey = await store.createApiKey({ tenantId: otherTenant.id, projectId: otherProject.id, name: 'other key' });
     await assert.rejects(store.getMessage({ apiKey: otherKey.secret, id: sent.id }), { statusCode: 404 });
+    await assert.rejects(store.listMailboxMessages({ apiKey: otherKey.secret, mailboxId: mailbox.id }), { statusCode: 404 });
     await assert.rejects(store.createMailbox({ apiKey: otherKey.secret, address: mailboxAddress }), { code: '23505' });
   } finally {
     if (tenantId) {

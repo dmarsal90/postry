@@ -56,6 +56,23 @@ export class PostgresStore {
         created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
         FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
       CREATE UNIQUE INDEX IF NOT EXISTS postry_mailboxes_address_unique ON postry_mailboxes(lower(address));
+      CREATE UNIQUE INDEX IF NOT EXISTS postry_mailboxes_scope_id ON postry_mailboxes(tenant_id,project_id,id);
+      CREATE TABLE IF NOT EXISTS postry_mailbox_aliases (
+        id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT NOT NULL, address TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+        FOREIGN KEY(tenant_id,project_id,mailbox_id) REFERENCES postry_mailboxes(tenant_id,project_id,id) ON DELETE CASCADE);
+      CREATE UNIQUE INDEX IF NOT EXISTS postry_mailbox_alias_address_unique ON postry_mailbox_aliases(lower(address));
+      CREATE TABLE IF NOT EXISTS postry_drafts (
+        id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, from_address TEXT NOT NULL, to_json JSONB NOT NULL,
+        subject TEXT NOT NULL, text_body TEXT NOT NULL, html_body TEXT NOT NULL,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+        FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+      CREATE INDEX IF NOT EXISTS postry_drafts_scope_updated ON postry_drafts(tenant_id,project_id,updated_at DESC);
+      CREATE TABLE IF NOT EXISTS postry_templates (
+        id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, name TEXT NOT NULL, subject TEXT NOT NULL,
+        text_body TEXT NOT NULL, html_body TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+        updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), UNIQUE(tenant_id,project_id,name),
+        FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
       CREATE TABLE IF NOT EXISTS postry_messages (
         id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, from_address TEXT NOT NULL,
         to_json JSONB NOT NULL, subject TEXT NOT NULL, text_body TEXT NOT NULL, html_body TEXT NOT NULL,
@@ -70,7 +87,18 @@ export class PostgresStore {
         attempts INTEGER NOT NULL DEFAULT 0, lease_owner TEXT, lease_expires_at TIMESTAMPTZ, last_error_code TEXT, completed_at TIMESTAMPTZ,
         FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
       CREATE INDEX IF NOT EXISTS postry_jobs_claim_idx ON postry_jobs(status,available_at,created_at);
-      CREATE INDEX IF NOT EXISTS postry_jobs_scope_idx ON postry_jobs(tenant_id,project_id,status);`);
+      CREATE INDEX IF NOT EXISTS postry_jobs_scope_idx ON postry_jobs(tenant_id,project_id,status);
+      CREATE TABLE IF NOT EXISTS postry_inbound_messages (
+        id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT NOT NULL, envelope_from TEXT,
+        subject TEXT NOT NULL, text_body TEXT NOT NULL, html_body TEXT NOT NULL, raw_mime BYTEA NOT NULL, status TEXT NOT NULL,
+        auth_results JSONB NOT NULL DEFAULT '{}'::jsonb, message_id_header TEXT, in_reply_to TEXT, references_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+        created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+        FOREIGN KEY(tenant_id,project_id,mailbox_id) REFERENCES postry_mailboxes(tenant_id,project_id,id) ON DELETE CASCADE);
+      CREATE INDEX IF NOT EXISTS postry_inbound_scope_created ON postry_inbound_messages(tenant_id,project_id,mailbox_id,created_at DESC);
+      CREATE TABLE IF NOT EXISTS postry_events (
+        id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id UUID,
+        event_type TEXT NOT NULL, payload JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+        FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);`);
     return true;
   }
 
@@ -119,6 +147,159 @@ export class PostgresStore {
     return result.rows[0];
   }
 
+  async createAlias({ apiKey, mailboxId, address: aliasAddress }) {
+    const owner = await this.#authenticate(apiKey);
+    if (!owner) throw invalid('unauthorized', 401);
+    const result = await this.pool.query(`INSERT INTO postry_mailbox_aliases(id,tenant_id,project_id,mailbox_id,address)
+      SELECT $1,$2,$3,id,$4 FROM postry_mailboxes WHERE id=$5 AND tenant_id=$2 AND project_id=$3
+      RETURNING id,tenant_id AS "tenantId",project_id AS "projectId",mailbox_id AS "mailboxId",address`,
+    [randomUUID(), owner.tenantId, owner.projectId, address(aliasAddress, 'address'), mailboxId]);
+    if (!result.rowCount) throw invalid('mailbox not found', 404);
+    return result.rows[0];
+  }
+
+  async saveDraft(input) {
+    const owner = await this.#authenticate(input?.apiKey);
+    if (!owner) throw invalid('unauthorized', 401);
+    const id = input.id ?? randomUUID();
+    const from = address(input.from, 'from');
+    const to = input.to ?? [];
+    const subject = input.subject ?? '';
+    const text = input.text ?? '';
+    const html = input.html ?? '';
+    if (!Array.isArray(to) || to.length > 100) throw invalid('to must be an array of at most 100 addresses');
+    const recipients = to.map((value) => address(value, 'to[]'));
+    if (typeof subject !== 'string' || subject.length > 998 || /[\r\n]/.test(subject) || typeof text !== 'string' || typeof html !== 'string') {
+      throw invalid('draft fields are invalid');
+    }
+    if (Buffer.byteLength(JSON.stringify({ from, to: recipients, subject, text, html })) > 1024 * 1024) throw invalid('draft exceeds 1 MiB', 413);
+    const result = await this.pool.query(`INSERT INTO postry_drafts(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body)
+      VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8)
+      ON CONFLICT(id) DO UPDATE SET from_address=excluded.from_address,to_json=excluded.to_json,subject=excluded.subject,
+        text_body=excluded.text_body,html_body=excluded.html_body,updated_at=clock_timestamp()
+      WHERE postry_drafts.tenant_id=$2 AND postry_drafts.project_id=$3
+      RETURNING id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,created_at AS "createdAt",updated_at AS "updatedAt"`,
+    [id, owner.tenantId, owner.projectId, from, JSON.stringify(recipients), subject, text, html]);
+    if (!result.rowCount) throw invalid('draft not found', 404);
+    return result.rows[0];
+  }
+
+  async listDrafts({ apiKey, limit = 50 } = {}) {
+    const owner = await this.#authenticate(apiKey);
+    if (!owner) throw invalid('unauthorized', 401);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw invalid('limit must be from 1 to 100');
+    const result = await this.pool.query(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,
+      created_at AS "createdAt",updated_at AS "updatedAt" FROM postry_drafts
+      WHERE tenant_id=$1 AND project_id=$2 ORDER BY updated_at DESC LIMIT $3`, [owner.tenantId, owner.projectId, limit]);
+    return result.rows;
+  }
+
+  async sendDraft({ apiKey, id, idempotencyKey }) {
+    const owner = await this.#authenticate(apiKey);
+    if (!owner) throw invalid('unauthorized', 401);
+    const draft = await this.pool.query(`SELECT from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html
+      FROM postry_drafts WHERE id=$1 AND tenant_id=$2 AND project_id=$3`, [id, owner.tenantId, owner.projectId]);
+    if (!draft.rowCount) throw invalid('draft not found', 404);
+    const message = draft.rows[0];
+    if (!message.to.length || (!message.text && !message.html)) throw invalid('draft requires recipients and a message body before sending');
+    const result = await this.send({ apiKey, ...message, idempotencyKey });
+    await this.pool.query('DELETE FROM postry_drafts WHERE id=$1 AND tenant_id=$2 AND project_id=$3', [id, owner.tenantId, owner.projectId]);
+    return result;
+  }
+
+  async saveTemplate({ apiKey, name, subject, text = '', html = '' }) {
+    const owner = await this.#authenticate(apiKey);
+    if (!owner) throw invalid('unauthorized', 401);
+    if (typeof name !== 'string' || !name.trim() || name.length > 100 || typeof subject !== 'string' || subject.length > 998 ||
+        /[\r\n]/.test(subject) || typeof text !== 'string' || typeof html !== 'string' || (!text && !html)) throw invalid('template fields are invalid');
+    const result = await this.pool.query(`INSERT INTO postry_templates(id,tenant_id,project_id,name,subject,text_body,html_body)
+      VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(tenant_id,project_id,name) DO UPDATE SET subject=excluded.subject,
+      text_body=excluded.text_body,html_body=excluded.html_body,updated_at=clock_timestamp()
+      RETURNING id,name,subject,text_body AS text,html_body AS html,created_at AS "createdAt",updated_at AS "updatedAt"`,
+    [randomUUID(), owner.tenantId, owner.projectId, name.trim(), subject, text, html]);
+    return result.rows[0];
+  }
+
+  async renderTemplate({ apiKey, name, variables = {} }) {
+    const owner = await this.#authenticate(apiKey);
+    if (!owner) throw invalid('unauthorized', 401);
+    if (!variables || typeof variables !== 'object' || Array.isArray(variables)) throw invalid('variables must be an object');
+    const result = await this.pool.query('SELECT subject,text_body AS text,html_body AS html FROM postry_templates WHERE tenant_id=$1 AND project_id=$2 AND name=$3',
+      [owner.tenantId, owner.projectId, name]);
+    if (!result.rowCount) throw invalid('template not found', 404);
+    const interpolate = (value, escape) => value.replace(/\{\{\s*([a-zA-Z0-9_.-]+)\s*\}\}/g, (_, path) => {
+      const raw = path.split('.').reduce((object, part) => object?.[part], variables);
+      const text = raw == null ? '' : String(raw);
+      return escape ? text.replace(/[&<>"']/g, (char) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[char])) : text;
+    });
+    const subject = interpolate(result.rows[0].subject, false);
+    if (/[\r\n]/.test(subject) || subject.length > 998) throw invalid('rendered template subject is invalid');
+    return { subject, text: interpolate(result.rows[0].text, false), html: interpolate(result.rows[0].html, true) };
+  }
+
+  async storeInbound({ tenantId, projectId, mailboxId, envelopeFrom = null, subject = '', text = '', html = '', rawMime, status = 'accepted', authResults = {}, messageId = null, inReplyTo = null, references = [] }) {
+    if (typeof tenantId !== 'string' || !tenantId || typeof projectId !== 'string' || !projectId) throw invalid('tenantId and projectId are required');
+    if (!Buffer.isBuffer(rawMime)) throw invalid('rawMime must be a Buffer');
+    const id = randomUUID();
+    const eventId = randomUUID();
+    const client = await this.pool.connect();
+    try {
+      await client.query('BEGIN');
+      const inserted = await client.query(`INSERT INTO postry_inbound_messages(id,tenant_id,project_id,mailbox_id,envelope_from,subject,text_body,html_body,
+        raw_mime,status,auth_results,message_id_header,in_reply_to,references_json)
+        SELECT $1,$2,$3,id,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13::jsonb FROM postry_mailboxes
+        WHERE id=$14 AND tenant_id=$2 AND project_id=$3 RETURNING id`,
+      [id, tenantId, projectId, envelopeFrom, subject, text, html, rawMime, status, JSON.stringify(authResults), messageId, inReplyTo,
+        JSON.stringify(references), mailboxId]);
+      if (!inserted.rowCount) throw invalid('mailbox not found', 404);
+      const payload = { id: eventId, type: 'inbound.received', createdAt: timestamp(), data: { mailboxId, status } };
+      await client.query('INSERT INTO postry_events(id,tenant_id,project_id,event_type,payload) VALUES($1,$2,$3,$4,$5::jsonb)',
+        [eventId, tenantId, projectId, 'inbound.received', JSON.stringify(payload)]);
+      await client.query('COMMIT');
+      return { id, mailboxId, status };
+    } catch (error) {
+      await client.query('ROLLBACK');
+      throw error;
+    } finally { client.release(); }
+  }
+
+  async listMailboxMessages({ apiKey, mailboxId, limit = 50 } = {}) {
+    const owner = await this.#authenticate(apiKey);
+    if (!owner) throw invalid('unauthorized', 401);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw invalid('limit must be from 1 to 100');
+    const mailbox = await this.pool.query('SELECT 1 FROM postry_mailboxes WHERE id=$1 AND tenant_id=$2 AND project_id=$3',
+      [mailboxId, owner.tenantId, owner.projectId]);
+    if (!mailbox.rowCount) throw invalid('mailbox not found', 404);
+    const result = await this.pool.query(`SELECT id,envelope_from AS "from",subject,text_body AS text,html_body AS html,status,auth_results AS "authResults",
+      message_id_header AS "messageId",in_reply_to AS "inReplyTo",references_json AS "references",created_at AS "createdAt"
+      FROM postry_inbound_messages WHERE mailbox_id=$1 AND tenant_id=$2 AND project_id=$3 ORDER BY created_at DESC LIMIT $4`,
+    [mailboxId, owner.tenantId, owner.projectId, limit]);
+    return result.rows;
+  }
+
+  async listThreads({ apiKey, mailboxId, limit = 50 } = {}) {
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw invalid('limit must be from 1 to 100');
+    const messages = await this.listMailboxMessages({ apiKey, mailboxId, limit: 100 });
+    const threads = new Map();
+    for (const message of messages) {
+      const references = Array.isArray(message.references) ? message.references : [];
+      const id = references[0] ?? message.inReplyTo ?? message.messageId ?? `${message.from ?? ''}:${message.subject.trim().toLowerCase()}`;
+      const thread = threads.get(id) ?? { id, subject: message.subject, messages: [] };
+      thread.messages.push(message);
+      threads.set(id, thread);
+    }
+    return [...threads.values()].slice(0, limit);
+  }
+
+  async listEvents({ apiKey, limit = 50 } = {}) {
+    const owner = await this.#authenticate(apiKey);
+    if (!owner) throw invalid('unauthorized', 401);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw invalid('limit must be from 1 to 100');
+    const result = await this.pool.query(`SELECT id,event_type AS type,payload,created_at AS "createdAt" FROM postry_events
+      WHERE tenant_id=$1 AND project_id=$2 ORDER BY created_at DESC LIMIT $3`, [owner.tenantId, owner.projectId, limit]);
+    return result.rows;
+  }
+
   async send(input) {
     const owner = await this.#authenticate(input?.apiKey);
     if (!owner) throw invalid('unauthorized', 401);
@@ -148,6 +329,10 @@ export class PostgresStore {
       [id, owner.tenantId, owner.projectId, message.from, JSON.stringify(message.to), message.subject, message.text, message.html, message.idempotencyKey, payloadHash]);
       await client.query(`INSERT INTO postry_jobs(id,tenant_id,project_id,payload,status)
         VALUES($1,$2,$3,$4::jsonb,'queued')`, [jobId, owner.tenantId, owner.projectId, JSON.stringify({ messageId: id })]);
+      const eventId = randomUUID();
+      const event = { id: eventId, type: 'message.queued', createdAt: timestamp(), data: { messageId: id } };
+      await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)',
+        [eventId, owner.tenantId, owner.projectId, id, event.type, JSON.stringify(event)]);
       await client.query('COMMIT');
       return { id, status: 'queued', duplicate: false };
     } catch (error) {
@@ -203,8 +388,14 @@ export class PostgresStore {
         lease_expires_at=NULL,last_error_code=NULL WHERE id=$1 AND tenant_id=$2 AND project_id=$3 AND status='processing'
         AND lease_owner=$4 AND lease_expires_at>clock_timestamp() RETURNING payload`, [jobId, tenantId, projectId, workerId]);
       if (!result.rowCount) { await client.query('ROLLBACK'); return false; }
-      await client.query('UPDATE postry_messages SET status=$1 WHERE id=$2 AND tenant_id=$3 AND project_id=$4',
+      const updated = await client.query('UPDATE postry_messages SET status=$1 WHERE id=$2 AND tenant_id=$3 AND project_id=$4',
         [status, result.rows[0].payload.messageId, tenantId, projectId]);
+      if (!updated.rowCount) throw new Error('completed PostgreSQL job has no scoped message');
+      const eventId = randomUUID();
+      const type = status === 'captured_local' ? 'message.captured_local' : `message.${status}`;
+      const event = { id: eventId, type, createdAt: timestamp(), data: { messageId: result.rows[0].payload.messageId, status } };
+      await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)',
+        [eventId, tenantId, projectId, result.rows[0].payload.messageId, type, JSON.stringify(event)]);
       await client.query('COMMIT');
       return true;
     } catch (error) {
@@ -228,8 +419,13 @@ export class PostgresStore {
       [this.maxAttempts, retryDelayMs, errorCode, jobId, tenantId, projectId, workerId]);
       if (!result.rowCount) { await client.query('ROLLBACK'); return null; }
       if (result.rows[0].status === 'failed') {
-        await client.query(`UPDATE postry_messages SET status='failed'
+        const updated = await client.query(`UPDATE postry_messages SET status='failed'
           WHERE id=$1 AND tenant_id=$2 AND project_id=$3`, [result.rows[0].payload.messageId, tenantId, projectId]);
+        if (!updated.rowCount) throw new Error('failed PostgreSQL job has no scoped message');
+        const eventId = randomUUID();
+        const event = { id: eventId, type: 'message.failed', createdAt: timestamp(), data: { messageId: result.rows[0].payload.messageId, errorCode } };
+        await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)',
+          [eventId, tenantId, projectId, result.rows[0].payload.messageId, event.type, JSON.stringify(event)]);
       }
       await client.query('COMMIT');
       return { status: result.rows[0].status, attempts: result.rows[0].attempts };
