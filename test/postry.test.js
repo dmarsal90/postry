@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { execFileSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
-import { createHmac } from 'node:crypto';
+import { createHash, createHmac } from 'node:crypto';
 import { createServer } from 'node:http';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -136,6 +136,28 @@ test('durable queue survives restart and captures idempotently', async (t) => {
   assert.equal(records.length, 1);
   assert.equal(records[0].status, 'captured_local');
   assert.equal(reopened.db.prepare('SELECT count(*) AS count FROM local_captures WHERE message_id=?').get(first.id).count, 1);
+});
+
+test('SQLite backup restores a consistent snapshot with a matching checksum', async (t) => {
+  const { dataDir, mail, key } = await fixture(t);
+  const message = mail.send(payload(key.secret));
+  mail.processNext();
+  const backup = await mail.backup({ destination: join(dataDir, 'backups', 'snapshot.sqlite') });
+  assert.match(backup.sha256, /^[a-f0-9]{64}$/);
+  assert.equal(backup.sha256, createHash('sha256').update(await readFile(backup.path)).digest('hex'));
+  assert.ok(backup.sizeBytes > 0);
+  await assert.rejects(mail.backup({ destination: backup.path }), { code: 'EEXIST' });
+
+  const restoreDir = await mkdtemp(join(tmpdir(), 'postry-restore-'));
+  t.after(() => rm(restoreDir, { recursive: true, force: true }));
+  await mail.close();
+  const restored = await Postry.restore({ backupPath: backup.path, dataDir: restoreDir });
+  t.after(() => restored.close());
+  const records = restored.listMessages({ apiKey: key.secret });
+  assert.equal(records.length, 1);
+  assert.equal(records[0].id, message.id);
+  assert.equal(records[0].status, 'captured_local');
+  assert.equal(restored.db.prepare('PRAGMA integrity_check').get().integrity_check, 'ok');
 });
 
 test('rejects a revoked key and rejects a key scoped to another project', async (t) => {

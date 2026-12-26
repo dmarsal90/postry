@@ -49,7 +49,19 @@ Estado actual del incremento: el núcleo local y sus endpoints HTTP/`PostryClien
 
 ## Fase 4 — Perfil escalable
 
-PostgreSQL, cola distribuida y almacenamiento S3 compatible, con paridad, recuperación, backup/restore y benchmark reproducible.
+### Validación funcional local
+
+Backup SQLite consistente, checksum, restauración e integridad se prueban sin servicios externos. `PostgresQueue` se prueba contra PostgreSQL 17.12 con workers en pools independientes, lease recovery, retry y scope. `S3ObjectStore` se prueba con fixture local de firma AWS SigV4, prefijo tenant/proyecto y operaciones CRUD. Mantener paridad de API entre backends también es criterio local.
+
+### Validación de infraestructura
+
+La cola y el store PostgreSQL se verifican con PostgreSQL 17.12 local y CI usa la misma versión. API, listener SMTP entrante, worker SMTP saliente y CLI tienen rutas PostgreSQL locales; el listener se limita a loopback y captura trabajos si no se configura un transporte saliente. La validación de S3 contra MinIO/S3 y la interoperabilidad SMTP pública siguen pendientes. El fixture local no acredita compatibilidad de proveedor.
+
+### Validación operativa
+
+Crash/recovery, backup remoto, restore, RPO/RTO y benchmark con hardware/configuración publicados. Pendiente. No bloquea el desarrollo de fases posteriores.
+
+Estado actual: backup/restore SQLite está implementado. `PostgresStore` cubre tenants/proyectos, claves, mailboxes, drafts, alias, plantillas, persistencia entrante/saliente, eventos y cola; `listenApi()` expone sus flujos HTTP. El CLI puede inicializar y arrancar el backend PostgreSQL en loopback. La fachada `Postry` permanece como motor SQLite y no se anuncia una migración automática entre motores. `S3ObjectStore` tiene CRUD SigV4 probado contra fixture, pero no contra MinIO/S3 real.
 
 ## Fase 5 — Dashboard y UX
 

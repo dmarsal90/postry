@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import { Postry } from '../src/index.js';
+import { PostgresStore } from '../src/postgres-store.js';
 import { diagnoseDomain } from '../src/domain-diagnostics.js';
 
 const [command = 'help', ...args] = process.argv.slice(2);
@@ -8,6 +9,18 @@ const option = (name, fallback) => {
   return index >= 0 ? args[index + 1] : fallback;
 };
 const dataDir = option('--data-dir', './postry-data');
+const backend = option('--backend', 'sqlite');
+if (!['sqlite', 'postgres'].includes(backend)) throw new Error('--backend must be sqlite or postgres');
+
+async function createEngine() {
+  if (backend === 'postgres') {
+    if (!process.env.POSTRY_DATABASE_URL) throw new Error('POSTRY_DATABASE_URL is required with --backend postgres');
+    const store = new PostgresStore({ connectionString: process.env.POSTRY_DATABASE_URL });
+    await store.migrate();
+    return store;
+  }
+  return Postry.create({ mode: 'local', dataDir });
+}
 
 try {
   if (command === 'version') {
@@ -23,33 +36,34 @@ try {
     const dkimSelectors = args.flatMap((arg, index) => arg === '--dkim-selector' && args[index + 1] ? [args[index + 1]] : []);
     console.log(JSON.stringify(await diagnoseDomain(domain, {}, { dkimSelectors }), null, 2));
   } else if (command === 'init') {
-    const mail = await Postry.create({ mode: 'local', dataDir });
+    const mail = await createEngine();
     try {
-      const tenant = mail.createTenant({ name: option('--tenant', 'local') });
-      const project = mail.createProject({ tenantId: tenant.id, name: option('--project', 'default') });
-      const key = mail.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'initial' });
-      const mailbox = mail.createMailbox({ address: option('--mailbox', 'inbox@local.test'), apiKey: key.secret });
+      const tenant = await mail.createTenant({ name: option('--tenant', 'local') });
+      const project = await mail.createProject({ tenantId: tenant.id, name: option('--project', 'default') });
+      const key = await mail.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'initial' });
+      const mailbox = await mail.createMailbox({ address: option('--mailbox', 'inbox@local.test'), apiKey: key.secret });
       console.log(JSON.stringify({ tenant, project, mailbox, apiKey: key.secret, warning: 'Save this key now; it is shown only once.' }, null, 2));
     } finally { await mail.close(); }
   } else if (command === 'start') {
-    const mail = await Postry.create({ mode: 'local', dataDir });
+    const mail = await createEngine();
     let address;
     let smtpAddress;
     try {
-      address = await mail.listen({ host: '127.0.0.1', port: Number(option('--port', '3000')) });
+      const listenApi = backend === 'postgres' ? mail.listenApi.bind(mail) : mail.listen.bind(mail);
+      address = await listenApi({ host: '127.0.0.1', port: Number(option('--port', '3000')) });
       smtpAddress = await mail.listenSmtp({ host: '127.0.0.1', port: Number(option('--smtp-port', '2525')) });
     } catch (error) {
       await mail.close();
       throw error;
     }
     mail.startWorker({ onError: ({ code }) => console.error(`local queue worker error: ${code}`) });
-    console.log(`Postry local API listening at http://${address.host}:${address.port}`);
+    console.log(`Postry ${backend} API listening at http://${address.host}:${address.port}`);
     console.log(`Postry local SMTP receiver listening at ${smtpAddress.host}:${smtpAddress.port}`);
     const shutdown = async () => { await mail.close(); process.exit(0); };
     process.once('SIGINT', shutdown);
     process.once('SIGTERM', shutdown);
   } else {
-    console.log('Usage: postry <init|doctor|domain-check|start|version> [domain] [--dkim-selector SELECTOR] [--data-dir PATH] [--port PORT] [--smtp-port PORT]');
+    console.log('Usage: postry <init|doctor|domain-check|start|version> [domain] [--backend sqlite|postgres] [--data-dir PATH] [--port PORT] [--smtp-port PORT]');
   }
 } catch (error) {
   console.error(error.message);

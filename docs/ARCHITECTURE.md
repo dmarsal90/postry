@@ -24,3 +24,5 @@ flowchart TB
 ```
 
 No hay listener activo al importar el paquete. REST siempre queda en loopback. SMTP se inicia por llamada explícita y queda en loopback por defecto; un listener público requiere habilitación expresa, certificado TLS y validación SPF/DMARC. La categoría pública sigue pendiente de staging.
+
+`PostgresQueue` y `S3ObjectStore` existen como adaptadores optativos separados y no sustituyen todavía el store SQLite de la fachada `Postry`. Su avance y límites están en [SCALE_PROFILE.md](SCALE_PROFILE.md).

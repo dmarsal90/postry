@@ -4,7 +4,7 @@ Actualizado: 2026-12-25
 
 ## Checkpoint
 
-La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2) y la fase 2 en `main` (commit `410410d`, PR #3). La rama de trabajo actual es `feat/phase-3-mailboxes`. La fase 2 tiene implementación y pruebas funcionales locales de SMTP propio. No hay staging público, así que interoperabilidad pública y entregabilidad real continúan pendientes; esas validaciones externas no bloquean fases posteriores.
+La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 en `main` (commit `410410d`, PR #3) y el incremento local de fase 3 en `main` (commit `1ee04f3`, PR #4). La rama de trabajo actual es `feat/phase-4-scale-profile`. La fase 2 tiene implementación y pruebas funcionales locales de SMTP propio. No hay staging público, así que interoperabilidad pública y entregabilidad real continúan pendientes; esas validaciones externas no bloquean fases posteriores.
 
 ## Fase 0
 
@@ -70,6 +70,45 @@ La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2) y la fase 2 en `ma
 - `npm run check` → aprobado.
 - `git diff --check` → aprobado.
 - `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 42 archivos.
+
+## Fase 4 — Perfil escalable
+
+### Validación funcional local
+
+- [x] Backup SQLite consistente con `VACUUM INTO`, SHA-256 y permisos de archivo restrictivos.
+- [x] Restauración en un directorio limpio con `PRAGMA integrity_check` antes y después; prueba de persistencia de mensajes.
+- [x] Cola durable PostgreSQL con dos pools/claimers, `SKIP LOCKED`, retry, lease recovery y aislamiento tenant/proyecto; PostgreSQL 17.12 temporal local.
+- [x] Store PostgreSQL asíncrono para tenants/proyectos, API keys, mailboxes y envío durable con inserción del job en una sola transacción.
+- [x] Cliente S3 SigV4 con prefijo tenant/proyecto y CRUD contra fixture loopback.
+- [x] API HTTP loopback de `PostgresStore` para mensajes, mailboxes, drafts, plantillas, alias, threads, queue y eventos con wrappers existentes `PostryClient`.
+- [x] Transporte saliente desde la cola PostgreSQL hacia otra instancia Postry local, con eventos y estado por destinatario.
+- [x] Listener SMTP entrante PostgreSQL en loopback; persistencia antes del `250`, alias de mailbox y rechazo de destinatarios desconocidos.
+- [x] CLI `init` y `start` aceptan `--backend postgres`; sin transporte saliente configurado, el worker captura localmente.
+- [ ] STARTTLS/DKIM/SPF/DMARC del listener PostgreSQL y staging SMTP público pendientes; la implementación completa de autenticación del listener sigue disponible en la fachada SQLite.
+
+### Validación de interoperabilidad de infraestructura
+
+- [x] Cola PostgreSQL verificada contra PostgreSQL 17.12 en un contenedor local temporal, solo enlazado a loopback; CI usa la misma versión.
+- [ ] S3/MinIO real pendiente. El fixture loopback valida el protocolo firmado básico, pero no compatibilidad con un proveedor.
+- El intento de preparar MinIO local quedó bloqueado por el registro: Docker Hub denegó la imagen y `quay.io` no resolvió DNS. No se modificaron credenciales ni configuración de acceso.
+
+### Validación operativa
+
+- [x] Backup/restore SQLite local probado; faltan cifrado, política de retención, backup remoto, pruebas de fallo/crash y RPO/RTO.
+- [x] Runner de benchmark `npm run bench:postgres`; run local PostgreSQL 17.12, 100 jobs/4 workers → enqueue 174.86 jobs/s (p50 4.892 ms, p95 10.603 ms), drain 374.94 jobs/s. Medición puntual; no define SLO.
+- [ ] Paridad completa de engine PostgreSQL, multipart uploads y compatibilidad de almacenamiento de objetos pendientes.
+
+Estas validaciones de infraestructura no bloquean el diseño ni el trabajo local de las fases posteriores.
+
+### Gates ejecutados
+
+- `POSTRY_TEST_POSTGRES_URL=… npm test` → 23/23 aprobadas, incluye PostgresStore/cola, SMTP entrante y saliente entre instancias locales, rechazo de relay, S3 loopback y backup/restore SQLite.
+- `npm ci --ignore-scripts --offline` → instalado desde el lockfile exacto.
+- `npm run check` → aprobado.
+- `git diff --check` → aprobado.
+- `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 50 archivos; `.env` está excluido.
+
+La interoperabilidad de S3 con un proveedor y las pruebas SMTP públicas/de entregabilidad continúan pendientes y no bloquean la fase siguiente.
 
 ## Riesgos y pendientes
 

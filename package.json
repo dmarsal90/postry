@@ -10,20 +10,25 @@
     ".": "./src/index.js",
     "./client": "./src/client.js",
     "./dkim": "./src/dkim.js",
-    "./providers": "./src/provider-adapters.js"
+    "./providers": "./src/provider-adapters.js",
+    "./postgres-queue": "./src/postgres-queue.js",
+    "./postgres-store": "./src/postgres-store.js",
+    "./s3-object-store": "./src/s3-object-store.js"
   },
   "bin": {
     "postry": "./bin/postry.js"
   },
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/index.js && node --check src/client.js && node --check src/provider-adapters.js && node --check src/domain-diagnostics.js && node --check src/domain-auth.js && node --check src/dkim.js && node --check src/dsn.js && node --check src/mime.js && node --check src/smtp-transport.js && node --check bin/postry.js && node --check test/postry.test.js",
+    "check": "node --check src/index.js && node --check src/client.js && node --check src/provider-adapters.js && node --check src/postgres-queue.js && node --check src/postgres-store.js && node --check src/s3-object-store.js && node --check src/domain-diagnostics.js && node --check src/domain-auth.js && node --check src/dkim.js && node --check src/dsn.js && node --check src/mime.js && node --check src/smtp-transport.js && node --check bin/postry.js && node --check bench/postgres-queue.js && node --check test/postgres-queue.test.js && node --check test/s3-object-store.test.js && node --check test/postry.test.js",
+    "bench:postgres": "node bench/postgres-queue.js",
     "pack:check": "npm pack --dry-run"
   },
   "license": "UNLICENSED",
   "private": true,
   "dependencies": {
     "mailparser": "3.15.12",
+    "pg": "8.23.1",
     "smtp-server": "3.23.2"
   }
 }

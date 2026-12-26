@@ -12,6 +12,22 @@ jobs:
   verify:
     name: Node ${{ matrix.node }}
     runs-on: ubuntu-latest
+    env:
+      POSTRY_TEST_POSTGRES_URL: postgres://postry:postry_ci_password@127.0.0.1:5432/postry_test
+    services:
+      postgres:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_USER: postry
+          POSTGRES_PASSWORD: postry_ci_password
+          POSTGRES_DB: postry_test
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postry -d postry_test"
+          --health-interval 2s
+          --health-timeout 5s
+          --health-retries 15
     strategy:
       fail-fast: false
       matrix:
