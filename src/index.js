@@ -10,8 +10,14 @@ import { createMimeMessage } from './mime.js';
 import { evaluateDmarc, evaluateSpf } from './domain-auth.js';
 import { verifyDkim } from './dkim.js';
 import { parseDeliveryStatusReport } from './dsn.js';
+import { readFileSync } from 'node:fs';
 
 const MAX_MESSAGE_BYTES = 1024 * 1024;
+const DASHBOARD_FILES = new Map([
+  ['/dashboard', ['../dashboard/index.html', 'text/html; charset=utf-8']],
+  ['/dashboard.js', ['../dashboard/dashboard.js', 'text/javascript; charset=utf-8']],
+  ['/dashboard.css', ['../dashboard/dashboard.css', 'text/css; charset=utf-8']],
+]);
 const now = () => new Date().toISOString();
 const digest = (secret) => createHash('sha256').update(secret).digest();
 const json = (value) => JSON.stringify(value);
@@ -252,6 +258,15 @@ export class Postry {
       throw error;
     }
     return { id, tenantId: owner.tenant_id, projectId: owner.project_id, address };
+  }
+
+  listMailboxes({ apiKey, limit = 50 } = {}) {
+    this.#assertOpen();
+    const owner = this.#authenticate(apiKey);
+    if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw badRequest('limit must be an integer from 1 to 100');
+    return this.db.prepare('SELECT id,tenant_id AS tenantId,project_id AS projectId,address,created_at AS createdAt FROM mailboxes WHERE tenant_id=? AND project_id=? ORDER BY created_at DESC LIMIT ?')
+      .all(owner.tenant_id, owner.project_id, limit);
   }
 
   createAlias({ apiKey, mailboxId, address }) {
@@ -793,7 +808,19 @@ export class Postry {
           return sendJson(status, { error: { code: status === 401 ? 'unauthorized' : 'request_failed', message: status === 500 ? 'internal error' : error.message }, requestId });
         }
       };
+      const dashboardFile = DASHBOARD_FILES.get(req.url?.split('?')[0]);
+      if (req.method === 'GET' && dashboardFile) {
+        res.writeHead(200, { 'content-type': dashboardFile[1], 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+          'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" });
+        return res.end(readFileSync(new URL(dashboardFile[0], import.meta.url)));
+      }
       if (req.method === 'GET' && req.url === '/api/v1/health') return sendJson(200, { status: 'ok', mode: 'local' });
+      if (req.method === 'GET' && /^\/api\/v1\/mailboxes(?:\?|$)/.test(req.url ?? '')) {
+        return handle(() => {
+          const url = new URL(req.url, 'http://127.0.0.1');
+          return { data: this.listMailboxes({ apiKey, limit: Number(url.searchParams.get('limit') ?? 50) }) };
+        });
+      }
       if (req.method === 'GET' && req.url?.startsWith('/api/v1/drafts')) {
         return handle(() => {
           const url = new URL(req.url, 'http://127.0.0.1');

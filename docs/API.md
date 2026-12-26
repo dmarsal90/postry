@@ -13,6 +13,7 @@ Solo se escucha en loopback y no usa TLS local. La clave se envía como `Authori
 | `GET /api/v1/messages?limit=50` | API key | `{ data: [...] }`, límite 1–100 |
 | `POST /api/v1/mailboxes` | API key | 201 con mailbox del proyecto de la clave |
 | `GET /api/v1/mailboxes/:id/messages?limit=50` | API key | mensajes MIME parseados del buzón dentro del proyecto de la clave |
+| `GET /api/v1/mailboxes?limit=50` | API key | lista de mailboxes del proyecto de la clave |
 | `GET /api/v1/queue` | API key | conteos por estado para el proyecto de la clave |
 | `GET /api/v1/events?limit=50` | API key | eventos de entrega/recepción del proyecto de la clave |
 | `POST /api/v1/drafts` | API key | crea o actualiza draft persistente |
@@ -42,8 +43,10 @@ Los wrappers correspondientes están disponibles en `PostryClient` como `saveDra
 
 La API del motor ofrece `await postry.backup({ destination })`, que devuelve la ruta, el tamaño y el SHA-256 de una instantánea consistente. `await Postry.restore({ backupPath, dataDir })` valida el archivo y lo abre en un directorio de destino vacío. Ver [BACKUP_RESTORE.md](BACKUP_RESTORE.md) para límites operativos.
 
-Los adaptadores `PostgresStore`, `PostgresQueue` y `S3ObjectStore` están documentados en [SCALE_PROFILE.md](SCALE_PROFILE.md). `PostgresStore` cubre el camino básico de salida y cola, pero todavía es independiente: Postry no cambia automáticamente la persistencia de toda la fachada a PostgreSQL.
+Los adaptadores `PostgresStore`, `PostgresQueue` y `S3ObjectStore` están documentados en [SCALE_PROFILE.md](SCALE_PROFILE.md). `PostgresStore` es un backend separado; Postry no cambia automáticamente la persistencia de la fachada SQLite a PostgreSQL.
 
-`PostgresStore.listenApi({ host, port })` ofrece rutas loopback compatibles con los endpoints de mensajes, mailboxes, drafts, templates, aliases, threads, events y queue; se puede consumir con `PostryClient`. Su listener SMTP y el CLI todavía no se conectan a PostgreSQL.
+`PostgresStore.listenApi({ host, port })` ofrece rutas compatibles con los endpoints de mensajes, mailboxes, drafts, templates, aliases, threads, events y queue; se puede consumir con `PostryClient`. `PostgresStore.listenSmtp()` limita la recepción a loopback. El CLI permite seleccionar PostgreSQL con `--backend postgres` y `POSTRY_DATABASE_URL`.
 
-El receptor SMTP se inicia solo por llamada explícita a `listenSmtp()`. Por defecto se liga a loopback; puede anunciar STARTTLS si recibe `key` y `cert`. Una instancia pública requiere `allowPublicSmtp: true`, TLS, validadores SPF/DMARC y RCPT limitado a direcciones de buzón configuradas sin ambigüedad. `250` se responde después del commit del MIME entrante. La entrega SMTP saliente y los eventos quedan en SQLite; `GET /api/v1/events` deriva tenant/proyecto de la API key. El webhook de este incremento es de loopback, HMAC y scope de tenant/proyecto.
+El contrato OpenAPI 3.1 está en [openapi.yaml](openapi.yaml). `PostryClient.listMailboxes({ limit })` y `listMailboxMessages(mailboxId, { limit })` son parte del SDK JavaScript. El dashboard optativo se sirve desde `/dashboard` por el listener local; su API key se conserva solo en memoria y el render usa `textContent` para el contenido de mensajes.
+
+El receptor SMTP se inicia solo por llamada explícita a `listenSmtp()`. En la fachada SQLite puede anunciar STARTTLS si recibe `key` y `cert`; una instancia pública requiere `allowPublicSmtp: true`, TLS, validadores SPF/DMARC y RCPT limitado a mailboxes configurados. `250` se responde después del commit del MIME entrante. La fachada SQLite persiste cola y eventos en SQLite; `PostgresStore` conserva esos datos en PostgreSQL. `GET /api/v1/events` deriva tenant/proyecto de la API key. Los webhooks de la fachada SQLite son loopback, HMAC y scoped al proyecto.

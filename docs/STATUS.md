@@ -4,7 +4,7 @@ Actualizado: 2026-12-25
 
 ## Checkpoint
 
-La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 en `main` (commit `410410d`, PR #3) y el incremento local de fase 3 en `main` (commit `1ee04f3`, PR #4). La rama de trabajo actual es `feat/phase-4-scale-profile`. La fase 2 tiene implementación y pruebas funcionales locales de SMTP propio. No hay staging público, así que interoperabilidad pública y entregabilidad real continúan pendientes; esas validaciones externas no bloquean fases posteriores.
+La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 (commit `410410d`, PR #3), fase 3 (commit `1ee04f3`, PR #4) y fase 4 (commit `cbf696b`, PR #5) también están en `main`. La fase 2 tiene implementación y pruebas funcionales locales de SMTP propio. No hay staging público, así que interoperabilidad pública y entregabilidad real continúan pendientes; esas validaciones externas no bloquean fases posteriores.
 
 ## Fase 0
 
@@ -109,6 +109,27 @@ Estas validaciones de infraestructura no bloquean el diseño ni el trabajo local
 - `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 50 archivos; `.env` está excluido.
 
 La interoperabilidad de S3 con un proveedor y las pruebas SMTP públicas/de entregabilidad continúan pendientes y no bloquean la fase siguiente.
+
+## Fase 5 — Dashboard y UX
+
+### Validación funcional local
+
+- [x] Dashboard HTML/CSS/JS optativo servido por la API; consulta mailboxes, mensajes entrantes y cola.
+- [x] API key en memoria de página, input enmascarado y desconexión que la elimina; no se usa localStorage/sessionStorage.
+- [x] Render seguro con `textContent`, CSP de misma procedencia, `no-store` y `nosniff`.
+- [x] `PostryClient.listMailboxes()` y `GET /api/v1/mailboxes` limitados al proyecto de la API key.
+- [x] Contrato OpenAPI 3.1 para rutas de salud, mensajes, mailboxes, queue, events, drafts, templates, aliases y threads.
+- [x] Ejemplo SDK restringido a una instancia loopback.
+- [x] Revisión de semántica HTML, labels, estados anunciados, foco visible, tamaño táctil y responsive.
+
+### Gates ejecutados
+
+- `POSTRY_TEST_POSTGRES_URL=… npm test` → 23/23 aprobadas; prueba de dashboard loopback y aislamiento al listar mailboxes.
+- `npm run check` → aprobado; incluye JS del dashboard y ejemplo.
+- `git diff --check` → aprobado.
+- `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 54 archivos.
+
+La auditoría con lector de pantalla y navegadores externos no se ejecutó en este entorno; no se declara conformidad WCAG certificada.
 
 ## Riesgos y pendientes
 

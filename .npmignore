@@ -2,6 +2,7 @@
 .env.*
 !.env.example
 node_modules/
+pnpm-workspace.yaml
 postry-data/
 *.sqlite
 *.sqlite-*

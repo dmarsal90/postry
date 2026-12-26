@@ -5,7 +5,7 @@ Postry is a local-first mail engine for Node.js. It implements its own SMTP rece
 ## Requirements
 
 - Node.js 22.13 or newer. Node 22 emits an experimental warning for `node:sqlite`.
-- No external service or npm runtime dependency.
+- SQLite mode needs no external service. PostgreSQL mode requires a PostgreSQL server.
 
 ## Quick start
 
@@ -26,7 +26,9 @@ await mail.close();
 
 `createApiKey` returns the secret once. Store it securely. The current local capture API stores a bounded plain-text/HTML message in SQLite; attachments, public SMTP, multi-user auth, and production key encryption are not implemented.
 
-`postry start` runs the REST API on `127.0.0.1:3000`, the local SMTP receiver on `127.0.0.1:2525`, and the queue worker. The SMTP receiver accepts only globally unique configured mailbox addresses and stores MIME before replying `250`. It has no public-listener mode.
+`postry start` runs the REST API on `127.0.0.1:3000`, the local SMTP receiver on `127.0.0.1:2525`, and the queue worker. The SMTP receiver accepts only globally unique configured mailbox addresses and stores MIME before replying `250`. Public SMTP binding requires explicit opt-in, TLS material, and SPF/DMARC verification configuration.
+
+Open `http://127.0.0.1:3000/dashboard` for the optional local mailbox dashboard. The API key stays in page memory and is cleared when you disconnect or close the page. See [the OpenAPI contract](docs/openapi.yaml) and [local mailbox example](examples/local-mailbox.mjs).
 
 ## Development
 

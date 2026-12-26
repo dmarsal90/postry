@@ -1,5 +1,6 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
+import { readFileSync } from 'node:fs';
 import { Pool } from 'pg';
 import { SMTPServer } from 'smtp-server';
 import { simpleParser } from 'mailparser';
@@ -11,6 +12,11 @@ const timestamp = () => new Date().toISOString();
 const keyDigest = (secret) => createHash('sha256').update(secret).digest('hex');
 const invalid = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 const MAX_API_BODY_BYTES = 1024 * 1024 + 8192;
+const DASHBOARD_FILES = new Map([
+  ['/dashboard', ['../dashboard/index.html', 'text/html; charset=utf-8']],
+  ['/dashboard.js', ['../dashboard/dashboard.js', 'text/javascript; charset=utf-8']],
+  ['/dashboard.css', ['../dashboard/dashboard.css', 'text/css; charset=utf-8']],
+]);
 
 function address(value, field) {
   if (typeof value !== 'string' || value.length > 320 || !/^[^\s<>@]+@[^\s<>@]+$/.test(value)) throw invalid(`${field} must be a valid email address`);
@@ -169,6 +175,16 @@ export class PostgresStore {
       VALUES($1,$2,$3,$4) RETURNING id,tenant_id AS "tenantId",project_id AS "projectId",address`,
     [mailbox.id, mailbox.tenantId, mailbox.projectId, mailbox.address]);
     return result.rows[0];
+  }
+
+  async listMailboxes({ apiKey, limit = 50 } = {}) {
+    const owner = await this.#authenticate(apiKey);
+    if (!owner) throw invalid('unauthorized', 401);
+    if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw invalid('limit must be from 1 to 100');
+    const result = await this.pool.query(`SELECT id,tenant_id AS "tenantId",project_id AS "projectId",address,created_at AS "createdAt"
+      FROM postry_mailboxes WHERE tenant_id=$1 AND project_id=$2 ORDER BY created_at DESC LIMIT $3`,
+    [owner.tenantId, owner.projectId, limit]);
+    return result.rows;
   }
 
   async createAlias({ apiKey, mailboxId, address: aliasAddress }) {
@@ -661,7 +677,16 @@ export class PostgresStore {
         }
       };
       const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+      const dashboardFile = DASHBOARD_FILES.get(url.pathname);
+      if (request.method === 'GET' && dashboardFile) {
+        response.writeHead(200, { 'content-type': dashboardFile[1], 'cache-control': 'no-store', 'x-content-type-options': 'nosniff',
+          'content-security-policy': "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'" });
+        return response.end(readFileSync(new URL(dashboardFile[0], import.meta.url)));
+      }
       if (request.method === 'GET' && url.pathname === '/api/v1/health') return sendJson(200, { status: 'ok', mode: 'postgres' });
+      if (request.method === 'GET' && url.pathname === '/api/v1/mailboxes') {
+        return run(async () => ({ data: await this.listMailboxes({ apiKey, limit: Number(url.searchParams.get('limit') ?? 50) }) }));
+      }
       if (request.method === 'POST' && url.pathname === '/api/v1/messages') {
         return run(async () => {
           const input = await readJson();

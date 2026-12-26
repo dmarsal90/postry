@@ -65,7 +65,9 @@ Estado actual: backup/restore SQLite está implementado. `PostgresStore` cubre t
 
 ## Fase 5 — Dashboard y UX
 
-Dashboard optativo, SDK de buzón, OpenAPI y ejemplos de integración. Gate de accesibilidad, aislamiento y secretos.
+Dashboard optativo servido por la API local para revisar mailboxes, mensajes entrantes y cola. `PostryClient` expone el listado scoped de mailboxes; OpenAPI 3.1 describe el contrato REST y `examples/local-mailbox.mjs` muestra el flujo seguro de captura local. La API key se conserva solo en memoria de la página, el render de mensajes usa `textContent` y la respuesta del dashboard limita recursos con CSP.
+
+Gate funcional local: suite con PostgreSQL 17.12 y SQLite, `npm run check`, `npm run pack:check`, aislamiento por API key y revisión estática de semántica/teclado/estados. No hay prueba con lector de pantalla ni auditoría WCAG automatizada disponible en el entorno; no se afirma certificación.
 
 ## Fase 6 — Hardening y release candidate
 

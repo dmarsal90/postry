@@ -1,0 +1,434 @@
+openapi: 3.1.0
+info:
+  title: Postry API
+  version: 1.0.0
+  description: API local autenticada para envío, captura y consulta de buzones Postry.
+servers:
+  - url: http://127.0.0.1:3000
+    description: Listener local de Postry; HTTP queda limitado a loopback.
+security:
+  - bearerAuth: []
+paths:
+  /api/v1/health:
+    get:
+      security: []
+      summary: Estado del proceso
+      responses:
+        '200':
+          description: Servicio disponible
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, mode]
+                properties:
+                  status: { const: ok }
+                  mode: { type: string, enum: [local, postgres] }
+  /api/v1/messages:
+    get:
+      summary: Lista mensajes salientes del proyecto autenticado
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Mensajes del proyecto
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/MessageList' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      summary: Encola un mensaje saliente
+      parameters:
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/SendMessage' }
+      responses:
+        '202':
+          description: Mensaje y trabajo persistidos
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QueuedMessage' }
+        '409': { $ref: '#/components/responses/Conflict' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/mailboxes:
+    get:
+      summary: Lista mailboxes del proyecto autenticado
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Mailboxes del proyecto
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/Mailbox' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      summary: Crea un mailbox dentro del proyecto autenticado
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address]
+              properties:
+                address: { type: string, format: email }
+      responses:
+        '201':
+          description: Mailbox creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Mailbox' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/mailboxes/{mailboxId}/messages:
+    get:
+      summary: Lista mensajes recibidos en un mailbox del proyecto autenticado
+      parameters:
+        - name: mailboxId
+          in: path
+          required: true
+          schema: { type: string }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Mensajes MIME parseados
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/InboundMessage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/queue:
+    get:
+      summary: Cuenta trabajos por estado para el proyecto autenticado
+      responses:
+        '200':
+          description: Conteos por estado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: object, additionalProperties: { type: integer, minimum: 0 } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/events:
+    get:
+      summary: Lista eventos del proyecto autenticado
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Eventos de entrega y recepción
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Event' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/drafts:
+    get:
+      summary: Lista drafts del proyecto
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Drafts del proyecto autenticado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Draft' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      summary: Crea o actualiza un draft del proyecto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/DraftInput' }
+      responses:
+        '201':
+          description: Draft guardado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Draft' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/drafts/{draftId}/send:
+    post:
+      summary: Encola un draft completo
+      parameters:
+        - name: draftId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/IdempotencyKey'
+      responses:
+        '202':
+          description: Draft encolado y eliminado del editor
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/QueuedMessage' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/templates:
+    post:
+      summary: Guarda una plantilla dentro del proyecto
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/Template' }
+      responses:
+        '201':
+          description: Plantilla guardada
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Template' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/templates/{name}/render:
+    post:
+      summary: Renderiza variables de plantilla
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                variables: { type: object, additionalProperties: true }
+      responses:
+        '200':
+          description: Plantilla renderizada con escape HTML
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/RenderedTemplate' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/mailboxes/{mailboxId}/aliases:
+    post:
+      summary: Crea un alias entrante para un mailbox del proyecto
+      parameters:
+        - name: mailboxId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address]
+              properties:
+                address: { type: string, format: email }
+      responses:
+        '201':
+          description: Alias creado
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Alias' }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/mailboxes/{mailboxId}/threads:
+    get:
+      summary: Agrupa mensajes por referencias MIME
+      parameters:
+        - name: mailboxId
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+        - $ref: '#/components/parameters/Limit'
+      responses:
+        '200':
+          description: Hilos del mailbox autenticado
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/Thread' } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+components:
+  securitySchemes:
+    bearerAuth:
+      type: http
+      scheme: bearer
+      description: API key del proyecto. No se incluye en URL ni query string.
+  parameters:
+    Limit:
+      name: limit
+      in: query
+      required: false
+      schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: false
+      schema: { type: string, minLength: 1, maxLength: 200 }
+  responses:
+    Unauthorized:
+      description: API key missing, invalid or revoked
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    Conflict:
+      description: Idempotency key reused with a different payload
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Resource is not visible in the authenticated project
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+  schemas:
+    SendMessage:
+      type: object
+      required: [from, to, subject]
+      properties:
+        from: { type: string, format: email }
+        to:
+          type: array
+          minItems: 1
+          maxItems: 100
+          items: { type: string, format: email }
+        subject: { type: string, maxLength: 998 }
+        text: { type: string, maxLength: 1048576 }
+        html: { type: string, maxLength: 1048576 }
+        idempotencyKey: { type: string, minLength: 1, maxLength: 200 }
+    QueuedMessage:
+      type: object
+      required: [id, status, duplicate]
+      properties:
+        id: { type: string, format: uuid }
+        status: { type: string, enum: [queued] }
+        duplicate: { type: boolean }
+    Message:
+      allOf:
+        - $ref: '#/components/schemas/QueuedMessage'
+        - type: object
+          properties:
+            from: { type: string, format: email }
+            to: { type: array, items: { type: string, format: email } }
+            subject: { type: string }
+            text: { type: string }
+            html: { type: string }
+            createdAt: { type: string, format: date-time }
+    MessageList:
+      type: object
+      required: [data]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/Message' } }
+    Mailbox:
+      type: object
+      required: [id, tenantId, projectId, address]
+      properties:
+        id: { type: string }
+        tenantId: { type: string }
+        projectId: { type: string }
+        address: { type: string, format: email }
+        createdAt: { type: string, format: date-time }
+    InboundMessage:
+      type: object
+      required: [id, subject, status, createdAt]
+      properties:
+        id: { type: string, format: uuid }
+        from: { type: [string, 'null'] }
+        subject: { type: string }
+        text: { type: string }
+        html: { type: string }
+        status: { type: string }
+        createdAt: { type: string, format: date-time }
+    DraftInput:
+      type: object
+      required: [from]
+      properties:
+        id: { type: string, format: uuid }
+        from: { type: string, format: email }
+        to: { type: array, maxItems: 100, items: { type: string, format: email } }
+        subject: { type: string, maxLength: 998 }
+        text: { type: string, maxLength: 1048576 }
+        html: { type: string, maxLength: 1048576 }
+    Draft:
+      allOf:
+        - $ref: '#/components/schemas/DraftInput'
+        - type: object
+          required: [id, createdAt, updatedAt]
+          properties:
+            id: { type: string, format: uuid }
+            createdAt: { type: string, format: date-time }
+            updatedAt: { type: string, format: date-time }
+    Template:
+      type: object
+      required: [name, subject]
+      properties:
+        name: { type: string, maxLength: 200 }
+        subject: { type: string, maxLength: 998 }
+        text: { type: string }
+        html: { type: string }
+    RenderedTemplate:
+      type: object
+      required: [subject, text, html]
+      properties:
+        subject: { type: string }
+        text: { type: string }
+        html: { type: string }
+    Alias:
+      type: object
+      required: [id, mailboxId, address]
+      properties:
+        id: { type: string, format: uuid }
+        mailboxId: { type: string, format: uuid }
+        address: { type: string, format: email }
+    Thread:
+      type: object
+      required: [id, subject, messages]
+      properties:
+        id: { type: string }
+        subject: { type: string }
+        messages: { type: array, items: { $ref: '#/components/schemas/InboundMessage' } }
+    Event:
+      type: object
+      required: [id, type, createdAt, data]
+      properties:
+        id: { type: string, format: uuid }
+        type: { type: string }
+        createdAt: { type: string, format: date-time }
+        data: { type: object, additionalProperties: true }
+    Error:
+      type: object
+      required: [error, requestId]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code: { type: string }
+            message: { type: string }
+        requestId: { type: string }

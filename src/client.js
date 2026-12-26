@@ -47,6 +47,10 @@ export class PostryClient {
     });
   }
 
+  listMailboxes({ limit = 50 } = {}) {
+    return this.#request(`/api/v1/mailboxes?limit=${encodeURIComponent(limit)}`);
+  }
+
   createMailboxAlias(mailboxId, address) {
     return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/aliases`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address }),
