@@ -1,17 +1,17 @@
 # Estado de implementación
 
-Actualizado: 2026-12-25
+Actualizado: 2026-12-26
 
 ## Checkpoint
 
-La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 (commit `410410d`, PR #3), fase 3 (commit `1ee04f3`, PR #4), fase 4 (commit `cbf696b`, PR #5) y fase 5 (commit `b767bea`, PR #6) también están en `main`. La fase 6 tiene hardening y regresiones locales en preparación, pero no se ha abierto PR ni se declara release candidate cerrado porque faltan revisión independiente, SAST y decisión de licencia. No hay staging público, así que interoperabilidad pública y entregabilidad real continúan pendientes.
+La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 (commit `410410d`, PR #3), fase 3 (commit `1ee04f3`, PR #4), fase 4 (commit `cbf696b`, PR #5) y fase 5 (commit `b767bea`, PR #6) también están en `main`. La fase 6 tiene hardening y regresiones locales en preparación, pero no se ha abierto PR ni se declara release candidate cerrado porque faltan revisión independiente, SAST, revisión legal del borrador y decisión sobre la dependencia runtime de Nodemailer. No hay staging público, así que interoperabilidad pública y entregabilidad real continúan pendientes.
 
 ## Fase 0
 
 - [x] Estructura, ADR de runtime/SQLite, documentación de producto y arquitectura.
 - [x] CI ejecutado en Node 22/24/26.
 - [x] `npm audit --audit-level=high` sin vulnerabilidades altas/críticas en el incremento previo.
-- [ ] SAST y decisión de licencia pendientes.
+- [ ] SAST y licencia final revisada pendientes.
 - [ ] TypeScript sigue pendiente; el paquete actual usa JavaScript ESM nativo.
 
 ## Fase 1 — Paquete local
@@ -140,23 +140,27 @@ La auditoría con lector de pantalla y navegadores externos no se ejecutó en es
 - [x] Se añadió regresión de apagado del listener API PostgreSQL.
 - [x] CI ejecuta `npm audit --audit-level=high` y genera SBOM CycloneDX como artifact en Node 22/24/26.
 - [x] Documentación de operación, límites de staging y publicación privada actualizada.
-- [x] Inventario de licencias del lockfile; señala `@zone-eu/mailsplit` con licencia dual y Nodemailer transitivo de upstream. Requiere decisión del propietario.
+- [x] Revisión técnica de los 29 paquetes fijados: textos/README, MIT/MIT-0/ISC y alternativa MIT de `@zone-eu/mailsplit` documentados.
+- [x] Borrador de licencia propietaria con fuente visible; uso comercial requiere autorización previa.
+- [x] Desviación de Nodemailer documentada: `smtp-server` y `mailparser` lo importan en runtime, contra la intención de mantenerlo solo en desarrollo.
+- [x] Gate SAST definido en [SAST_SETUP.md](SAST_SETUP.md); no se instaló ni ejecutó una herramienta.
 - [x] SBOM CycloneDX local reproducido desde el lockfile: 29 componentes.
-- [x] `npm pack --dry-run --ignore-scripts` → 56 archivos; se quitó el sandbox temporal y se confirmó que `.env` no entra al paquete.
-- [ ] No hay herramienta SAST dedicada instalada en este entorno; el gate requiere una ejecución autorizada en CI o un entorno local compatible.
+- [x] `npm pack --dry-run --ignore-scripts` → 58 archivos; se quitó el sandbox temporal y se confirmó que `.env` no entra al paquete.
+- [ ] Ejecución y triage SAST sobre el commit candidato pendientes.
 - [ ] Revisión independiente por otra persona pendiente.
-- [ ] Revisión de licencias transitivas pendiente.
+- [ ] Revisión legal del borrador, titular/contacto/jurisdicción y política de avisos de terceros pendientes.
 - [x] Preferencia de licencia propietaria con fuente visible; copia/redistribución y derivados restringidos, y el uso comercial requiere autorización previa.
-- [ ] Texto legal revisado pendiente; el paquete sigue `private: true` y `UNLICENSED`.
+- [ ] Texto legal final pendiente; el paquete sigue `private: true` y `UNLICENSED`.
+- [ ] Decisión arquitectónica sobre Nodemailer transitivo pendiente.
 
-La verificación local de fase 6 no está completa todavía. No se declara release candidate cerrado hasta ejecutar sus gates y resolver la revisión independiente. Publicar, desplegar o probar entrega real queda fuera de esta fase y requiere la autorización e infraestructura indicadas en [NPM_RELEASE.md](NPM_RELEASE.md) y [SMTP_STAGING.md](SMTP_STAGING.md).
+La verificación de fase 6 no está completa todavía. No se declara release candidate cerrado hasta ejecutar SAST, resolver la desviación de dependencia y recibir las revisiones independiente y legal. Publicar, desplegar o probar entrega real queda fuera de esta fase y requiere la autorización e infraestructura indicadas en [NPM_RELEASE.md](NPM_RELEASE.md) y [SMTP_STAGING.md](SMTP_STAGING.md).
 
 ### Gates ejecutados en sandbox
 
 - `npm test` → 24 aprobadas, 0 fallidas, 1 omitida; las cinco pruebas PostgreSQL pasaron contra PostgreSQL 17.12. La prueba STARTTLS se omitió porque el sandbox no tiene un OpenSSL compatible con su libc; el flujo STARTTLS pasó en CI de fase 5.
 - `npm run check` → aprobado.
 - `git diff --check` → aprobado.
-- `npm_config_cache=/scratch/npm-cache npm run pack:check` → aprobado, 55 archivos en el sandbox de pruebas. Tras añadir la documentación de dependencias, `npm pack --dry-run --ignore-scripts` verificó 56 archivos; `.env` y el sandbox temporal quedaron excluidos.
+- `npm_config_cache=/scratch/npm-cache npm run pack:check` → aprobado, 55 archivos en el sandbox de pruebas. El dry-run posterior con los documentos de licencia/SAST verificó 58 archivos; `.env` y el sandbox temporal quedaron excluidos.
 - `npm sbom --package-lock-only --sbom-format=cyclonedx` → CycloneDX 1.5, 29 componentes.
 - `git diff --check` → aprobado.
 - Contenedor sin salida de red, source sanitizada readonly, entorno allowlist, límites de CPU/memoria/PIDs/archivos y scratch tmpfs; no se montaron `.env` ni los lockfiles locales no rastreados.

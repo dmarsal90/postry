@@ -11,9 +11,9 @@ Para repetir los gates funcionales localmente, usa una instancia PostgreSQL de p
 ## Pendientes antes de distribuir
 
 - Revisión independiente del código y cierre de observaciones.
-- Escaneo SAST y revisión de licencias de dependencias transitivas.
-- Revisar la expresión declarada `(MIT OR EUPL-1.1+)` de `@zone-eu/mailsplit` y la presencia transitiva de `nodemailer`; el inventario está en [DEPENDENCY_REVIEW.md](DEPENDENCY_REVIEW.md).
-- Convertir la preferencia de licencia propietaria con fuente visible en texto legal revisado: el uso comercial requiere autorización previa; concretar los términos sobre copia, redistribución y obras derivadas.
+- Ejecutar y revisar el gate SAST definido en [SAST_SETUP.md](SAST_SETUP.md).
+- Aprobar legalmente la licencia propietaria en borrador: uso comercial con autorización previa y términos sobre copia, redistribución y derivados.
+- Resolver la desviación de runtime de Nodemailer y conservar avisos de dependencias; inventario técnico en [DEPENDENCY_REVIEW.md](DEPENDENCY_REVIEW.md).
 - Revisión del nombre y permisos del registro npm al momento de la publicación.
 - Instalación limpia desde el tarball y revisión del changelog, provenance y metadatos.
 - Si se pretende SMTP público: staging con IP/DNS/certificado, interoperabilidad autorizada y pruebas de entregabilidad en buzones propios. Ver [SMTP_STAGING.md](SMTP_STAGING.md).

@@ -71,7 +71,7 @@ Gate funcional local: suite con PostgreSQL 17.12 y SQLite, `npm run check`, `npm
 
 ## Fase 6 — Hardening y release candidate
 
-Revisión independiente, regresión/fuzz, SBOM, documentación operativa y gates completos. Publicación requiere autorización aparte. El inventario de dependencias y licencias está en [DEPENDENCY_REVIEW.md](DEPENDENCY_REVIEW.md); SAST, revisión legal de la expresión dual y decisión de licencia del propietario siguen pendientes.
+Revisión independiente, regresión/fuzz, SBOM, documentación operativa y gates completos. Publicación requiere autorización aparte. La revisión técnica de dependencias está en [DEPENDENCY_REVIEW.md](DEPENDENCY_REVIEW.md), el texto propietario está en borrador en [LICENCIA_PROPIETARIA_BORRADOR.md](LICENCIA_PROPIETARIA_BORRADOR.md) y el gate SAST se especifica en [SAST_SETUP.md](SAST_SETUP.md). Siguen pendientes la ejecución SAST, revisión legal y revisión independiente.
 
 ## Backlog abierto
 
