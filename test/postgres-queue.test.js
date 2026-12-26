@@ -18,7 +18,7 @@ test('PostgreSQL queue claims jobs across independent workers and enforces scope
   const projectId = `project-${randomUUID()}`;
   const otherProject = `project-${randomUUID()}`;
   try {
-    await first.migrate();
+    await new PostgresStore({ pool: first.pool }).migrate();
     await first.pool.query('INSERT INTO postry_tenants(id,name) VALUES($1,$2)', [tenantId, 'queue integration']);
     await first.pool.query('INSERT INTO postry_projects(id,tenant_id,name) VALUES($1,$2,$3),($4,$2,$5)',
       [projectId, tenantId, 'queue integration project', otherProject, 'other queue project']);
