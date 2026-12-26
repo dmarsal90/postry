@@ -1,6 +1,6 @@
 import { createHash, createHmac, randomBytes, randomUUID, timingSafeEqual } from 'node:crypto';
-import { mkdirSync, chmodSync } from 'node:fs';
-import { resolve } from 'node:path';
+import { chmodSync, copyFileSync, createReadStream, existsSync, mkdirSync, statSync, constants } from 'node:fs';
+import { dirname, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { createServer } from 'node:http';
 import { SMTPServer } from 'smtp-server';
@@ -16,6 +16,12 @@ const now = () => new Date().toISOString();
 const digest = (secret) => createHash('sha256').update(secret).digest();
 const json = (value) => JSON.stringify(value);
 const badRequest = (message) => Object.assign(new Error(message), { statusCode: 400 });
+
+async function fileSha256(path) {
+  const hash = createHash('sha256');
+  for await (const chunk of createReadStream(path)) hash.update(chunk);
+  return hash.digest('hex');
+}
 
 function validateAddress(value, field) {
   if (typeof value !== 'string' || value.length > 320 || !/^[^\s<>@]+@[^\s<>@]+$/.test(value)) {
@@ -125,14 +131,33 @@ export class Postry {
     if (!inboundV5Columns.some((column) => column.name === 'in_reply_to')) db.exec('ALTER TABLE inbound_messages ADD COLUMN in_reply_to TEXT');
     if (!inboundV5Columns.some((column) => column.name === 'references_json')) db.exec("ALTER TABLE inbound_messages ADD COLUMN references_json TEXT NOT NULL DEFAULT '[]'");
     db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (5, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
-    return new Postry(db, dataDir, { maxPendingJobs: options.queue?.maxPendingJobs ?? 1000, smtpTransport: options.smtpTransport ?? null,
+    return new Postry(db, dataDir, databasePath, { maxPendingJobs: options.queue?.maxPendingJobs ?? 1000, smtpTransport: options.smtpTransport ?? null,
       webhook: options.webhook ?? null, allowPublicSmtp: options.allowPublicSmtp === true });
   }
 
-  constructor(db, dataDir, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp }) {
+  static async restore({ backupPath, dataDir, ...options } = {}) {
+    if (typeof backupPath !== 'string' || !backupPath || typeof dataDir !== 'string' || !dataDir) throw new TypeError('backupPath and dataDir are required');
+    const source = resolve(backupPath);
+    const targetDir = resolve(dataDir);
+    const target = resolve(targetDir, options.databaseFile ?? 'postry.sqlite');
+    if (!existsSync(source)) throw Object.assign(new Error('backup file not found'), { code: 'ENOENT' });
+    const backupDb = new DatabaseSync(source, { readOnly: true });
+    try {
+      const integrity = backupDb.prepare('PRAGMA integrity_check').all();
+      if (integrity.length !== 1 || integrity[0].integrity_check !== 'ok') throw new Error('backup integrity check failed');
+    } finally { backupDb.close(); }
+    mkdirSync(targetDir, { recursive: true, mode: 0o700 });
+    try { chmodSync(targetDir, 0o700); } catch { /* platform may not support POSIX modes */ }
+    copyFileSync(source, target, constants.COPYFILE_EXCL);
+    try { chmodSync(target, 0o600); } catch { /* platform may not support POSIX modes */ }
+    return Postry.create({ ...options, dataDir: targetDir, databaseFile: options.databaseFile ?? 'postry.sqlite' });
+  }
+
+  constructor(db, dataDir, databasePath, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp }) {
     if (!Number.isInteger(maxPendingJobs) || maxPendingJobs < 1 || maxPendingJobs > 100_000) throw new RangeError('queue.maxPendingJobs must be an integer from 1 to 100000');
     this.db = db;
     this.dataDir = dataDir;
+    this.databasePath = databasePath;
     this.maxPendingJobs = maxPendingJobs;
     if (smtpTransport !== null && (!smtpTransport || (!smtpTransport.direct && typeof smtpTransport.host !== 'string'))) throw new TypeError('smtpTransport.host is required unless direct MX delivery is enabled');
     this.smtpTransport = smtpTransport;
@@ -1043,6 +1068,18 @@ export class Postry {
         resolveListen({ host, port: smtp.server.address().port, close });
       });
     });
+  }
+
+  async backup({ destination } = {}) {
+    this.#assertOpen();
+    if (typeof destination !== 'string' || !destination) throw new TypeError('backup destination is required');
+    const target = resolve(destination);
+    if (target === this.databasePath) throw new TypeError('backup destination must differ from the active database');
+    if (existsSync(target)) throw Object.assign(new Error('backup destination already exists'), { code: 'EEXIST' });
+    mkdirSync(dirname(target), { recursive: true, mode: 0o700 });
+    this.db.exec(`VACUUM INTO '${target.replaceAll("'", "''")}'`);
+    try { chmodSync(target, 0o600); } catch { /* platform may not support POSIX modes */ }
+    return { path: target, sha256: await fileSha256(target), sizeBytes: statSync(target).size };
   }
 
   async close() {

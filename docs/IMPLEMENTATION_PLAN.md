@@ -49,7 +49,19 @@ Estado actual del incremento: el núcleo local y sus endpoints HTTP/`PostryClien
 
 ## Fase 4 — Perfil escalable
 
-PostgreSQL, cola distribuida y almacenamiento S3 compatible, con paridad, recuperación, backup/restore y benchmark reproducible.
+### Validación funcional local
+
+Backup SQLite consistente, checksum, restauración e integridad se prueban sin servicios externos. Mantener paridad de API y aislamiento tenant/proyecto entre backends también es criterio local.
+
+### Validación de infraestructura
+
+PostgreSQL, cola compartida entre procesos y almacenamiento S3 compatible se validan con PostgreSQL y MinIO/S3 de staging. Pendiente hasta disponer de servicios accesibles; mocks no acreditan compatibilidad de protocolo.
+
+### Validación operativa
+
+Crash/recovery, backup remoto, restore, RPO/RTO y benchmark con hardware/configuración publicados. Pendiente. No bloquea el desarrollo de fases posteriores.
+
+Estado actual: backup/restore local de SQLite está implementado; PostgreSQL, cola distribuida y S3 aún no están implementados.
 
 ## Fase 5 — Dashboard y UX
 

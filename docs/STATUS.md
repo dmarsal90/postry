@@ -4,7 +4,7 @@ Actualizado: 2026-12-25
 
 ## Checkpoint
 
-La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2) y la fase 2 en `main` (commit `410410d`, PR #3). La rama de trabajo actual es `feat/phase-3-mailboxes`. La fase 2 tiene implementación y pruebas funcionales locales de SMTP propio. No hay staging público, así que interoperabilidad pública y entregabilidad real continúan pendientes; esas validaciones externas no bloquean fases posteriores.
+La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 en `main` (commit `410410d`, PR #3) y el incremento local de fase 3 en `main` (commit `1ee04f3`, PR #4). La rama de trabajo actual es `feat/phase-4-scale-profile`. La fase 2 tiene implementación y pruebas funcionales locales de SMTP propio. No hay staging público, así que interoperabilidad pública y entregabilidad real continúan pendientes; esas validaciones externas no bloquean fases posteriores.
 
 ## Fase 0
 
@@ -70,6 +70,32 @@ La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2) y la fase 2 en `ma
 - `npm run check` → aprobado.
 - `git diff --check` → aprobado.
 - `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 42 archivos.
+
+## Fase 4 — Perfil escalable
+
+### Validación funcional local
+
+- [x] Backup SQLite consistente con `VACUUM INTO`, SHA-256 y permisos de archivo restrictivos.
+- [x] Restauración en un directorio limpio con `PRAGMA integrity_check` antes y después; prueba de persistencia de mensajes.
+- [ ] Paridad de persistencia/cola en PostgreSQL y almacenamiento S3 compatible aún no implementada.
+
+### Validación de interoperabilidad de infraestructura
+
+- [ ] PostgreSQL y S3/MinIO reales pendientes. El entorno tiene el cliente Docker, pero no acceso al socket del daemon ni `psql`; no se iniciaron servicios.
+
+### Validación operativa
+
+- [ ] Backup/restore SQLite local probado; faltan cifrado, política de retención, backup remoto, pruebas de fallo/crash y RPO/RTO.
+- [ ] Benchmark reproducible, cola entre múltiples procesos y almacenamiento de objetos pendientes.
+
+Estas validaciones de infraestructura no bloquean el diseño ni el trabajo local de las fases posteriores.
+
+### Gates ejecutados
+
+- `npm test` → 18/18 aprobadas, incluye backup y restore SQLite.
+- `npm run check` → aprobado.
+- `git diff --check` → aprobado.
+- `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 43 archivos; `.env` queda excluido del tarball.
 
 ## Riesgos y pendientes
 
