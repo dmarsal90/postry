@@ -12,6 +12,7 @@ Para repetir los gates funcionales localmente, usa una instancia PostgreSQL de p
 
 - Revisión independiente del código y cierre de observaciones.
 - Escaneo SAST y revisión de licencias de dependencias transitivas.
+- Revisar la expresión declarada `(MIT OR EUPL-1.1+)` de `@zone-eu/mailsplit` y la presencia transitiva de `nodemailer`; el inventario está en [DEPENDENCY_REVIEW.md](DEPENDENCY_REVIEW.md).
 - Decisión explícita del propietario sobre la licencia del paquete.
 - Revisión del nombre y permisos del registro npm al momento de la publicación.
 - Instalación limpia desde el tarball y revisión del changelog, provenance y metadatos.

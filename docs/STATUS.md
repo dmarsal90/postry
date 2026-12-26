@@ -140,8 +140,12 @@ La auditoría con lector de pantalla y navegadores externos no se ejecutó en es
 - [x] Se añadió regresión de apagado del listener API PostgreSQL.
 - [x] CI ejecuta `npm audit --audit-level=high` y genera SBOM CycloneDX como artifact en Node 22/24/26.
 - [x] Documentación de operación, límites de staging y publicación privada actualizada.
+- [x] Inventario de licencias del lockfile; señala `@zone-eu/mailsplit` con licencia dual y Nodemailer transitivo de upstream. Requiere decisión del propietario.
+- [x] SBOM CycloneDX local reproducido desde el lockfile: 29 componentes.
+- [x] `npm pack --dry-run --ignore-scripts` → 56 archivos; se quitó el sandbox temporal y se confirmó que `.env` no entra al paquete.
+- [ ] No hay herramienta SAST dedicada instalada en este entorno; el gate requiere una ejecución autorizada en CI o un entorno local compatible.
 - [ ] Revisión independiente por otra persona pendiente.
-- [ ] SAST dedicado y revisión de licencias transitivas pendientes.
+- [ ] Revisión de licencias transitivas pendiente.
 - [ ] Decisión del propietario sobre licencia y autorización de publicación pendientes.
 
 La verificación local de fase 6 no está completa todavía. No se declara release candidate cerrado hasta ejecutar sus gates y resolver la revisión independiente. Publicar, desplegar o probar entrega real queda fuera de esta fase y requiere la autorización e infraestructura indicadas en [NPM_RELEASE.md](NPM_RELEASE.md) y [SMTP_STAGING.md](SMTP_STAGING.md).
@@ -151,7 +155,9 @@ La verificación local de fase 6 no está completa todavía. No se declara relea
 - `npm test` → 24 aprobadas, 0 fallidas, 1 omitida; las cinco pruebas PostgreSQL pasaron contra PostgreSQL 17.12. La prueba STARTTLS se omitió porque el sandbox no tiene un OpenSSL compatible con su libc; el flujo STARTTLS pasó en CI de fase 5.
 - `npm run check` → aprobado.
 - `git diff --check` → aprobado.
-- `npm_config_cache=/scratch/npm-cache npm run pack:check` → aprobado, 55 archivos.
+- `npm_config_cache=/scratch/npm-cache npm run pack:check` → aprobado, 55 archivos en el sandbox de pruebas. Tras añadir la documentación de dependencias, `npm pack --dry-run --ignore-scripts` verificó 56 archivos; `.env` y el sandbox temporal quedaron excluidos.
+- `npm sbom --package-lock-only --sbom-format=cyclonedx` → CycloneDX 1.5, 29 componentes.
+- `git diff --check` → aprobado.
 - Contenedor sin salida de red, source sanitizada readonly, entorno allowlist, límites de CPU/memoria/PIDs/archivos y scratch tmpfs; no se montaron `.env` ni los lockfiles locales no rastreados.
 
 ## Riesgos y pendientes
