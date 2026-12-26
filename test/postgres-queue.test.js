@@ -1,9 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { PostgresQueue } from '../src/postgres-queue.js';
 import { PostgresStore } from '../src/postgres-store.js';
 import { PostryClient } from '../src/client.js';
+import { Postry } from '../src/index.js';
 
 const connectionString = process.env.POSTRY_TEST_POSTGRES_URL;
 
@@ -15,6 +19,9 @@ test('PostgreSQL queue claims jobs across independent workers and enforces scope
   const otherProject = `project-${randomUUID()}`;
   try {
     await first.migrate();
+    await first.pool.query('INSERT INTO postry_tenants(id,name) VALUES($1,$2)', [tenantId, 'queue integration']);
+    await first.pool.query('INSERT INTO postry_projects(id,tenant_id,name) VALUES($1,$2,$3),($4,$2,$5)',
+      [projectId, tenantId, 'queue integration project', otherProject, 'other queue project']);
     const completedId = (await first.enqueue({ tenantId, projectId, payload: { type: 'complete', value: 1 } })).id;
     const retryId = (await first.enqueue({ tenantId, projectId, payload: { type: 'retry', value: 2 } })).id;
 
@@ -47,7 +54,7 @@ test('PostgreSQL queue claims jobs across independent workers and enforces scope
     assert.equal(await first.complete({ tenantId, projectId, jobId: leaseId, workerId: 'worker-expired' }), false);
     assert.equal(await second.complete({ tenantId, projectId, jobId: leaseId, workerId: 'worker-recovered' }), true);
   } finally {
-    await first.pool.query('DELETE FROM postry_jobs WHERE tenant_id=$1', [tenantId]).catch(() => {});
+    await first.pool.query('DELETE FROM postry_tenants WHERE id=$1', [tenantId]).catch(() => {});
     await Promise.all([first.close(), second.close()]);
   }
 });
@@ -121,6 +128,19 @@ test('PostgreSQL store persists scoped messages and atomically enqueues durable 
       assert.equal(await store.completeMessage({ tenantId: tenant.id, projectId: project.id, jobId: apiJob.id, workerId: apiJob.workerId }), true);
     } finally { await api.close(); }
 
+    const workerSent = await store.send({ apiKey: key.secret, from: 'sender@local.test', to: ['reader@local.test'],
+      subject: 'Postgres local worker', text: 'captured by worker' });
+    const worker = store.startWorker({ pollIntervalMs: 10 });
+    try {
+      let workerMessage;
+      for (let attempt = 0; attempt < 100; attempt += 1) {
+        workerMessage = await store.getMessage({ apiKey: key.secret, id: workerSent.id });
+        if (workerMessage.status === 'captured_local') break;
+        await new Promise((resolve) => setTimeout(resolve, 10));
+      }
+      assert.equal(workerMessage.status, 'captured_local');
+    } finally { await worker.close(); }
+
     const inbound = await store.storeInbound({ tenantId: tenant.id, projectId: project.id, mailboxId: mailbox.id,
       envelopeFrom: 'sender@local.test', subject: 'Inbound', text: 'from smtp fixture', rawMime: Buffer.from('Subject: Inbound\r\n\r\nfrom smtp fixture'),
       messageId: '<pg-inbound@local.test>', references: ['<pg-root@local.test>'] });
@@ -137,6 +157,85 @@ test('PostgreSQL store persists scoped messages and atomically enqueues durable 
     await assert.rejects(store.getMessage({ apiKey: otherKey.secret, id: sent.id }), { statusCode: 404 });
     await assert.rejects(store.listMailboxMessages({ apiKey: otherKey.secret, mailboxId: mailbox.id }), { statusCode: 404 });
     await assert.rejects(store.createMailbox({ apiKey: otherKey.secret, address: mailboxAddress }), { code: '23505' });
+  } finally {
+    if (tenantId) {
+      await store.pool.query('DELETE FROM postry_jobs WHERE tenant_id=$1', [tenantId]).catch(() => {});
+      await store.pool.query('DELETE FROM postry_tenants WHERE id=$1', [tenantId]).catch(() => {});
+    }
+    await store.close();
+  }
+});
+
+test('PostgreSQL store delivers queued mail through a local Postry SMTP receiver', { skip: !connectionString }, async () => {
+  const dataDir = await mkdtemp(join(tmpdir(), 'postry-pg-smtp-'));
+  const receiver = await Postry.create({ dataDir });
+  let listener;
+  const store = new PostgresStore({ connectionString, smtpTransport: { host: '127.0.0.1', timeoutMs: 3000 } });
+  let tenantId;
+  try {
+    await store.migrate();
+    const receiverTenant = receiver.createTenant({ name: 'pg smtp receiver' });
+    const receiverProject = receiver.createProject({ tenantId: receiverTenant.id, name: 'receiver' });
+    const receiverKey = receiver.createApiKey({ tenantId: receiverTenant.id, projectId: receiverProject.id, name: 'receiver key' });
+    const mailbox = receiver.createMailbox({ tenantId: receiverTenant.id, projectId: receiverProject.id, address: 'pg-target@local.test', apiKey: receiverKey.secret });
+    listener = await receiver.listenSmtp({ port: 0 });
+    store.smtpTransport.port = listener.port;
+    const tenant = await store.createTenant({ name: 'pg smtp sender' });
+    tenantId = tenant.id;
+    const project = await store.createProject({ tenantId, name: 'sender' });
+    const key = await store.createApiKey({ tenantId, projectId: project.id, name: 'sender key' });
+    const sent = await store.send({ apiKey: key.secret, from: 'sender@local.test', to: [mailbox.address], subject: 'Postgres SMTP delivery', text: 'persisted then delivered' });
+    const delivery = await store.deliverNext({ workerId: 'postgres-delivery-worker' });
+    assert.equal(delivery.id, sent.id);
+    assert.equal(delivery.status, 'accepted_by_smtp');
+    const inbound = receiver.listMailboxMessages({ apiKey: receiverKey.secret, mailboxId: mailbox.id });
+    assert.equal(inbound.length, 1);
+    assert.equal(inbound[0].text.trim(), 'persisted then delivered');
+  } finally {
+    await listener?.close();
+    if (tenantId) {
+      await store.pool.query('DELETE FROM postry_jobs WHERE tenant_id=$1', [tenantId]).catch(() => {});
+      await store.pool.query('DELETE FROM postry_tenants WHERE id=$1', [tenantId]).catch(() => {});
+    }
+    await store.close();
+    await receiver.close();
+    await rm(dataDir, { recursive: true, force: true });
+  }
+});
+
+test('PostgreSQL SMTP receiver persists mail and rejects unknown recipients', { skip: !connectionString }, async () => {
+  const store = new PostgresStore({ connectionString });
+  let tenantId;
+  try {
+    await store.migrate();
+    const tenant = await store.createTenant({ name: 'postgres smtp inbound' });
+    tenantId = tenant.id;
+    const project = await store.createProject({ tenantId, name: 'receiver' });
+    const key = await store.createApiKey({ tenantId, projectId: project.id, name: 'receiver key' });
+    const mailbox = await store.createMailbox({ apiKey: key.secret, address: `pg-inbound-${randomUUID()}@local.test` });
+    const listener = await store.listenSmtp({ port: 0 });
+    const sender = await Postry.create({ smtpTransport: { host: '127.0.0.1', port: listener.port, timeoutMs: 3000 } });
+    try {
+      const senderTenant = sender.createTenant({ name: 'independent smtp sender' });
+      const senderProject = sender.createProject({ tenantId: senderTenant.id, name: 'sender' });
+      const senderKey = sender.createApiKey({ tenantId: senderTenant.id, projectId: senderProject.id, name: 'sender key' });
+      const sent = sender.send({ apiKey: senderKey.secret, from: 'sender@local.test', to: [mailbox.address],
+        subject: 'PostgreSQL inbound SMTP', text: 'accepted and persisted' });
+      const delivery = await sender.deliverNext({ workerId: 'sqlite-to-postgres-smtp' });
+      assert.equal(delivery.id, sent.id);
+      assert.equal(delivery.status, 'accepted_by_smtp');
+      const received = await store.listMailboxMessages({ apiKey: key.secret, mailboxId: mailbox.id });
+      assert.equal(received.length, 1);
+      assert.equal(received[0].text.trim(), 'accepted and persisted');
+      const rejected = sender.send({ apiKey: senderKey.secret, from: 'sender@local.test', to: ['unknown@local.test'],
+        subject: 'Must reject', text: 'open relay check' });
+      const rejectedDelivery = await sender.deliverNext({ workerId: 'sqlite-to-postgres-smtp' });
+      assert.equal(rejectedDelivery.id, rejected.id);
+      assert.equal(rejectedDelivery.status, 'bounced');
+    } finally {
+      await listener.close();
+      await sender.close();
+    }
   } finally {
     if (tenantId) {
       await store.pool.query('DELETE FROM postry_jobs WHERE tenant_id=$1', [tenantId]).catch(() => {});

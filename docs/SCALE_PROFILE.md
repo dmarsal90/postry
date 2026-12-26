@@ -15,9 +15,18 @@ const claimed = await store.claimMessage({ workerId: 'worker-1' });
 await store.completeMessage({ tenantId, projectId, jobId: claimed.id, workerId: claimed.workerId });
 ```
 
-La prueba local usa PostgreSQL 17.12 temporal y pools independientes. `PostgresStore` tiene entidades scoped, drafts, alias, plantillas, mensajes entrantes/salientes, eventos y cola. `listenApi()` cubre los flujos HTTP descritos abajo. Estos adaptadores aún no sustituyen la persistencia SQLite de la fachada `Postry`; faltan conectar el listener/transporte SMTP y el CLI.
+La prueba local usa PostgreSQL 17.12 temporal y pools independientes. `PostgresStore` tiene entidades scoped, drafts, alias, plantillas, mensajes entrantes/salientes, eventos y cola. `listenApi()` cubre los flujos HTTP descritos abajo. La fachada `Postry` mantiene su backend SQLite; el CLI permite seleccionar PostgreSQL por separado.
 
-`PostgresStore.listenApi()` expone en loopback los flujos HTTP de mensajes, mailboxes, drafts, plantillas, aliases, hilos, queue y eventos, y funciona con `PostryClient`. La API SMTP nativa y el CLI siguen usando el backend SQLite; el proceso de worker PostgreSQL todavía se invoca mediante `claimMessage()`/`completeMessage()` desde el código de la aplicación.
+`PostgresStore.listenApi()` expone en loopback los flujos HTTP de mensajes, mailboxes, drafts, plantillas, aliases, hilos, queue y eventos, y funciona con `PostryClient`. `listenSmtp()` recibe solo en loopback, acepta mailboxes/aliases configurados y persiste cada mensaje antes del `250`. `deliverNext()` usa el transporte SMTP propio y `startWorker()` ejecuta la cola; sin `smtpTransport`, captura los mensajes localmente. Este listener PostgreSQL todavía no integra la validación DKIM/SPF/DMARC ni STARTTLS de la fachada SQLite.
+
+El CLI acepta `--backend postgres` y requiere `POSTRY_DATABASE_URL`:
+
+```sh
+POSTRY_DATABASE_URL='postgres://postry:local-password@127.0.0.1:5432/postry' node bin/postry.js init --backend postgres
+POSTRY_DATABASE_URL='postgres://postry:local-password@127.0.0.1:5432/postry' node bin/postry.js start --backend postgres
+```
+
+El CLI enlaza API y SMTP a loopback. Sin configuración explícita de transporte, los envíos se capturan en PostgreSQL y no salen a Internet.
 
 ## Benchmark de cola
 

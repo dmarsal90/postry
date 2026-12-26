@@ -1,6 +1,10 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { createServer } from 'node:http';
 import { Pool } from 'pg';
+import { SMTPServer } from 'smtp-server';
+import { simpleParser } from 'mailparser';
+import { sendDirectSmtp, sendSmtp } from './smtp-transport.js';
+import { createMimeMessage } from './mime.js';
 import { PostgresQueue } from './postgres-queue.js';
 
 const timestamp = () => new Date().toISOString();
@@ -32,7 +36,7 @@ function messagePayload(input) {
 }
 
 export class PostgresStore {
-  constructor({ connectionString, pool, maxPendingJobs = 1000, maxAttempts = 5 } = {}) {
+  constructor({ connectionString, pool, maxPendingJobs = 1000, maxAttempts = 5, smtpTransport = null } = {}) {
     if (!pool && (typeof connectionString !== 'string' || !connectionString)) throw new TypeError('connectionString or pool is required');
     if (!Number.isInteger(maxPendingJobs) || maxPendingJobs < 1 || maxPendingJobs > 100_000) throw new RangeError('maxPendingJobs must be from 1 to 100000');
     if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100) throw new RangeError('maxAttempts must be from 1 to 100');
@@ -41,6 +45,12 @@ export class PostgresStore {
     this.maxPendingJobs = maxPendingJobs;
     this.maxAttempts = maxAttempts;
     this.queue = new PostgresQueue({ pool: this.pool, maxAttempts });
+    this.listeners = new Set();
+    this.workers = new Set();
+    if (smtpTransport !== null && (!smtpTransport || (!smtpTransport.direct && typeof smtpTransport.host !== 'string'))) {
+      throw new TypeError('smtpTransport.host is required unless direct MX delivery is enabled');
+    }
+    this.smtpTransport = smtpTransport;
   }
 
   async migrate() {
@@ -90,6 +100,11 @@ export class PostgresStore {
         FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
       CREATE INDEX IF NOT EXISTS postry_jobs_claim_idx ON postry_jobs(status,available_at,created_at);
       CREATE INDEX IF NOT EXISTS postry_jobs_scope_idx ON postry_jobs(tenant_id,project_id,status);
+      CREATE TABLE IF NOT EXISTS postry_delivery_recipients (
+        tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id UUID NOT NULL, recipient TEXT NOT NULL,
+        status TEXT NOT NULL, response_code INTEGER, attempts INTEGER NOT NULL DEFAULT 0, updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+        PRIMARY KEY(tenant_id,project_id,message_id,recipient),
+        FOREIGN KEY(tenant_id,project_id,message_id) REFERENCES postry_messages(tenant_id,project_id,id) ON DELETE CASCADE);
       CREATE TABLE IF NOT EXISTS postry_inbound_messages (
         id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT NOT NULL, envelope_from TEXT,
         subject TEXT NOT NULL, text_body TEXT NOT NULL, html_body TEXT NOT NULL, raw_mime BYTEA NOT NULL, status TEXT NOT NULL,
@@ -131,6 +146,13 @@ export class PostgresStore {
     const result = await this.pool.query(`SELECT tenant_id AS "tenantId",project_id AS "projectId" FROM postry_api_keys
       WHERE digest=$1 AND revoked_at IS NULL`, [keyDigest(apiKey)]);
     return result.rows[0] ?? null;
+  }
+
+  async #recordEvent({ tenantId, projectId, messageId = null, type, data }) {
+    const id = randomUUID();
+    const payload = { id, type, createdAt: timestamp(), data };
+    await this.pool.query(`INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload)
+      VALUES($1,$2,$3,$4,$5,$6::jsonb)`, [id, tenantId, projectId, messageId, type, JSON.stringify(payload)]);
   }
 
   async revokeApiKey({ tenantId, projectId, keyId }) {
@@ -265,6 +287,102 @@ export class PostgresStore {
     } finally { client.release(); }
   }
 
+  async listenSmtp({ host = '127.0.0.1', port = 0, key, cert, requireTls = false, maxMessageBytes = 1024 * 1024 } = {}) {
+    if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('PostgresStore SMTP listener is restricted to loopback');
+    if ((key && !cert) || (!key && cert)) throw invalid('SMTP TLS requires both key and cert');
+    if (!Number.isInteger(maxMessageBytes) || maxMessageBytes < 1024 || maxMessageBytes > 10 * 1024 * 1024) throw invalid('maxMessageBytes is invalid');
+    const smtp = new SMTPServer({
+      name: 'localhost', ...(key && cert ? { key, cert } : {}), secure: false,
+      authOptional: true, disabledCommands: ['AUTH'], hideSTARTTLS: !key || !cert,
+      size: maxMessageBytes, maxClients: 20, disableReverseLookup: true, logger: false,
+      onConnect: (session, callback) => ['127.0.0.1', '::1', '::ffff:127.0.0.1'].includes(session.remoteAddress)
+        ? callback() : callback(Object.assign(new Error('local receiver only'), { responseCode: 554 })),
+      onMailFrom: (_address, session, callback) => requireTls && !session.secure
+        ? callback(Object.assign(new Error('TLS is required'), { responseCode: 530 })) : callback(),
+      onRcptTo: (recipient, _session, callback) => {
+        void this.pool.query(`SELECT id FROM postry_mailboxes WHERE lower(address)=lower($1)
+          UNION ALL SELECT mailbox_id AS id FROM postry_mailbox_aliases WHERE lower(address)=lower($1) LIMIT 2`, [recipient.address])
+          .then((result) => callback(result.rowCount === 1 ? undefined : Object.assign(new Error('recipient not accepted'), { responseCode: 550 })))
+          .catch(() => callback(Object.assign(new Error('temporary storage error'), { responseCode: 451 })));
+      },
+      onData: (stream, session, callback) => {
+        const chunks = [];
+        let size = 0;
+        let oversized = false;
+        stream.on('data', (chunk) => {
+          size += chunk.length;
+          if (size > maxMessageBytes) { oversized = true; chunks.length = 0; }
+          else if (!oversized) chunks.push(chunk);
+        });
+        stream.once('error', () => callback(Object.assign(new Error('message stream failed'), { responseCode: 451 })));
+        stream.once('end', () => {
+          if (oversized || stream.sizeExceeded) return callback(Object.assign(new Error('message too large'), { responseCode: 552 }));
+          const rawMime = Buffer.concat(chunks);
+          void simpleParser(rawMime).then(async (parsed) => {
+            const recipients = [...new Set(session.envelope.rcptTo.map((item) => address(item.address, 'recipient')))];
+            for (const recipient of recipients) {
+              const matches = await this.pool.query(`SELECT id,tenant_id AS "tenantId",project_id AS "projectId" FROM postry_mailboxes WHERE lower(address)=$1
+                UNION ALL SELECT m.id,m.tenant_id AS "tenantId",m.project_id AS "projectId" FROM postry_mailbox_aliases a
+                JOIN postry_mailboxes m ON m.id=a.mailbox_id AND m.tenant_id=a.tenant_id AND m.project_id=a.project_id WHERE lower(a.address)=$1 LIMIT 2`, [recipient]);
+              if (matches.rowCount !== 1) throw Object.assign(new Error('recipient no longer exists'), { responseCode: 451 });
+              const mailbox = matches.rows[0];
+              await this.storeInbound({ tenantId: mailbox.tenantId, projectId: mailbox.projectId, mailboxId: mailbox.id,
+                envelopeFrom: session.envelope.mailFrom?.address ?? null, subject: parsed.subject ?? '', text: parsed.text ?? '',
+                html: typeof parsed.html === 'string' ? parsed.html : '', rawMime, messageId: parsed.messageId ?? null,
+                inReplyTo: parsed.inReplyTo ?? null,
+                references: Array.isArray(parsed.references) ? parsed.references : (String(parsed.references ?? '').match(/<[^>]+>/g) ?? []) });
+            }
+            callback(null, 'Message stored locally');
+          }).catch((error) => callback(Object.assign(new Error(error.responseCode ? error.message : 'temporary storage error'), { responseCode: error.responseCode ?? 451 })));
+        });
+      },
+    });
+    return new Promise((resolveListen, reject) => {
+      const onError = (error) => reject(error);
+      smtp.once('error', onError);
+      smtp.listen(port, host, () => {
+        smtp.removeListener('error', onError);
+        let closed = false;
+        const close = () => new Promise((resolveClose, rejectClose) => {
+          if (closed) return resolveClose();
+          closed = true;
+          smtp.close((error) => {
+            this.listeners.delete(close);
+            error ? rejectClose(error) : resolveClose();
+          });
+        });
+        this.listeners.add(close);
+        resolveListen({ host, port: smtp.server.address().port, close });
+      });
+    });
+  }
+
+  startWorker({ workerId = randomUUID(), pollIntervalMs = 250, leaseMs = 30_000, onError = () => {} } = {}) {
+    if (!Number.isInteger(pollIntervalMs) || pollIntervalMs < 10 || pollIntervalMs > 60_000) throw invalid('pollIntervalMs is invalid');
+    let stopped = false;
+    let timer;
+    let inFlight = null;
+    const worker = { close: async () => { stopped = true; clearTimeout(timer); this.workers.delete(worker); await inFlight; } };
+    const tick = async () => {
+      if (stopped) return;
+      inFlight = (async () => {
+        const job = await this.claimMessage({ workerId, leaseMs });
+        if (!job) return null;
+        if (this.smtpTransport) return this.deliverClaimed(job);
+        await this.completeMessage({ tenantId: job.tenant_id, projectId: job.project_id, jobId: job.id, workerId: job.workerId });
+        return { id: job.payload.messageId, status: 'captured_local' };
+      })().catch((error) => {
+        try { onError({ code: /^[A-Z0-9_]{1,50}$/.test(error.code ?? '') ? error.code : 'worker_error' }); } catch {}
+      });
+      await inFlight;
+      inFlight = null;
+      if (!stopped) timer = setTimeout(tick, pollIntervalMs);
+    };
+    this.workers.add(worker);
+    tick();
+    return worker;
+  }
+
   async listMailboxMessages({ apiKey, mailboxId, limit = 50 } = {}) {
     const owner = await this.#authenticate(apiKey);
     if (!owner) throw invalid('unauthorized', 401);
@@ -379,6 +497,78 @@ export class PostgresStore {
       throw new Error('queued message payload could not be found in its tenant/project scope');
     }
     return { ...job, message: result.rows[0] };
+  }
+
+  async deliverNext(options = {}) {
+    if (!this.smtpTransport) throw new Error('smtpTransport must be configured to deliver PostgreSQL jobs');
+    const job = await this.claimMessage(options);
+    if (!job) return null;
+    return this.deliverClaimed(job);
+  }
+
+  async deliverClaimed(job) {
+    const { tenant_id: tenantId, project_id: projectId, messageId } = { ...job, messageId: job.payload.messageId };
+    for (const recipient of job.message.to) {
+      await this.pool.query(`INSERT INTO postry_delivery_recipients(tenant_id,project_id,message_id,recipient,status)
+        VALUES($1,$2,$3,$4,'queued') ON CONFLICT(tenant_id,project_id,message_id,recipient) DO NOTHING`,
+      [tenantId, projectId, messageId, recipient]);
+    }
+    const pending = await this.pool.query(`SELECT recipient FROM postry_delivery_recipients
+      WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND status='queued' ORDER BY recipient`, [tenantId, projectId, messageId]);
+    const message = createMimeMessage(job.message, { messageId, dkim: this.smtpTransport.dkim });
+    let result;
+    try {
+      if (this.smtpTransport.direct) {
+        const accepted = [];
+        const rejected = [];
+        for (const item of pending.rows) {
+          try {
+            await sendDirectSmtp({ ...this.smtpTransport, sender: job.message.from, recipient: item.recipient, message, envelopeId: messageId });
+            accepted.push(item.recipient);
+          } catch (error) { rejected.push({ recipient: item.recipient, code: error.responseCode ?? (error.retryable === false ? 550 : 451) }); }
+        }
+        if (!accepted.length && rejected.length && rejected.some((item) => item.code < 500)) {
+          throw Object.assign(new Error('recipient delivery temporarily failed'), { retryable: true, rejected });
+        }
+        result = { accepted, rejected };
+      } else {
+        result = await sendSmtp({ ...this.smtpTransport, sender: job.message.from,
+          recipients: pending.rows.map((row) => row.recipient), message, envelopeId: messageId });
+      }
+    } catch (error) {
+      for (const rejected of error.rejected ?? []) {
+        const status = rejected.code >= 500 ? 'bounced' : 'queued';
+        await this.pool.query(`UPDATE postry_delivery_recipients SET status=$1,response_code=$2,attempts=attempts+1,updated_at=clock_timestamp()
+          WHERE tenant_id=$3 AND project_id=$4 AND message_id=$5 AND recipient=$6`, [status, rejected.code, tenantId, projectId, messageId, rejected.recipient]);
+      }
+      const retry = await this.failMessage({ tenantId, projectId, jobId: job.id, workerId: job.workerId,
+        errorCode: 'smtp_delivery_failure', retryDelayMs: this.smtpTransport.retryDelayMs ?? 1000 });
+      return { id: messageId, status: retry?.status ?? 'lease_lost' };
+    }
+
+    for (const recipient of result.accepted) {
+      await this.pool.query(`UPDATE postry_delivery_recipients SET status='accepted',response_code=250,attempts=attempts+1,updated_at=clock_timestamp()
+        WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND recipient=$4`, [tenantId, projectId, messageId, recipient]);
+      await this.#recordEvent({ tenantId, projectId, messageId, type: 'delivery.accepted', data: { recipient, responseCode: 250 } });
+    }
+    for (const rejected of result.rejected) {
+      const status = rejected.code >= 500 ? 'bounced' : 'queued';
+      await this.pool.query(`UPDATE postry_delivery_recipients SET status=$1,response_code=$2,attempts=attempts+1,updated_at=clock_timestamp()
+        WHERE tenant_id=$3 AND project_id=$4 AND message_id=$5 AND recipient=$6`, [status, rejected.code, tenantId, projectId, messageId, rejected.recipient]);
+      await this.#recordEvent({ tenantId, projectId, messageId, type: status === 'bounced' ? 'delivery.bounced' : 'delivery.deferred',
+        data: { recipient: rejected.recipient, responseCode: rejected.code } });
+    }
+    const waiting = result.rejected.some((item) => item.code < 500);
+    if (waiting) {
+      const retry = await this.failMessage({ tenantId, projectId, jobId: job.id, workerId: job.workerId,
+        errorCode: 'smtp_recipient_deferred', retryDelayMs: this.smtpTransport.retryDelayMs ?? 1000 });
+      return { id: messageId, status: retry?.status ?? 'lease_lost' };
+    }
+    const accepted = result.accepted.length;
+    const bounced = result.rejected.length;
+    const status = accepted && bounced ? 'partial_bounce' : accepted ? 'accepted_by_smtp' : 'bounced';
+    await this.completeMessage({ tenantId, projectId, jobId: job.id, workerId: job.workerId, status });
+    return { id: messageId, status, accepted: result.accepted, rejected: result.rejected };
   }
 
   async completeMessage({ tenantId, projectId, jobId, workerId, status = 'captured_local' }) {
@@ -543,6 +733,8 @@ export class PostgresStore {
   }
 
   async close() {
+    await Promise.all([...this.workers].map((worker) => worker.close()));
+    await Promise.all([...this.listeners].map((close) => close()));
     if (this.ownsPool) await this.pool.end();
   }
 }

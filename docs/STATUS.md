@@ -81,7 +81,10 @@ La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 en `mai
 - [x] Store PostgreSQL asíncrono para tenants/proyectos, API keys, mailboxes y envío durable con inserción del job en una sola transacción.
 - [x] Cliente S3 SigV4 con prefijo tenant/proyecto y CRUD contra fixture loopback.
 - [x] API HTTP loopback de `PostgresStore` para mensajes, mailboxes, drafts, plantillas, alias, threads, queue y eventos con wrappers existentes `PostryClient`.
-- [ ] Conectar listener/transporte SMTP y CLI al backend PostgreSQL sigue pendiente.
+- [x] Transporte saliente desde la cola PostgreSQL hacia otra instancia Postry local, con eventos y estado por destinatario.
+- [x] Listener SMTP entrante PostgreSQL en loopback; persistencia antes del `250`, alias de mailbox y rechazo de destinatarios desconocidos.
+- [x] CLI `init` y `start` aceptan `--backend postgres`; sin transporte saliente configurado, el worker captura localmente.
+- [ ] STARTTLS/DKIM/SPF/DMARC del listener PostgreSQL y staging SMTP público pendientes; la implementación completa de autenticación del listener sigue disponible en la fachada SQLite.
 
 ### Validación de interoperabilidad de infraestructura
 
@@ -99,11 +102,13 @@ Estas validaciones de infraestructura no bloquean el diseño ni el trabajo local
 
 ### Gates ejecutados
 
-- `POSTRY_TEST_POSTGRES_URL=… npm test` → 21/21 aprobadas, incluye PostgresStore/cola con backpressure e intentos agotados, S3 loopback y backup/restore SQLite.
+- `POSTRY_TEST_POSTGRES_URL=… npm test` → 23/23 aprobadas, incluye PostgresStore/cola, SMTP entrante y saliente entre instancias locales, rechazo de relay, S3 loopback y backup/restore SQLite.
 - `npm ci --ignore-scripts --offline` → instalado desde el lockfile exacto.
 - `npm run check` → aprobado.
 - `git diff --check` → aprobado.
 - `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 50 archivos; `.env` está excluido.
+
+La interoperabilidad de S3 con un proveedor y las pruebas SMTP públicas/de entregabilidad continúan pendientes y no bloquean la fase siguiente.
 
 ## Riesgos y pendientes
 

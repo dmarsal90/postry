@@ -55,13 +55,13 @@ Backup SQLite consistente, checksum, restauración e integridad se prueban sin s
 
 ### Validación de infraestructura
 
-La cola compartida PostgreSQL se verificó localmente y CI usa un servicio PostgreSQL 17.12. La integración del store completo del motor con PostgreSQL y la validación de S3 compatible contra MinIO/S3 siguen pendientes. El fixture local no acredita compatibilidad de proveedor.
+La cola y el store PostgreSQL se verifican con PostgreSQL 17.12 local y CI usa la misma versión. API, listener SMTP entrante, worker SMTP saliente y CLI tienen rutas PostgreSQL locales; el listener se limita a loopback y captura trabajos si no se configura un transporte saliente. La validación de S3 contra MinIO/S3 y la interoperabilidad SMTP pública siguen pendientes. El fixture local no acredita compatibilidad de proveedor.
 
 ### Validación operativa
 
 Crash/recovery, backup remoto, restore, RPO/RTO y benchmark con hardware/configuración publicados. Pendiente. No bloquea el desarrollo de fases posteriores.
 
-Estado actual: backup/restore SQLite está implementado. `PostgresStore` cubre tenants/proyectos, claves, mailboxes, drafts, alias, plantillas, persistencia entrante/saliente, eventos y cola; `listenApi()` expone sus flujos HTTP. Sigue siendo un adaptador separado porque la fachada `Postry` y el CLI usan SQLite, y el listener/transporte SMTP no está conectado. `S3ObjectStore` tiene CRUD SigV4 probado contra fixture, pero no contra MinIO/S3 real.
+Estado actual: backup/restore SQLite está implementado. `PostgresStore` cubre tenants/proyectos, claves, mailboxes, drafts, alias, plantillas, persistencia entrante/saliente, eventos y cola; `listenApi()` expone sus flujos HTTP. El CLI puede inicializar y arrancar el backend PostgreSQL en loopback. La fachada `Postry` permanece como motor SQLite y no se anuncia una migración automática entre motores. `S3ObjectStore` tiene CRUD SigV4 probado contra fixture, pero no contra MinIO/S3 real.
 
 ## Fase 5 — Dashboard y UX
 
