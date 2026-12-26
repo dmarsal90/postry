@@ -77,25 +77,28 @@ La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 en `mai
 
 - [x] Backup SQLite consistente con `VACUUM INTO`, SHA-256 y permisos de archivo restrictivos.
 - [x] Restauración en un directorio limpio con `PRAGMA integrity_check` antes y después; prueba de persistencia de mensajes.
-- [ ] Paridad de persistencia/cola en PostgreSQL y almacenamiento S3 compatible aún no implementada.
+- [x] Cola durable PostgreSQL con dos pools/claimers, `SKIP LOCKED`, retry, lease recovery y aislamiento tenant/proyecto; PostgreSQL 17.12 temporal local.
+- [x] Cliente S3 SigV4 con prefijo tenant/proyecto y CRUD contra fixture loopback.
+- [ ] La persistencia completa de mensajes en Postgres y su integración con la fachada `Postry` siguen pendientes.
 
 ### Validación de interoperabilidad de infraestructura
 
-- [ ] PostgreSQL y S3/MinIO reales pendientes. El entorno tiene el cliente Docker, pero no acceso al socket del daemon ni `psql`; no se iniciaron servicios.
+- [x] Cola PostgreSQL verificada contra PostgreSQL 17.12 en un contenedor local temporal, solo enlazado a loopback; CI usa la misma versión.
+- [ ] S3/MinIO real pendiente. El fixture loopback valida el protocolo firmado básico, pero no compatibilidad con un proveedor.
 
 ### Validación operativa
 
 - [ ] Backup/restore SQLite local probado; faltan cifrado, política de retención, backup remoto, pruebas de fallo/crash y RPO/RTO.
-- [ ] Benchmark reproducible, cola entre múltiples procesos y almacenamiento de objetos pendientes.
+- [ ] Benchmark reproducible, integración PostgreSQL de mensajes, multipart uploads y compatibilidad de almacenamiento de objetos pendientes.
 
 Estas validaciones de infraestructura no bloquean el diseño ni el trabajo local de las fases posteriores.
 
 ### Gates ejecutados
 
-- `npm test` → 18/18 aprobadas, incluye backup y restore SQLite.
+- `POSTRY_TEST_POSTGRES_URL=… npm test` → 20/20 aprobadas, incluye cola PostgreSQL local, S3 loopback y backup/restore SQLite.
 - `npm run check` → aprobado.
 - `git diff --check` → aprobado.
-- `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 43 archivos; `.env` queda excluido del tarball.
+- `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 48 archivos; `.env` está excluido.
 
 ## Riesgos y pendientes
 

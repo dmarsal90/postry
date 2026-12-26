@@ -51,17 +51,17 @@ Estado actual del incremento: el núcleo local y sus endpoints HTTP/`PostryClien
 
 ### Validación funcional local
 
-Backup SQLite consistente, checksum, restauración e integridad se prueban sin servicios externos. Mantener paridad de API y aislamiento tenant/proyecto entre backends también es criterio local.
+Backup SQLite consistente, checksum, restauración e integridad se prueban sin servicios externos. `PostgresQueue` se prueba contra PostgreSQL 17.12 con workers en pools independientes, lease recovery, retry y scope. `S3ObjectStore` se prueba con fixture local de firma AWS SigV4, prefijo tenant/proyecto y operaciones CRUD. Mantener paridad de API entre backends también es criterio local.
 
 ### Validación de infraestructura
 
-PostgreSQL, cola compartida entre procesos y almacenamiento S3 compatible se validan con PostgreSQL y MinIO/S3 de staging. Pendiente hasta disponer de servicios accesibles; mocks no acreditan compatibilidad de protocolo.
+La cola compartida PostgreSQL se verificó localmente y CI usa un servicio PostgreSQL 17.12. La integración del store completo del motor con PostgreSQL y la validación de S3 compatible contra MinIO/S3 siguen pendientes. El fixture local no acredita compatibilidad de proveedor.
 
 ### Validación operativa
 
 Crash/recovery, backup remoto, restore, RPO/RTO y benchmark con hardware/configuración publicados. Pendiente. No bloquea el desarrollo de fases posteriores.
 
-Estado actual: backup/restore local de SQLite está implementado; PostgreSQL, cola distribuida y S3 aún no están implementados.
+Estado actual: backup/restore SQLite y un adaptador independiente de cola PostgreSQL están implementados. El store de mensajes del motor sigue en SQLite. Hay un cliente S3 SigV4 con CRUD probado contra fixture, pero no contra MinIO/S3 real.
 
 ## Fase 5 — Dashboard y UX
 
