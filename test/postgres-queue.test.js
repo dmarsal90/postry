@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { PostgresQueue } from '../src/postgres-queue.js';
 import { PostgresStore } from '../src/postgres-store.js';
+import { PostryClient } from '../src/client.js';
 
 const connectionString = process.env.POSTRY_TEST_POSTGRES_URL;
 
@@ -107,6 +108,18 @@ test('PostgreSQL store persists scoped messages and atomically enqueues durable 
     assert.equal(draftJob.payload.messageId, draftSent.id);
     assert.equal(await store.completeMessage({ tenantId: tenant.id, projectId: project.id, jobId: draftJob.id, workerId: draftJob.workerId }), true);
     assert.equal((await store.listDrafts({ apiKey: key.secret })).length, 0);
+
+    const api = await store.listenApi({ port: 0 });
+    try {
+      const client = new PostryClient({ baseUrl: `http://127.0.0.1:${api.port}`, apiKey: key.secret });
+      const apiSent = await client.send({ from: 'sender@local.test', to: ['reader@local.test'], subject: 'PG HTTP', text: 'http path' },
+        { idempotencyKey: 'pg-http-1' });
+      assert.equal(apiSent.status, 'queued');
+      assert.ok((await client.listMessages()).data.some((message) => message.id === apiSent.id));
+      const apiJob = await store.claimMessage({ workerId: 'postgres-api-worker', leaseMs: 1000 });
+      assert.equal(apiJob.payload.messageId, apiSent.id);
+      assert.equal(await store.completeMessage({ tenantId: tenant.id, projectId: project.id, jobId: apiJob.id, workerId: apiJob.workerId }), true);
+    } finally { await api.close(); }
 
     const inbound = await store.storeInbound({ tenantId: tenant.id, projectId: project.id, mailboxId: mailbox.id,
       envelopeFrom: 'sender@local.test', subject: 'Inbound', text: 'from smtp fixture', rawMime: Buffer.from('Subject: Inbound\r\n\r\nfrom smtp fixture'),

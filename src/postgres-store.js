@@ -1,10 +1,12 @@
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
 import { Pool } from 'pg';
 import { PostgresQueue } from './postgres-queue.js';
 
 const timestamp = () => new Date().toISOString();
 const keyDigest = (secret) => createHash('sha256').update(secret).digest('hex');
 const invalid = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
+const MAX_API_BODY_BYTES = 1024 * 1024 + 8192;
 
 function address(value, field) {
   if (typeof value !== 'string' || value.length > 320 || !/^[^\s<>@]+@[^\s<>@]+$/.test(value)) throw invalid(`${field} must be a valid email address`);
@@ -433,6 +435,111 @@ export class PostgresStore {
       await client.query('ROLLBACK');
       throw error;
     } finally { client.release(); }
+  }
+
+  async queueStats({ apiKey } = {}) {
+    const owner = await this.#authenticate(apiKey);
+    if (!owner) throw invalid('unauthorized', 401);
+    return this.queue.stats(owner);
+  }
+
+  listenApi({ host = '127.0.0.1', port = 0 } = {}) {
+    if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('PostgreSQL API can only bind to loopback in this release');
+    const server = createServer(async (request, response) => {
+      const requestId = randomUUID();
+      const sendJson = (status, body) => {
+        response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-request-id': requestId });
+        response.end(JSON.stringify(body));
+      };
+      const apiKey = (request.headers.authorization ?? '').startsWith('Bearer ')
+        ? request.headers.authorization.slice(7) : undefined;
+      const readJson = async () => {
+        const chunks = [];
+        let size = 0;
+        for await (const chunk of request) {
+          size += chunk.length;
+          if (size > MAX_API_BODY_BYTES) throw invalid('request exceeds limit', 413);
+          chunks.push(chunk);
+        }
+        return JSON.parse(Buffer.concat(chunks).toString('utf8'));
+      };
+      const run = async (operation, status = 200) => {
+        try { sendJson(status, await operation()); }
+        catch (error) {
+          const code = error.statusCode ?? (error instanceof SyntaxError ? 400 : 500);
+          sendJson(code, { error: { code: code === 401 ? 'unauthorized' : 'request_failed', message: code === 500 ? 'internal error' : error.message }, requestId });
+        }
+      };
+      const url = new URL(request.url ?? '/', 'http://127.0.0.1');
+      if (request.method === 'GET' && url.pathname === '/api/v1/health') return sendJson(200, { status: 'ok', mode: 'postgres' });
+      if (request.method === 'POST' && url.pathname === '/api/v1/messages') {
+        return run(async () => {
+          const input = await readJson();
+          return this.send({ ...input, apiKey, idempotencyKey: request.headers['idempotency-key'] ?? input.idempotencyKey });
+        }, 202);
+      }
+      if (request.method === 'GET' && url.pathname === '/api/v1/messages') {
+        return run(async () => ({ data: await this.listMessages({ apiKey, limit: Number(url.searchParams.get('limit') ?? 50) }) }));
+      }
+      if (request.method === 'POST' && url.pathname === '/api/v1/mailboxes') {
+        return run(async () => this.createMailbox({ apiKey, address: (await readJson()).address }), 201);
+      }
+      if (request.method === 'GET' && url.pathname === '/api/v1/drafts') {
+        return run(async () => ({ data: await this.listDrafts({ apiKey, limit: Number(url.searchParams.get('limit') ?? 50) }) }));
+      }
+      if (request.method === 'POST' && url.pathname === '/api/v1/drafts') {
+        return run(async () => this.saveDraft({ ...await readJson(), apiKey }), 201);
+      }
+      const draftSend = url.pathname.match(/^\/api\/v1\/drafts\/([^/]+)\/send$/);
+      if (request.method === 'POST' && draftSend) {
+        return run(() => this.sendDraft({ apiKey, id: decodeURIComponent(draftSend[1]), idempotencyKey: request.headers['idempotency-key'] }), 202);
+      }
+      if (request.method === 'POST' && url.pathname === '/api/v1/templates') {
+        return run(async () => this.saveTemplate({ ...await readJson(), apiKey }), 201);
+      }
+      const renderTemplate = url.pathname.match(/^\/api\/v1\/templates\/([^/]+)\/render$/);
+      if (request.method === 'POST' && renderTemplate) {
+        return run(async () => this.renderTemplate({ apiKey, name: decodeURIComponent(renderTemplate[1]), variables: (await readJson()).variables ?? {} }));
+      }
+      const mailboxMessages = url.pathname.match(/^\/api\/v1\/mailboxes\/([^/]+)\/messages$/);
+      if (request.method === 'GET' && mailboxMessages) {
+        return run(async () => ({ data: await this.listMailboxMessages({ apiKey, mailboxId: decodeURIComponent(mailboxMessages[1]),
+          limit: Number(url.searchParams.get('limit') ?? 50) }) }));
+      }
+      const mailboxThreads = url.pathname.match(/^\/api\/v1\/mailboxes\/([^/]+)\/threads$/);
+      if (request.method === 'GET' && mailboxThreads) {
+        return run(async () => ({ data: await this.listThreads({ apiKey, mailboxId: decodeURIComponent(mailboxThreads[1]),
+          limit: Number(url.searchParams.get('limit') ?? 50) }) }));
+      }
+      const aliasRoute = url.pathname.match(/^\/api\/v1\/mailboxes\/([^/]+)\/aliases$/);
+      if (request.method === 'POST' && aliasRoute) {
+        return run(async () => this.createAlias({ apiKey, mailboxId: decodeURIComponent(aliasRoute[1]), address: (await readJson()).address }), 201);
+      }
+      if (request.method === 'GET' && url.pathname === '/api/v1/events') {
+        return run(async () => ({ data: await this.listEvents({ apiKey, limit: Number(url.searchParams.get('limit') ?? 50) }) }));
+      }
+      if (request.method === 'GET' && url.pathname === '/api/v1/queue') {
+        return run(async () => ({ data: await this.queueStats({ apiKey }) }));
+      }
+      sendJson(404, { error: { code: 'not_found', message: 'route not found' }, requestId });
+    });
+    return new Promise((resolveListen, reject) => {
+      const fail = (error) => reject(error);
+      server.once('error', fail);
+      server.listen(port, host, () => {
+        server.removeListener('error', fail);
+        let closed = false;
+        const close = () => new Promise((resolveClose, rejectClose) => {
+          if (closed || !server.listening) { closed = true; return resolveClose(); }
+          server.close((error) => {
+            closed = true;
+            if (error) rejectClose(error);
+            else resolveClose();
+          });
+        });
+        resolveListen({ host, port: server.address().port, close });
+      });
+    });
   }
 
   async close() {

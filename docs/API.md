@@ -44,4 +44,6 @@ La API del motor ofrece `await postry.backup({ destination })`, que devuelve la 
 
 Los adaptadores `PostgresStore`, `PostgresQueue` y `S3ObjectStore` están documentados en [SCALE_PROFILE.md](SCALE_PROFILE.md). `PostgresStore` cubre el camino básico de salida y cola, pero todavía es independiente: Postry no cambia automáticamente la persistencia de toda la fachada a PostgreSQL.
 
+`PostgresStore.listenApi({ host, port })` ofrece rutas loopback compatibles con los endpoints de mensajes, mailboxes, drafts, templates, aliases, threads, events y queue; se puede consumir con `PostryClient`. Su listener SMTP y el CLI todavía no se conectan a PostgreSQL.
+
 El receptor SMTP se inicia solo por llamada explícita a `listenSmtp()`. Por defecto se liga a loopback; puede anunciar STARTTLS si recibe `key` y `cert`. Una instancia pública requiere `allowPublicSmtp: true`, TLS, validadores SPF/DMARC y RCPT limitado a direcciones de buzón configuradas sin ambigüedad. `250` se responde después del commit del MIME entrante. La entrega SMTP saliente y los eventos quedan en SQLite; `GET /api/v1/events` deriva tenant/proyecto de la API key. El webhook de este incremento es de loopback, HMAC y scope de tenant/proyecto.

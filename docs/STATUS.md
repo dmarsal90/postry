@@ -80,7 +80,8 @@ La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2), la fase 2 en `mai
 - [x] Cola durable PostgreSQL con dos pools/claimers, `SKIP LOCKED`, retry, lease recovery y aislamiento tenant/proyecto; PostgreSQL 17.12 temporal local.
 - [x] Store PostgreSQL asíncrono para tenants/proyectos, API keys, mailboxes y envío durable con inserción del job en una sola transacción.
 - [x] Cliente S3 SigV4 con prefijo tenant/proyecto y CRUD contra fixture loopback.
-- [ ] Conectar listener/transporte SMTP y fachada API/CLI a `PostgresStore` sigue pendiente.
+- [x] API HTTP loopback de `PostgresStore` para mensajes, mailboxes, drafts, plantillas, alias, threads, queue y eventos con wrappers existentes `PostryClient`.
+- [ ] Conectar listener/transporte SMTP y CLI al backend PostgreSQL sigue pendiente.
 
 ### Validación de interoperabilidad de infraestructura
 

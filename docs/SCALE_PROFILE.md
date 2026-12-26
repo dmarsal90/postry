@@ -15,7 +15,9 @@ const claimed = await store.claimMessage({ workerId: 'worker-1' });
 await store.completeMessage({ tenantId, projectId, jobId: claimed.id, workerId: claimed.workerId });
 ```
 
-La prueba local usa PostgreSQL 17.12 temporal y pools independientes. `PostgresStore` tiene entidades scoped, drafts, alias, plantillas, mensajes entrantes/salientes, eventos y cola. Estos adaptadores aún no sustituyen la persistencia SQLite de la fachada `Postry`; faltan conectar el listener/transporte SMTP y API/CLI a este backend.
+La prueba local usa PostgreSQL 17.12 temporal y pools independientes. `PostgresStore` tiene entidades scoped, drafts, alias, plantillas, mensajes entrantes/salientes, eventos y cola. `listenApi()` cubre los flujos HTTP descritos abajo. Estos adaptadores aún no sustituyen la persistencia SQLite de la fachada `Postry`; faltan conectar el listener/transporte SMTP y el CLI.
+
+`PostgresStore.listenApi()` expone en loopback los flujos HTTP de mensajes, mailboxes, drafts, plantillas, aliases, hilos, queue y eventos, y funciona con `PostryClient`. La API SMTP nativa y el CLI siguen usando el backend SQLite; el proceso de worker PostgreSQL todavía se invoca mediante `claimMessage()`/`completeMessage()` desde el código de la aplicación.
 
 ## Benchmark de cola
 
