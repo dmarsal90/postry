@@ -146,8 +146,8 @@ La auditoría con lector de pantalla y navegadores externos no se ejecutó en es
 - [ ] No hay herramienta SAST dedicada instalada en este entorno; el gate requiere una ejecución autorizada en CI o un entorno local compatible.
 - [ ] Revisión independiente por otra persona pendiente.
 - [ ] Revisión de licencias transitivas pendiente.
-- [x] Preferencia de licencia propietaria con fuente visible, restricción de copia/redistribución y derivados, sin prohibición comercial absoluta.
-- [ ] Texto legal revisado y alcance del uso comercial pendientes; el paquete sigue `private: true` y `UNLICENSED`.
+- [x] Preferencia de licencia propietaria con fuente visible; copia/redistribución y derivados restringidos, y el uso comercial requiere autorización previa.
+- [ ] Texto legal revisado pendiente; el paquete sigue `private: true` y `UNLICENSED`.
 
 La verificación local de fase 6 no está completa todavía. No se declara release candidate cerrado hasta ejecutar sus gates y resolver la revisión independiente. Publicar, desplegar o probar entrega real queda fuera de esta fase y requiere la autorización e infraestructura indicadas en [NPM_RELEASE.md](NPM_RELEASE.md) y [SMTP_STAGING.md](SMTP_STAGING.md).
 
