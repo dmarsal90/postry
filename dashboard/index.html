@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="es">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="color-scheme" content="light dark">
+    <title>Postry · Buzón local</title>
+    <link rel="stylesheet" href="/dashboard.css">
+    <script type="module" src="/dashboard.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <p class="eyebrow">POSTRY · MOTOR LOCAL</p>
+        <h1>Buzón de pruebas</h1>
+        <p>Consulta mensajes capturados y el estado de la cola en esta instancia.</p>
+      </header>
+      <section aria-labelledby="connection-title" class="panel">
+        <h2 id="connection-title">Conexión</h2>
+        <form id="connect-form">
+          <label for="api-key">API key del proyecto</label>
+          <div class="connect-row">
+            <input id="api-key" name="api-key" type="password" autocomplete="off" required>
+            <button type="submit">Conectar</button>
+            <button id="disconnect" type="button" class="secondary">Desconectar</button>
+          </div>
+          <p class="hint">La clave se conserva solo en memoria mientras esta página está abierta.</p>
+        </form>
+        <p id="connection-status" role="status" aria-live="polite">Desconectado</p>
+      </section>
+      <section aria-labelledby="mailboxes-title" class="panel">
+        <div class="section-heading">
+          <h2 id="mailboxes-title">Mailboxes</h2>
+          <button id="refresh" type="button" class="secondary" disabled>Actualizar</button>
+        </div>
+        <label for="mailbox-select">Mailbox seleccionado</label>
+        <select id="mailbox-select" disabled><option value="">Conecta una API key</option></select>
+      </section>
+      <section aria-labelledby="queue-title" class="panel">
+        <h2 id="queue-title">Cola</h2>
+        <p id="queue-status">Sin datos</p>
+      </section>
+      <section aria-labelledby="messages-title" class="panel">
+        <div class="section-heading">
+          <h2 id="messages-title">Mensajes entrantes</h2>
+          <span id="message-count">0 mensajes</span>
+        </div>
+        <ul id="messages" class="messages" aria-live="polite">
+          <li>Conecta una API key para cargar el buzón.</li>
+        </ul>
+      </section>
+      <p id="error" class="error" role="alert" hidden></p>
+    </main>
+  </body>
+</html>

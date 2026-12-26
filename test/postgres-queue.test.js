@@ -119,6 +119,8 @@ test('PostgreSQL store persists scoped messages and atomically enqueues durable 
     const api = await store.listenApi({ port: 0 });
     try {
       const client = new PostryClient({ baseUrl: `http://127.0.0.1:${api.port}`, apiKey: key.secret });
+      assert.equal((await client.listMailboxes()).data[0].id, mailbox.id);
+      assert.equal((await fetch(`http://127.0.0.1:${api.port}/dashboard`)).status, 200);
       const apiSent = await client.send({ from: 'sender@local.test', to: ['reader@local.test'], subject: 'PG HTTP', text: 'http path' },
         { idempotencyKey: 'pg-http-1' });
       assert.equal(apiSent.status, 'queued');
