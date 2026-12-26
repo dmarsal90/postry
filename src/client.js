@@ -47,8 +47,42 @@ export class PostryClient {
     });
   }
 
+  createMailboxAlias(mailboxId, address) {
+    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/aliases`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address }),
+    });
+  }
+
   listMailboxMessages(mailboxId, { limit = 50 } = {}) {
     return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?limit=${encodeURIComponent(limit)}`);
+  }
+
+  listThreads(mailboxId, { limit = 50 } = {}) {
+    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/threads?limit=${encodeURIComponent(limit)}`);
+  }
+
+  saveDraft(draft) {
+    return this.#request('/api/v1/drafts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(draft) });
+  }
+
+  listDrafts({ limit = 50 } = {}) {
+    return this.#request(`/api/v1/drafts?limit=${encodeURIComponent(limit)}`);
+  }
+
+  sendDraft(id, { idempotencyKey } = {}) {
+    return this.#request(`/api/v1/drafts/${encodeURIComponent(id)}/send`, {
+      method: 'POST', ...(idempotencyKey ? { headers: { 'idempotency-key': idempotencyKey } } : {}),
+    });
+  }
+
+  saveTemplate(template) {
+    return this.#request('/api/v1/templates', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(template) });
+  }
+
+  renderTemplate(name, variables = {}) {
+    return this.#request(`/api/v1/templates/${encodeURIComponent(name)}/render`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ variables }),
+    });
   }
 
   queueStats() {

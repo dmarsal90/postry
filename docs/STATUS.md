@@ -4,7 +4,7 @@ Actualizado: 2026-12-25
 
 ## Checkpoint
 
-La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2). La rama de trabajo es `feat/phase-2-domain-diagnostics`. La fase 2 tiene implementación y pruebas funcionales locales de SMTP propio. No hay staging público, así que interoperabilidad pública y entregabilidad real continúan pendientes. Estas pendientes no bloquean las fases posteriores.
+La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2) y la fase 2 en `main` (commit `410410d`, PR #3). La rama de trabajo actual es `feat/phase-3-mailboxes`. La fase 2 tiene implementación y pruebas funcionales locales de SMTP propio. No hay staging público, así que interoperabilidad pública y entregabilidad real continúan pendientes; esas validaciones externas no bloquean fases posteriores.
 
 ## Fase 0
 
@@ -51,6 +51,25 @@ La fase 1 está fusionada en `main` (commit `5c3293f`, PR #2). La rama de trabaj
 - `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 41 archivos.
 - `npm ci --ignore-scripts` → instalado desde el lockfile.
 - Node 22.22.2 emite `ExperimentalWarning` por `node:sqlite`.
+
+## Fase 3 — Buzones y adaptadores
+
+### Validación funcional local
+
+- [x] Persistencia de drafts, edición, scope tenant/proyecto y envío desde draft.
+- [x] Alias de buzón resuelto por el receptor SMTP sin abrir relay; los mensajes quedan bajo el mailbox destino.
+- [x] Plantillas con variables de texto y escape de HTML.
+- [x] Agrupación local inicial por `Message-ID`, `In-Reply-To` y `References` de mensajes entrantes.
+- [x] Contratos de métodos para OAuth, SMTP e IMAP; prueba local de aceptación/rechazo de adaptadores.
+- [x] Endpoints HTTP y wrappers `PostryClient` para crear/enviar drafts, guardar/renderizar plantillas, aliases y threads.
+- [ ] Adaptadores completos OAuth/IMAP y validación con proveedores reales pendientes; no se probaron scopes, renovación/revocación de tokens ni sincronización remota.
+
+### Gates ejecutados
+
+- `npm test` → 17/17 aprobadas. Incluye migración legacy y reinicio con drafts, API/cliente, plantillas, alias entrante, threading y contratos de adaptador; SMTP/HTTP solo usan loopback.
+- `npm run check` → aprobado.
+- `git diff --check` → aprobado.
+- `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` → aprobado, 42 archivos.
 
 ## Riesgos y pendientes
 

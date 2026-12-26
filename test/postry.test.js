@@ -14,6 +14,7 @@ import { sendSmtp } from '../src/smtp-transport.js';
 import { createDkimSigner, verifyDkim } from '../src/dkim.js';
 import { createMimeMessage } from '../src/mime.js';
 import { diagnoseDomain } from '../src/domain-diagnostics.js';
+import { assertProviderAdapter, providerAdapterContracts } from '../src/provider-adapters.js';
 
 async function fixture(t, options = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-test-'));
@@ -114,7 +115,8 @@ test('migrates the original completed-job schema without losing data', async (t)
   assert.equal(migrated.attempts, 0);
   assert.equal(migrated.available_at, '2026-01-01T00:00:00.000Z');
   assert.equal(migrated.completed_at, '2026-01-01T00:00:00.000Z');
-  assert.deepEqual(mail.db.prepare('PRAGMA table_info(inbound_messages)').all().map((column) => column.name).slice(-2), ['status', 'auth_results_json']);
+  assert.deepEqual(mail.db.prepare('PRAGMA table_info(inbound_messages)').all().map((column) => column.name).slice(-5),
+    ['status', 'auth_results_json', 'message_id_header', 'in_reply_to', 'references_json']);
 });
 
 test('durable queue survives restart and captures idempotently', async (t) => {
@@ -150,6 +152,34 @@ test('validates message header injection and payload size', async (t) => {
   assert.throws(() => mail.send(payload(key.secret, { text: 'x'.repeat(1024 * 1024) })), { statusCode: 413 });
 });
 
+test('drafts, templates and provider contracts are scoped to the authenticated project', async (t) => {
+  const { dataDir, mail: initialMail, key, tenant } = await fixture(t);
+  let mail = initialMail;
+  const draft = mail.saveDraft({ apiKey: key.secret, from: 'sender@example.test', subject: 'Hello {{name}}' });
+  const updated = mail.saveDraft({ apiKey: key.secret, id: draft.id, from: 'sender@example.test', to: ['reader@example.test'],
+    subject: 'Hello {{name}}', text: 'Hi {{name}}', html: '<p>{{name}}</p>' });
+  assert.equal(updated.id, draft.id);
+  await mail.close();
+  mail = await Postry.create({ dataDir });
+  t.after(() => mail.close());
+  assert.equal(mail.getDraft({ apiKey: key.secret, id: draft.id }).text, 'Hi {{name}}');
+  mail.saveTemplate({ apiKey: key.secret, name: 'welcome', subject: 'Hi {{name}}', text: 'Hello {{name}}', html: '<b>{{name}}</b>' });
+  assert.deepEqual(mail.renderTemplate({ apiKey: key.secret, name: 'welcome', variables: { name: '<Ada>' } }), {
+    subject: 'Hi <Ada>', text: 'Hello <Ada>', html: '<b>&lt;Ada&gt;</b>',
+  });
+  const sent = mail.sendDraft({ apiKey: key.secret, id: draft.id, idempotencyKey: 'draft-send-1' });
+  assert.equal(sent.status, 'queued');
+  assert.equal(mail.listDrafts({ apiKey: key.secret }).length, 0);
+  assert.throws(() => mail.getDraft({ apiKey: key.secret, id: draft.id }), { statusCode: 404 });
+
+  const otherProject = mail.createProject({ tenantId: tenant.id, name: 'isolated' });
+  const otherKey = mail.createApiKey({ tenantId: tenant.id, projectId: otherProject.id, name: 'isolated-key' });
+  assert.throws(() => mail.renderTemplate({ apiKey: otherKey.secret, name: 'welcome', variables: {} }), { statusCode: 404 });
+  assert.equal(providerAdapterContracts.oauth.includes('refreshToken'), true);
+  assert.doesNotThrow(() => assertProviderAdapter('smtp', { async send() {} }));
+  assert.throws(() => assertProviderAdapter('imap', { async listMessages() {} }), /fetchMessage/);
+});
+
 test('loopback API exposes scoped mailbox, queue and message flows', async (t) => {
   const { mail, tenant, key } = await fixture(t);
   assert.throws(() => mail.listen({ host: '0.0.0.0' }), /loopback/);
@@ -167,6 +197,18 @@ test('loopback API exposes scoped mailbox, queue and message flows', async (t) =
   assert.equal(listed.data.length, 1);
   assert.equal(listed.data[0].id, sent.id);
   assert.ok((await client.listEvents()).data.some((event) => event.type === 'message.captured_local' && event.payload.data.messageId === sent.id));
+  const draft = await client.saveDraft({ from: 'sender@example.test', to: ['reader@example.test'], subject: 'Draft API', text: 'saved' });
+  assert.equal(draft.subject, 'Draft API');
+  await client.saveTemplate({ name: 'api-template', subject: 'Hello {{name}}', text: 'Hi {{name}}', html: '<b>{{name}}</b>' });
+  assert.equal((await client.renderTemplate('api-template', { name: '<Ada>' })).html, '<b>&lt;Ada&gt;</b>');
+  assert.equal((await client.listDrafts()).data.length, 1);
+  const sentDraft = await client.sendDraft(draft.id, { idempotencyKey: 'api-draft-1' });
+  assert.equal(sentDraft.status, 'queued');
+  mail.processNext();
+  assert.equal((await client.listDrafts()).data.length, 0);
+  const alias = await client.createMailboxAlias(mailbox.id, 'api-alias@local.test');
+  assert.equal(alias.address, 'api-alias@local.test');
+  assert.deepEqual((await client.listThreads(mailbox.id)).data, []);
   const otherTenant = mail.createTenant({ name: 'other' });
   const otherProject = mail.createProject({ tenantId: otherTenant.id, name: 'other' });
   const otherKey = mail.createApiKey({ tenantId: otherTenant.id, projectId: otherProject.id, name: 'other-key' });
@@ -216,10 +258,11 @@ test('queue backpressure and bounded retry exhaustion are visible', async (t) =>
 test('loopback SMTP receiver rejects relay and durably stores accepted MIME before 250', async (t) => {
   const { mail, key, tenant, project } = await fixture(t);
   const mailbox = mail.createMailbox({ tenantId: tenant.id, projectId: project.id, address: 'inbox@local.test', apiKey: key.secret });
+  mail.createAlias({ apiKey: key.secret, mailboxId: mailbox.id, address: 'alias@local.test' });
   const smtp = await mail.listenSmtp({ port: 0, maxMessageBytes: 32 * 1024 });
   t.after(() => smtp.close());
   const accepted = await sendSmtp({ host: '127.0.0.1', port: smtp.port, secure: 'starttls', timeoutMs: 3000,
-    sender: 'sender@example.test', recipients: [mailbox.address], message: 'From: sender@example.test\r\nTo: inbox@local.test\r\nSubject: SMTP fixture\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nstored durably\r\n' });
+    sender: 'sender@example.test', recipients: [mailbox.address], message: 'From: sender@example.test\r\nTo: inbox@local.test\r\nMessage-ID: <fixture-root@local.test>\r\nSubject: SMTP fixture\r\nContent-Type: text/plain; charset=utf-8\r\n\r\nstored durably\r\n' });
   assert.deepEqual(accepted.accepted, [mailbox.address]);
   const stored = mail.listMailboxMessages({ apiKey: key.secret, mailboxId: mailbox.id });
   assert.equal(stored.length, 1);
@@ -229,6 +272,13 @@ test('loopback SMTP receiver rejects relay and durably stores accepted MIME befo
   await assert.rejects(sendSmtp({ host: '127.0.0.1', port: smtp.port, sender: 'sender@example.test', recipients: ['relay@outside.test'], message: 'Subject: no relay\r\n\r\ndeny\r\n' }), { code: 'SMTP_RECIPIENT_REJECTED' });
   await assert.rejects(sendSmtp({ host: '127.0.0.1', port: smtp.port, sender: 'sender@example.test', recipients: [mailbox.address], message: `Subject: too large\r\n\r\n${'x'.repeat(40 * 1024)}\r\n` }));
   assert.equal(mail.listMailboxMessages({ apiKey: key.secret, mailboxId: mailbox.id }).length, 1);
+  const aliased = await sendSmtp({ host: '127.0.0.1', port: smtp.port, sender: 'sender@example.test', recipients: ['alias@local.test'],
+    message: 'Message-ID: <fixture-thread-1@local.test>\r\nSubject: Re: SMTP fixture\r\nIn-Reply-To: <fixture-root@local.test>\r\nReferences: <fixture-root@local.test>\r\n\r\nalias delivery\r\n' });
+  assert.deepEqual(aliased.accepted, ['alias@local.test']);
+  const threads = mail.listThreads({ apiKey: key.secret, mailboxId: mailbox.id });
+  assert.equal(threads.length, 1);
+  assert.equal(threads[0].messages.length, 2);
+  assert.ok(threads[0].messages.some((message) => message.messageId === '<fixture-thread-1@local.test>'));
 });
 
 test('independent Postry instances deliver through STARTTLS and persist acceptance', async (t) => {

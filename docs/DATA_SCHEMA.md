@@ -13,5 +13,8 @@
 | delivery_recipients | tenant_id, project_id, message_id, recipient, status, response code, attempts | estado SMTP por destinatario |
 | delivery_events | id, tenant_id, project_id, message_id, type, payload, webhook status/retry | outbox scoped por proyecto |
 | dsn_reports | report hash, tenant_id, project_id, message_id, recipient, action | dedupe y correlación de DSN scoped |
+| drafts | id, tenant_id, project_id, from/to, subject, bodies, timestamps | persistencia editable por proyecto |
+| mailbox_aliases | id, tenant_id, project_id, mailbox_id, address | alias global único que enruta al mailbox del mismo scope |
+| templates | id, tenant_id, project_id, name, subject, bodies, timestamps | nombre único por proyecto |
 
-La recepción SMTP limita MIME a 1 MiB por defecto. Adjuntos no tienen representación/descarga propia; hilos y tablas de proveedor siguen sin implementar. RCPT requiere una dirección de mailbox configurada sin ambigüedad. El MIME entrante y sus resultados SPF/DKIM/DMARC se escriben en SQLite antes del `250`.
+La recepción SMTP limita MIME a 1 MiB por defecto. Adjuntos no tienen representación/descarga propia. El threading local inicial conserva `Message-ID`, `In-Reply-To` y `References` del MIME entrante. RCPT requiere dirección de mailbox o alias configurado sin ambigüedad. El MIME entrante y sus resultados SPF/DKIM/DMARC se escriben en SQLite antes del `250`.
