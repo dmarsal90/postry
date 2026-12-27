@@ -4,11 +4,11 @@
   "cpu": "AMD Ryzen 5 5500U with Radeon Graphics",
   "cores": 12,
   "sqlite": {
-    "sendPerSecond": 1903,
-    "processPerSecond": 1478
+    "sendPerSecond": 1906,
+    "processPerSecond": 1443
   },
   "postgres": {
-    "sendPerSecond": 312,
-    "processPerSecond": 185
+    "sendPerSecond": 314,
+    "processPerSecond": 168
   }
 }

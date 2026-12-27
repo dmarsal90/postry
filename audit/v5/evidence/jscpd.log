@@ -49,13 +49,13 @@ Clone found (javascript):
 ┌────────────┬────────────────┬─────────────┬──────────────┬──────────────┬──────────────────┬───────────────────┐
 │ Format     │ Files analyzed │ Total lines │ Total tokens │ Clones found │ Duplicated lines │ Duplicated tokens │
 ├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤
-│ javascript │ 23             │ 4500        │ 71352        │ 12           │ 76 (1.69%)       │ 1306 (1.83%)      │
+│ javascript │ 23             │ 4503        │ 71371        │ 12           │ 76 (1.69%)       │ 1306 (1.83%)      │
 ├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤
-│ Total:     │ 23             │ 4500        │ 71352        │ 12           │ 76 (1.69%)       │ 1306 (1.83%)      │
+│ Total:     │ 23             │ 4503        │ 71371        │ 12           │ 76 (1.69%)       │ 1306 (1.83%)      │
 └────────────┴────────────────┴─────────────┴──────────────┴──────────────┴──────────────────┴───────────────────┘
 Found 12 clones.
 JSON report saved to /tmp/claude-1000/s/503941984873/scratchpad/v5/jscpd/jscpd-report.json
-time: 702.237ms
+time: 694.703ms
 
 💡 Auto-refactor with AI: npx skills add kucherenko/jscpd
 🎩 New: Gangsta Agents — discipline your AI coding → gangsta.page

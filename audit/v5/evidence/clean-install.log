@@ -1,4 +1,4 @@
-tarball sha256 0f9341efa801d781f55b982ac2eb00d6e23d242808b7de87ca5583d6d4f9496e
+tarball sha256 9af49e50f9f7f5b85d96331897087218f95e3826316a4e17b4c8f5ae8944bfef
 types: consumer compiled with tsc 5.9.3 against the installed tarball
 node v22.24.0
 ok - every export resolves from the installed package
@@ -8,3 +8,4 @@ ok - CLI start, dashboard and packaged SDK example
 ok - SMTP receive into a mailbox
 ok - SMTP send to a local peer through the worker
 clean install: all checks passed
+exit 0

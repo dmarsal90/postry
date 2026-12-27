@@ -1,7 +1,9 @@
-[90m5:36AM[0m [32mINF[0m [1m35 commits scanned.[0m
-[90m5:36AM[0m [32mINF[0m [1mscanned ~5627003 bytes (5.63 MB) in 2.55s[0m
-[90m5:36AM[0m [32mINF[0m [1mno leaks found[0m
-git-exit 0
-[90m5:36AM[0m [32mINF[0m [1mscanned ~5162526 bytes (5.16 MB) in 1.69s[0m
-[90m5:36AM[0m [32mINF[0m [1mno leaks found[0m
-dir-exit 0
+== gitleaks git
+[90m6:09AM[0m [32mINF[0m [1m41 commits scanned.[0m
+[90m6:09AM[0m [32mINF[0m [1mscanned ~5935043 bytes (5.94 MB) in 2.75s[0m
+[90m6:09AM[0m [32mINF[0m [1mno leaks found[0m
+exit 0
+== gitleaks dir
+[90m6:09AM[0m [32mINF[0m [1mscanned ~5603638 bytes (5.60 MB) in 2.72s[0m
+[90m6:09AM[0m [32mINF[0m [1mno leaks found[0m
+exit 0

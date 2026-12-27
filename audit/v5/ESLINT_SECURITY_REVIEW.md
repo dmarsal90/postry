@@ -1,12 +1,12 @@
 # Revisión de avisos ESLint de seguridad (V5)
 
-Salida original: `evidence/eslint.json`. 92 avisos, 0 errores: 53 en código de producto o scripts, 39 en pruebas y auditorías.
+Salida original: `evidence/eslint.json`. 96 avisos, 0 errores: 53 en código de producto o scripts, 43 en pruebas y auditorías.
 
 | Clasificación | Avisos |
 |---|---|
 | CONFIRMED_RISK | 0 |
 | FIXED_VERIFIED | 1 |
-| FALSE_POSITIVE_WITH_EVIDENCE | 91 |
+| FALSE_POSITIVE_WITH_EVIDENCE | 95 |
 | NOT_VERIFIED | 0 |
 
 ## Por qué creció de 42 (V2) a 86 (V4) y 92 (V5)
@@ -49,8 +49,12 @@ No se desactivó ninguna regla ni se excluyó ningún archivo.
 | audit/v3/tests/gaps.audit.mjs:69:3 | detect-non-literal-fs-filename | FALSE_POSITIVE_WITH_EVIDENCE | Código de prueba o de auditoría, fuera de `files` del paquete; rutas, índices y expresiones los fija el propio test. |
 | audit/v3/tests/gaps.audit.mjs:75:14 | detect-non-literal-fs-filename | FALSE_POSITIVE_WITH_EVIDENCE | Código de prueba o de auditoría, fuera de `files` del paquete; rutas, índices y expresiones los fija el propio test. |
 | audit/v3/tests/transport.audit.mjs:35:30 | detect-object-injection | FALSE_POSITIVE_WITH_EVIDENCE | Código de prueba o de auditoría, fuera de `files` del paquete; rutas, índices y expresiones los fija el propio test. |
+| audit/v5/evidence/mutate.mjs:68:20 | detect-non-literal-fs-filename | FALSE_POSITIVE_WITH_EVIDENCE | Código de prueba o de auditoría, fuera de `files` del paquete; rutas, índices y expresiones los fija el propio test. |
+| audit/v5/evidence/mutate.mjs:71:3 | detect-non-literal-fs-filename | FALSE_POSITIVE_WITH_EVIDENCE | Código de prueba o de auditoría, fuera de `files` del paquete; rutas, índices y expresiones los fija el propio test. |
+| audit/v5/evidence/mutate.mjs:73:3 | detect-non-literal-fs-filename | FALSE_POSITIVE_WITH_EVIDENCE | Código de prueba o de auditoría, fuera de `files` del paquete; rutas, índices y expresiones los fija el propio test. |
 | audit/v5/evidence/regex-timing.mjs:8:16 | detect-non-literal-fs-filename | FALSE_POSITIVE_WITH_EVIDENCE | Código de prueba o de auditoría, fuera de `files` del paquete; rutas, índices y expresiones los fija el propio test. |
 | audit/v5/evidence/regex-timing.mjs:11:10 | detect-non-literal-regexp | FALSE_POSITIVE_WITH_EVIDENCE | Código de prueba o de auditoría, fuera de `files` del paquete; rutas, índices y expresiones los fija el propio test. |
+| audit/v5/evidence/upgrade-history.mjs:61:8 | detect-non-literal-fs-filename | FALSE_POSITIVE_WITH_EVIDENCE | Código de prueba o de auditoría, fuera de `files` del paquete; rutas, índices y expresiones los fija el propio test. |
 | audit/v5/tests/architecture.audit.mjs:6:24 | detect-non-literal-fs-filename | FALSE_POSITIVE_WITH_EVIDENCE | Código de prueba o de auditoría, fuera de `files` del paquete; rutas, índices y expresiones los fija el propio test. |
 | audit/v5/tests/architecture.audit.mjs:17:19 | detect-non-literal-fs-filename | FALSE_POSITIVE_WITH_EVIDENCE | Código de prueba o de auditoría, fuera de `files` del paquete; rutas, índices y expresiones los fija el propio test. |
 | audit/v5/tests/architecture.audit.mjs:26:24 | detect-non-literal-fs-filename | FALSE_POSITIVE_WITH_EVIDENCE | Código de prueba o de auditoría, fuera de `files` del paquete; rutas, índices y expresiones los fija el propio test. |
