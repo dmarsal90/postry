@@ -4,11 +4,11 @@
  "branch": "feat/postry-product-completion-v6",
  "total": 106,
  "summary": {
-  "FIXED_VERIFIED": 98,
+  "FIXED_VERIFIED": 100,
   "PENDING_LEGAL_APPROVAL": 1,
   "PENDING_EXTERNAL_VALIDATION": 2,
-  "PARTIAL": 2,
-  "NOT_FIXED": 2,
+  "PARTIAL": 1,
+  "NOT_FIXED": 1,
   "FALSE_POSITIVE_VERIFIED": 1
  },
  "findings": [
@@ -1237,7 +1237,7 @@
    "severity": "HIGH",
    "title": "Un correo sin autenticar que imitaba un valor cifrado rompía el listado del buzón",
    "v4Status": null,
-   "status": "PARTIAL",
+   "status": "FIXED_VERIFIED",
    "dependency": "INTERNAL_CODE",
    "evidence": [
     "v5: postgres: a mailbox stays readable after mail that imitates a sealed value [PASS]",
@@ -1245,7 +1245,7 @@
    ],
    "residualRisk": null,
    "v5Status": "FIXED_VERIFIED",
-   "v6Note": "La corrección solo protege escrituras nuevas: una base ya envenenada sigue rota (V6-001)."
+   "v6Note": "Completado por V6-001."
   },
   {
    "id": "V5-003",
@@ -1518,12 +1518,13 @@
    "title": "Una base que ya guardó un cuerpo que imita un valor cifrado sigue rompiendo lecturas y reencrypt() tras actualizar",
    "v4Status": null,
    "v5Status": null,
-   "status": "NOT_FIXED",
+   "status": "FIXED_VERIFIED",
    "dependency": "INTERNAL_CODE",
    "evidence": [
-    "audit/v6/tests/verification.audit.mjs: 6 pruebas FAIL (SQLite y PostgreSQL, Node 22 y 24)"
+    "audit/v6/tests/verification.audit.mjs (13/13, Node 22 y 24)",
+    "audit/v6/evidence/upgrade-poisoned.log: correo recibido con V4, legible tras actualizar"
    ],
-   "residualRisk": "Un remitente sin autenticar pudo dejar el buzón ilegible antes de V5 y sigue así."
+   "residualRisk": "Quien ya tuviera una clave de API y escribiera antes de V5 dos valores con forma exacta en la misma fila conservaría una fila ilegible."
   }
  ]
 }

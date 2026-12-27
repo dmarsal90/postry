@@ -14,21 +14,42 @@ import { both } from '../../v5/tests/helpers.mjs';
 const draft = (store, apiKey, text) => store.saveDraft({ apiKey, from: 'x@a.test', subject: 's', text });
 const table = (backend) => (backend === 'postgres' ? 'postry_drafts' : 'drafts');
 const key32 = Buffer.alloc(32, 7);
+// Leaves the database as an earlier release recorded it, so that reopening runs the upgrade.
+const asEarlierRelease = async (backend, query) => {
+  if (backend === 'sqlite') return query('DELETE FROM schema_migrations WHERE version=12');
+  await query('DELETE FROM postry_schema_migrations');
+  return query('INSERT INTO postry_schema_migrations(version) VALUES(7)');
+};
 
 // V5-002 protects new writes. A database written by V4 may already hold the look-alike bytes unmarked.
 for (const prefix of ['pe1', 'pe2']) {
   both(test, `a ${prefix} look-alike stored by an earlier version does not break reads after upgrade`, async (t, start, backend) => {
-    const { store, key, query } = await start();
+    const { store, key, query, reopen } = await start();
     const saved = await draft(store, key, 'placeholder');
-    await query(`UPDATE ${table(backend)} SET text_body='\u0001${prefix}:not-sealed' WHERE id='${saved.id}'`);
-    await assert.doesNotReject(async () => store.listDrafts({ apiKey: key }));
+    // Both a crude imitation and one with the exact shape of a sealed value.
+    for (const value of [`\u0001${prefix}:not-sealed`, `\u0001${prefix}:k:${'A'.repeat(60)}`]) {
+      await query(`UPDATE ${table(backend)} SET text_body='${value}' WHERE id='${saved.id}'`);
+      await asEarlierRelease(backend, query);
+      const upgraded = await reopen({});
+      assert.equal((await upgraded.getDraft({ apiKey: key, id: saved.id })).text, value);
+    }
   });
 }
+
+both(test, 'the upgrade leaves genuinely sealed rows untouched', async (t, start, backend) => {
+  const encryption = { activeKey: 'k', keys: { k: key32 } };
+  const { store, key, query, reopen } = await start({ encryption });
+  const saved = await draft(store, key, 'secret');
+  await asEarlierRelease(backend, query);
+  const upgraded = await reopen({ encryption });
+  assert.equal((await upgraded.getDraft({ apiKey: key, id: saved.id })).text, 'secret');
+});
 
 both(test, 'one unmarked look-alike does not stop an operator from turning encryption on', async (t, start, backend) => {
   const { store, key, query, reopen } = await start();
   const saved = await draft(store, key, 'placeholder');
   await query(`UPDATE ${table(backend)} SET text_body='\u0001pe2:not-sealed' WHERE id='${saved.id}'`);
+  await asEarlierRelease(backend, query);
   const sealed = await reopen({ encryption: { activeKey: 'k', keys: { k: key32 } } });
   await assert.doesNotReject(async () => sealed.reencrypt());
 });

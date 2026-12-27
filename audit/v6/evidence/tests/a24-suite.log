@@ -1,0 +1,268 @@
+TAP version 13
+# Subtest: CI provides everything the optional tests need
+ok 1 - CI provides everything the optional tests need
+  ---
+  duration_ms: 8.0775
+  type: 'test'
+  ...
+# Subtest: PostgreSQL queue claims jobs across independent workers and enforces scope and leases
+ok 2 - PostgreSQL queue claims jobs across independent workers and enforces scope and leases
+  ---
+  duration_ms: 381.308052
+  type: 'test'
+  ...
+# Subtest: PostgreSQL store persists scoped messages and atomically enqueues durable work
+ok 3 - PostgreSQL store persists scoped messages and atomically enqueues durable work
+  ---
+  duration_ms: 285.237876
+  type: 'test'
+  ...
+# Subtest: PostgreSQL store delivers queued mail through a local Postry SMTP receiver
+ok 4 - PostgreSQL store delivers queued mail through a local Postry SMTP receiver
+  ---
+  duration_ms: 236.104314
+  type: 'test'
+  ...
+# Subtest: PostgreSQL SMTP receiver persists mail and rejects unknown recipients
+ok 5 - PostgreSQL SMTP receiver persists mail and rejects unknown recipients
+  ---
+  duration_ms: 297.725887
+  type: 'test'
+  ...
+# Subtest: PostgresStore.close stops an API listener it owns
+ok 6 - PostgresStore.close stops an API listener it owns
+  ---
+  duration_ms: 5.111925
+  type: 'test'
+  ...
+# Subtest: PostgreSQL local capture enforces the project storage quota across concurrent workers
+ok 7 - PostgreSQL local capture enforces the project storage quota across concurrent workers
+  ---
+  duration_ms: 87.766937
+  type: 'test'
+  ...
+# Subtest: PostgreSQL webhook dispatch releases database locks while the endpoint is slow
+ok 8 - PostgreSQL webhook dispatch releases database locks while the endpoint is slow
+  ---
+  duration_ms: 56.535213
+  type: 'test'
+  ...
+# Subtest: PostgreSQL encryption upgrades pe1 and rejects ciphertext moved between fields
+ok 9 - PostgreSQL encryption upgrades pe1 and rejects ciphertext moved between fields
+  ---
+  duration_ms: 73.045122
+  type: 'test'
+  ...
+# Subtest: domain diagnostics report MX, SPF and DMARC from injected DNS results
+ok 10 - domain diagnostics report MX, SPF and DMARC from injected DNS results
+  ---
+  duration_ms: 5.331432
+  type: 'test'
+  ...
+# Subtest: domain diagnostics distinguish missing and temporary DNS errors
+ok 11 - domain diagnostics distinguish missing and temporary DNS errors
+  ---
+  duration_ms: 0.842857
+  type: 'test'
+  ...
+# Subtest: domain diagnostics reject invalid DNS names before lookup
+ok 12 - domain diagnostics reject invalid DNS names before lookup
+  ---
+  duration_ms: 0.927792
+  type: 'test'
+  ...
+# Subtest: creates tenant, project and key; key secret is not stored in the database
+ok 13 - creates tenant, project and key; key secret is not stored in the database
+  ---
+  duration_ms: 27.261838
+  type: 'test'
+  ...
+# Subtest: domain ownership requires the project TXT challenge before mailbox or sender use
+ok 14 - domain ownership requires the project TXT challenge before mailbox or sender use
+  ---
+  duration_ms: 20.793419
+  type: 'test'
+  ...
+# Subtest: migrates the original completed-job schema without losing data
+ok 15 - migrates the original completed-job schema without losing data
+  ---
+  duration_ms: 56.065921
+  type: 'test'
+  ...
+# Subtest: address registry migration preserves global mailbox and alias uniqueness after restart
+ok 16 - address registry migration preserves global mailbox and alias uniqueness after restart
+  ---
+  duration_ms: 18.894111
+  type: 'test'
+  ...
+# Subtest: durable queue survives restart and captures idempotently
+ok 17 - durable queue survives restart and captures idempotently
+  ---
+  duration_ms: 22.704741
+  type: 'test'
+  ...
+# Subtest: SQLite backup restores a consistent snapshot with a matching checksum
+ok 18 - SQLite backup restores a consistent snapshot with a matching checksum
+  ---
+  duration_ms: 32.501979
+  type: 'test'
+  ...
+# Subtest: rejects a revoked key and rejects a key scoped to another project
+ok 19 - rejects a revoked key and rejects a key scoped to another project
+  ---
+  duration_ms: 14.55871
+  type: 'test'
+  ...
+# Subtest: validates message header injection and payload size
+ok 20 - validates message header injection and payload size
+  ---
+  duration_ms: 18.789967
+  type: 'test'
+  ...
+# Subtest: rejects deterministic header injection corpus without persisting messages
+ok 21 - rejects deterministic header injection corpus without persisting messages
+  ---
+  duration_ms: 25.940662
+  type: 'test'
+  ...
+# Subtest: drafts, templates and provider contracts are scoped to the authenticated project
+ok 22 - drafts, templates and provider contracts are scoped to the authenticated project
+  ---
+  duration_ms: 29.019005
+  type: 'test'
+  ...
+# Subtest: sending the same SQLite draft repeatedly atomically creates one message
+ok 23 - sending the same SQLite draft repeatedly atomically creates one message
+  ---
+  duration_ms: 20.97684
+  type: 'test'
+  ...
+# Subtest: loopback API exposes scoped mailbox, queue and message flows
+ok 24 - loopback API exposes scoped mailbox, queue and message flows
+  ---
+  duration_ms: 159.070577
+  type: 'test'
+  ...
+# Subtest: expired queue lease is reclaimed and stale worker cannot complete it
+ok 25 - expired queue lease is reclaimed and stale worker cannot complete it
+  ---
+  duration_ms: 23.689668
+  type: 'test'
+  ...
+# Subtest: background worker drains the persistent queue
+ok 26 - background worker drains the persistent queue
+  ---
+  duration_ms: 19.465467
+  type: 'test'
+  ...
+# Subtest: queue backpressure and bounded retry exhaustion are visible
+ok 27 - queue backpressure and bounded retry exhaustion are visible
+  ---
+  duration_ms: 17.796867
+  type: 'test'
+  ...
+# Subtest: loopback SMTP receiver rejects relay and durably stores accepted MIME before 250
+ok 28 - loopback SMTP receiver rejects relay and durably stores accepted MIME before 250
+  ---
+  duration_ms: 469.86339
+  type: 'test'
+  ...
+# Subtest: independent Postry instances deliver through STARTTLS and persist acceptance
+ok 29 - independent Postry instances deliver through STARTTLS and persist acceptance
+  ---
+  duration_ms: 870.254483
+  type: 'test'
+  ...
+# Subtest: inbound delivery stays isolated across domains and tenants
+ok 30 - inbound delivery stays isolated across domains and tenants
+  ---
+  duration_ms: 133.798716
+  type: 'test'
+  ...
+# Subtest: public SMTP requires explicit opt-in, TLS material and domain authentication
+ok 31 - public SMTP requires explicit opt-in, TLS material and domain authentication
+  ---
+  duration_ms: 9.137183
+  type: 'test'
+  ...
+# Subtest: S3-compatible object store signs requests and round-trips objects against a loopback fixture
+ok 32 - S3-compatible object store signs requests and round-trips objects against a loopback fixture
+  ---
+  duration_ms: 65.234608
+  type: 'test'
+  ...
+# Subtest: DKIM signer and verifier preserve simple/simple bytes and reject changed body
+ok 33 - DKIM signer and verifier preserve simple/simple bytes and reject changed body
+  ---
+  duration_ms: 46.999497
+  type: 'test'
+  ...
+# Subtest: Postry DKIM signatures verify with mailauth strict mode
+ok 34 - Postry DKIM signatures verify with mailauth strict mode
+  ---
+  duration_ms: 49.299911
+  type: 'test'
+  ...
+# Subtest: Postry verifies a mailauth DKIM signature
+ok 35 - Postry verifies a mailauth DKIM signature
+  ---
+  duration_ms: 37.486316
+  type: 'test'
+  ...
+# Subtest: SPF redirect is the fallback modifier after mechanisms
+ok 36 - SPF redirect is the fallback modifier after mechanisms
+  ---
+  duration_ms: 1.671491
+  type: 'test'
+  ...
+# Subtest: DMARC organizational alignment observes private public suffixes
+ok 37 - DMARC organizational alignment observes private public suffixes
+  ---
+  duration_ms: 1.539756
+  type: 'test'
+  ...
+# Subtest: pending domain claims do not block the tenant that proves ownership
+ok 38 - pending domain claims do not block the tenant that proves ownership
+  ---
+  duration_ms: 18.8604
+  type: 'test'
+  ...
+# Subtest: local tenant can use .test mailboxes without DNS and only captures messages
+ok 39 - local tenant can use .test mailboxes without DNS and only captures messages
+  ---
+  duration_ms: 14.016289
+  type: 'test'
+  ...
+# Subtest: vault binds pe2 ciphertext to its table, row and field context
+ok 40 - vault binds pe2 ciphertext to its table, row and field context
+  ---
+  duration_ms: 4.014473
+  type: 'test'
+  ...
+# Subtest: vault reads legacy pe1 and reencrypts it using pe2 context
+ok 41 - vault reads legacy pe1 and reencrypts it using pe2 context
+  ---
+  duration_ms: 1.166421
+  type: 'test'
+  ...
+# Subtest: encrypted SQLite SMTP reception binds MIME and parsed fields and survives restart
+ok 42 - encrypted SQLite SMTP reception binds MIME and parsed fields and survives restart
+  ---
+  duration_ms: 165.281944
+  type: 'test'
+  ...
+# Subtest: SQLite reencrypt upgrades pe1 drafts, rejects field swaps and survives restart
+ok 43 - SQLite reencrypt upgrades pe1 drafts, rejects field swaps and survives restart
+  ---
+  duration_ms: 15.039341
+  type: 'test'
+  ...
+1..43
+# tests 43
+# suites 0
+# pass 43
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 5259.458608
