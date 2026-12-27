@@ -1,4 +1,5 @@
 // V5 helpers: the same scenario runs against both backends. Loopback only; no real DNS or mail.
+import { Postry } from '../../../src/index.js';
 import { PostgresStore } from '../../../src/postgres-store.js';
 import { account, fixture, prove, resolverFor } from '../../v2/tests/helpers.mjs';
 
@@ -7,8 +8,11 @@ export const connectionString = process.env.POSTRY_TEST_POSTGRES_URL;
 async function sqlite(t, options) {
   const env = await fixture(t, options);
   const other = account(env.mail, 'b');
+  let current = env.mail;
   return { store: env.mail, txt: env.txt, key: env.key.secret, otherKey: other.key.secret, worker: () => (options.smtpTransport ? env.mail.deliverNext() : env.mail.processNext()),
-    query: (sql, ...args) => env.mail.db.prepare(sql).all(...args) };
+    query: (sql, ...args) => current.db.prepare(sql).all(...args),
+    // Opens the same database again with other options, as a restarted process would.
+    reopen: async (next) => { await current.close(); current = await Postry.create({ dataDir: env.dataDir, ...next }); const opened = current; t.after(() => opened.close()); return opened; } };
 }
 
 async function postgres(t, options) {
@@ -32,7 +36,8 @@ async function postgres(t, options) {
       if (job) await store.completeMessage({ tenantId: job.tenant_id, projectId: job.project_id, jobId: job.id, workerId: job.workerId });
       return job;
     },
-    query: async (sql, ...args) => (await store.pool.query(sql, args)).rows };
+    query: async (sql, ...args) => (await store.pool.query(sql, args)).rows,
+    reopen: async (next) => { const again = new PostgresStore({ connectionString, ...next }); await again.migrate(); t.after(() => again.close()); return again; } };
 }
 
 // Registers one test per backend. PostgreSQL is skipped only when it is not configured (CI fails instead).

@@ -171,3 +171,30 @@ both(test, 'bodies are never stored in clear when encryption is configured', asy
     }
   }
 });
+
+both(test, 'key rotation survives a restart and ciphertext is bound to tenant, row and field', async (t, start, backend) => {
+  const k1 = Buffer.alloc(32, 1);
+  const k2 = Buffer.alloc(32, 2);
+  const { store, key, otherKey, query, reopen } = await start({ encryption: { activeKey: 'k1', keys: { k1 } } });
+  const save = (apiKey, text) => store.saveDraft({ apiKey, from: 'x@a.test', subject: 's', text, html: `${text}-html` });
+  const first = await save(key, 'first');
+  const second = await save(key, 'second');
+  const foreign = await save(otherKey, 'foreign');
+
+  const rotated = await reopen({ encryption: { activeKey: 'k2', keys: { k1, k2 } } });
+  assert.equal((await rotated.getDraft({ apiKey: key, id: first.id })).text, 'first');
+  assert.ok((await rotated.reencrypt()).rows >= 3);
+  const only = await reopen({ encryption: { activeKey: 'k2', keys: { k2 } } });
+  assert.equal((await only.getDraft({ apiKey: key, id: first.id })).text, 'first');
+  assert.equal((await only.getDraft({ apiKey: otherKey, id: foreign.id })).html, 'foreign-html');
+
+  const table = backend === 'postgres' ? 'postry_drafts' : 'drafts';
+  const column = async (name, id) => (await query(`SELECT ${name} AS value FROM ${table} WHERE id='${id}'`))[0].value;
+  const original = await column('text_body', first.id);
+  for (const [source, sourceId] of [['html_body', first.id], ['text_body', second.id], ['text_body', foreign.id]]) {
+    await query(`UPDATE ${table} SET text_body='${await column(source, sourceId)}' WHERE id='${first.id}'`);
+    await assert.rejects(async () => only.getDraft({ apiKey: key, id: first.id }), `${source} of ${sourceId}`);
+  }
+  await query(`UPDATE ${table} SET text_body='${original}' WHERE id='${first.id}'`);
+  assert.equal((await only.getDraft({ apiKey: key, id: first.id })).text, 'first');
+});
