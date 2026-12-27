@@ -1,7 +1,8 @@
 // V5: concurrency, restart, migration and bounded fuzzing. Loopback only.
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { createServer } from 'node:http';
 import { connect } from 'node:net';
 import { Postry } from '../../../src/index.js';
 import { PostgresStore } from '../../../src/postgres-store.js';
@@ -121,4 +122,19 @@ test('fuzz: the SMTP receiver survives raw garbage and still accepts mail', asyn
   }
   await wait(200);
   assert.match(await deliver(smtp.port, { data: 'From: s@evil.test\r\nSubject: after\r\n\r\nok' }), /^250/);
+});
+
+test('postgres: an event stamped within the current millisecond is already due for its webhook', { skip: connectionString ? false : 'no PostgreSQL' }, async (t) => {
+  const peer = createServer((request, response) => { request.resume(); response.writeHead(204).end(); });
+  await new Promise((resolve) => peer.listen(0, '127.0.0.1', resolve));
+  const owner = { tenantId: `w-${randomUUID()}`, projectId: `p-${randomUUID()}` };
+  const store = new PostgresStore({ connectionString, webhook: { url: `http://127.0.0.1:${peer.address().port}/e`, secret: 'test-webhook-secret-long-enough', ...owner } });
+  t.after(async () => { await store.close(); peer.closeAllConnections(); peer.close(); });
+  await store.migrate();
+  await store.createTenant({ id: owner.tenantId, name: 'w' });
+  await store.createProject({ tenantId: owner.tenantId, id: owner.projectId, name: 'w' });
+  const nowMs = Date.now();
+  await store.pool.query(`INSERT INTO postry_events(id,tenant_id,project_id,event_type,payload,webhook_available_at)
+    VALUES($1,$2,$3,'t','{}',$4::timestamptz + interval '999 microseconds')`, [randomUUID(), owner.tenantId, owner.projectId, new Date(nowMs).toISOString()]);
+  assert.equal(await store.dispatchEvents({ nowMs }), 1);
 });

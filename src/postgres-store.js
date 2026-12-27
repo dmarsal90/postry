@@ -1036,14 +1036,15 @@ export class PostgresStore {
       const claimed = await client.query(`WITH due AS (
           SELECT id FROM postry_events
           WHERE tenant_id=$1 AND project_id=$2 AND (
-            (webhook_status='queued' AND webhook_available_at<=$3) OR
+            (webhook_status='queued' AND webhook_available_at<$7) OR
             (webhook_status='sending' AND webhook_lease_until<=$3))
           ORDER BY created_at LIMIT $4 FOR UPDATE SKIP LOCKED
         )
         UPDATE postry_events AS event SET webhook_status='sending',webhook_lease_owner=$5,webhook_lease_until=$6
         FROM due WHERE event.id=due.id
         RETURNING event.id,event.payload::text AS body,event.webhook_attempts AS attempts`,
-      [this.webhook.tenantId, this.webhook.projectId, new Date(nowMs).toISOString(), limit, leaseOwner, leaseUntil]);
+      // PostgreSQL stamps microseconds and Date only milliseconds: everything inside the current millisecond is due.
+      [this.webhook.tenantId, this.webhook.projectId, new Date(nowMs).toISOString(), limit, leaseOwner, leaseUntil, new Date(nowMs + 1).toISOString()]);
       return claimed.rows;
     });
     let delivered = 0;
