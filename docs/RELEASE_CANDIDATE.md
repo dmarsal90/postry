@@ -2,19 +2,16 @@
 
 Este documento describe gates; no autoriza publicar el paquete, desplegar SMTP público ni enviar correo real.
 
-## Estado V4
+## Estado V5
 
-El candidato actual es `NOT_READY`. Resultados reproducibles: `audit/v4/TEST_RESULTS.md`, `SECURITY_EVIDENCE.md` y `RELEASE_VERDICT.md`. En Node 22 el producto reporta 34 PASS, 0 FAIL y 9 SKIP. V1 conserva 3 fallas, V2 conserva 2, y faltan pruebas PostgreSQL. `npm run check` pasa con 86 advertencias ESLint Security. `npm pack --dry-run` pasa, pero falta instalación limpia del tarball y smoke test CLI/SDK.
+`NOT_READY`. Resultados en [`audit/v5/`](../audit/v5/).
 
 ## Gates pendientes
 
-- Revisión individual de hallazgos históricos y cierre de POSTRY-041/042.
-- Ejecutar las pruebas PostgreSQL (cuota concurrente, webhook, cifrado, migraciones y contract tests).
-- Clasificar advertencias ESLint; ejecutar Semgrep, Gitleaks, CodeQL y análisis de duplicación.
-- Node 24/26 si forman parte de la matriz declarada y CI/CodeQL remotos.
-- Instalar tarball en proyecto Node limpio y probar quickstart real.
-- Aprobar legalmente la licencia propietaria; Postry permanece `UNLICENSED` y `private:true`.
+- Aprobación legal de la licencia; `UNLICENSED` y `private: true` mientras tanto.
 - Revisión humana independiente.
-- Si se pretende SMTP público: staging con IP/DNS/certificado, interoperabilidad autorizada y validación de entregabilidad en buzones propios.
+- CI remoto con CodeQL y Semgrep en verde sobre el SHA del release.
+- Si se pretende SMTP público: staging con IP, DNS y certificado, interoperabilidad autorizada y entregabilidad en buzones propios.
+- Proveedores reales, solo si se anuncian.
 
-La validación local puede continuar sin staging, pero no equivale a interoperabilidad pública ni entregabilidad comprobada. No publicar ni hacer merge mientras permanezcan gates obligatorios abiertos.
+No publicar ni hacer merge mientras haya gates obligatorios abiertos.

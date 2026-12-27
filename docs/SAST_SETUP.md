@@ -17,8 +17,8 @@ Si CodeQL no está disponible en el plan o la cuenta, usar Semgrep Community Edi
 5. Un responsable triagea cada hallazgo y registra correcciones o aceptación de riesgo antes de cerrar fase 6.
 6. La primera ejecución se considera baseline. SAST no se declara aprobado hasta que haya una ejecución real sobre el commit candidato, con resultados revisados.
 
-## Estado actual V4
+## Estado actual V5
 
-`.github/workflows/ci.yml` configura jobs CodeQL `javascript-typescript` con `security-extended`, Semgrep CE `1.190.0` con `p/security-audit` y `p/nodejs`, y Gitleaks `v8.30.1` sobre el historial. Se ejecutan en pull request, push y `workflow_dispatch`. Esta sesión no pudo ejecutar CI remoto; las herramientas locales Semgrep, CodeQL, Gitleaks y PostgreSQL no están disponibles. Por tanto, el gate está configurado pero no verificado sobre el candidato V4. ESLint Security corre localmente con cero errores y 86 advertencias aún sin clasificación individual. Ver `audit/v4/SECURITY_EVIDENCE.md`.
+`.github/workflows/ci.yml` configura CodeQL (`security-extended`), Semgrep CE (`p/security-audit`, `p/nodejs`) y Gitleaks sobre el historial. En local se ejecutaron Semgrep (sin hallazgos), Gitleaks (sin secretos) y ESLint Security (cada aviso clasificado en `audit/v5/ESLINT_SECURITY_REVIEW.md`). CodeQL no se ejecutó: no hay CLI local y su licencia no cubre código privativo sin GitHub Advanced Security. El workflow no se ha ejecutado sobre el candidato.
 
 Un reporte de auditoría debe incluir la identidad del candidato, alcance revisado, reglas, hallazgos, resultados, limitaciones y riesgos residuales. No sustituye la ejecución de CodeQL/Semgrep/Gitleaks.

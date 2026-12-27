@@ -4,7 +4,7 @@
 
 1. Registrar toolchain y decisión de runtime/SQLite en ADR.
 2. Crear estructura, instrucciones, documentación de producto/técnica, límites de seguridad y plan de pruebas.
-3. Preparar empaquetado reproducible sin dependencias de runtime y quality gates locales.
+3. Preparar empaquetado reproducible con dependencias exactas y quality gates locales.
 4. Dejar explícitos los bloqueos de red/permisos y tareas sin evidencia.
 
 **Salida:** instalación reproducible desde tarball, comandos de verificación ejecutables, decisiones y riesgos registrados. Sin publicación.

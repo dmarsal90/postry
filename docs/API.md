@@ -31,7 +31,7 @@ Solo se escucha en loopback y no usa TLS local. La clave se envía como `Authori
 | `DELETE /api/v1/drafts/:id` | `send` | elimina el draft |
 | `POST /api/v1/purge` | `manage` | `{ "before": ISO }` borra correo saliente finalizado, entrante y eventos anteriores |
 
-Los listados aceptan `before=<ISO>` para paginar hacia atrás (usa el `createdAt` del último elemento; en drafts, `updatedAt`).
+Los listados aceptan `before=<ISO>` y `beforeId=<id>` para paginar hacia atrás: usa el `createdAt` (en drafts, `updatedAt`) y el `id` del último elemento. Sin `beforeId`, los elementos con la misma marca de tiempo se omiten.
 
 ## Claves, permisos y límites
 
@@ -79,7 +79,11 @@ La API del motor ofrece `await postry.backup({ destination })`, que devuelve la 
 
 Los adaptadores `PostgresStore`, `PostgresQueue` y `S3ObjectStore` están documentados en [SCALE_PROFILE.md](SCALE_PROFILE.md). `PostgresStore` es un backend separado; Postry no cambia automáticamente la persistencia de la fachada SQLite a PostgreSQL.
 
-`PostgresStore.listenApi({ host, port })` ofrece rutas compatibles con los endpoints de dominios, mensajes, mailboxes, drafts, templates, aliases, threads, events y queue; se puede consumir con `PostryClient`. `PostgresStore.listenSmtp()` limita la recepción a loopback. El CLI permite seleccionar PostgreSQL con `--backend postgres` y `POSTRY_DATABASE_URL`.
+`PostgresStore.listenApi({ host, port })` (o `listen`) sirve el mismo router HTTP que SQLite, y `listenSmtp()` el mismo receptor, limitado a loopback en este backend. El CLI permite elegir PostgreSQL con `--backend postgres` y `POSTRY_DATABASE_URL`.
+
+## Tipos
+
+Cada subpath exportado incluye declaraciones (`types/`). `MailStore` es el contrato común: `Postry` responde de forma síncrona donde no hay E/S y `PostgresStore` siempre con promesas, así que usa `await` en código independiente del backend. Los consumidores TypeScript necesitan `@types/node`.
 
 El contrato OpenAPI 3.1 está en [openapi.yaml](openapi.yaml). `PostryClient.listMailboxes({ limit })` y `listMailboxMessages(mailboxId, { limit })` son parte del SDK JavaScript. El dashboard optativo se sirve desde `/dashboard` por el listener local; su API key se conserva solo en memoria y el render usa `textContent` para el contenido de mensajes.
 

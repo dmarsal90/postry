@@ -2,7 +2,7 @@
 
 Postry is a local-first mail engine for Node.js. It implements its own SMTP receiver and direct-MX SMTP transport, with a durable queue, STARTTLS, DKIM signing/verification, SPF/DMARC checks, bounce/retry state, and scoped delivery events. SMTP binds to loopback by default. Public SMTP interoperability and real-world deliverability remain unverified until staging infrastructure is available.
 
-The current security candidate remains `NOT_READY`: product tests pass locally, but PostgreSQL, SAST, the V1/V2 audit failures, architecture work, and clean tarball installation remain open. See [`docs/STATUS.md`](docs/STATUS.md).
+The current candidate is `NOT_READY` for release: public SMTP, third-party providers, remote CI, licence approval and independent human review are pending. See [`audit/v5/RELEASE_VERDICT.md`](audit/v5/RELEASE_VERDICT.md). TypeScript declarations ship with the package.
 
 ## Requirements
 

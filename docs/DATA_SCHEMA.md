@@ -1,19 +1,30 @@
 # Esquema de datos
 
-SQLite es la base predeterminada. PostgreSQL tiene un esquema y adaptador separado; no se afirma paridad completa: sus contract tests existen parcialmente y las pruebas V4 quedaron omitidas sin `POSTRY_TEST_POSTGRES_URL`.
+SQLite es la base predeterminada; `PostgresStore` usa tablas equivalentes con prefijo `postry_`. El comportamiento observable se prueba igual en ambos (`audit/v5/tests/contract.audit.mjs`).
 
 | Tabla SQLite | Datos | Aislamiento / reglas |
 |---|---|---|
 | tenants / projects | identidad y propiedad | proyecto pertenece a tenant |
 | api_keys | digest, scopes, expiración y revocación | clave ligada a tenant/proyecto |
 | verified_domains | desafío, verificación y revalidación | dominio verificado tiene propietario único |
-| mailboxes / mailbox_aliases | direcciones y alias | dirección global única; alias se resuelve dentro del scope |
-| messages / jobs | MIME lógico, estado e idempotencia; cola con leases | operaciones autenticadas por proyecto |
+| mailboxes / mailbox_aliases | direcciones y alias | dirección global única |
+| messages / jobs | contenido, estado e idempotencia; cola con leases | filtrado por proyecto |
 | inbound_messages | campos parseados, MIME y resultados de autenticación | mailbox y tenant/proyecto deben coincidir |
-| delivery_recipients | estado SMTP por destinatario y respuesta | scope de mensaje |
-| delivery_events / dsn_reports | outbox de eventos, intento webhook y dedupe DSN | tenant/proyecto y correlación firmada |
+| delivery_recipients | estado SMTP por destinatario | scope de mensaje |
+| delivery_events / dsn_reports | outbox, intentos de webhook y dedupe de DSN | tenant/proyecto y correlación firmada |
 | drafts / draft_sends / templates | borradores, plantillas y envío idempotente | scope por proyecto |
 
-Con cifrado opcional, cuerpos y MIME nuevos se guardan en formato `pe2`, AES-256-GCM con AAD derivado de tenant, proyecto, tabla, ID de fila y columna. Los valores `pe1` previos se leen con compatibilidad y `reencrypt()` los actualiza. Direcciones, asuntos y metadatos siguen sin cifrar.
+PostgreSQL añade `postry_smtp_rate_limits` (contador por IP de origen) y `postry_schema_migrations`.
 
-El MIME entrante tiene límite configurable. Adjuntos no tienen una API propia de descarga. La recepción SMTP persiste el mensaje antes de responder `250`. Los detalles de estados, migraciones y límites se documentan en `docs/API.md` y `docs/OPERATIONS.md`.
+## Migraciones
+
+- Se aplican al abrir (`Postry.create`, `PostgresStore.migrate()`). PostgreSQL usa bloqueo consultivo, registra la versión (actual: 7) y rechaza un esquema más nuevo.
+- Versión 7: fechas de listados a `timestamptz(3)`, la precisión que un cursor `Date` puede representar, y tabla de límites SMTP.
+- SQLite: índices de borradores y de almacenamiento entrante por proyecto, creados de forma idempotente.
+- `audit/v5/evidence/upgrade-history.mjs` actualiza bases escritas por cada versión anterior del almacenamiento.
+
+## Cifrado
+
+Con `encryption`, cuerpos y MIME se guardan como `pe2` (AES-256-GCM con AAD de tenant, proyecto, tabla, fila y columna). `pe1` se sigue leyendo y `reencrypt()` lo actualiza. Sin `encryption`, un contenido de usuario que empiece como un valor sellado se guarda con el prefijo literal `p00:` para no confundirlo al leer. Direcciones, asuntos, metadatos y eventos no se cifran.
+
+La recepción SMTP persiste el mensaje antes de responder `250`. No hay API de adjuntos.

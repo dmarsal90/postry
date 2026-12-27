@@ -12,9 +12,9 @@ Proveer un motor de correo integrable en aplicaciones Node, con un modo local qu
 
 ## Alcance actual
 
-El paquete incluye SQLite predeterminado, tenants/proyectos, API keys, mailbox/alias, cola durable, SMTP entrante, transporte SMTP saliente, SPF/DKIM/DMARC, DSN, eventos/webhooks, drafts y plantillas. El modo local no entrega correo fuera de Postry. `PostgresStore` es optativo y su paridad no está verificada completamente.
+El paquete incluye SQLite predeterminado, tenants/proyectos, API keys, mailbox/alias, cola durable, SMTP entrante, transporte SMTP saliente, SPF/DKIM/DMARC, DSN, eventos/webhooks, drafts y plantillas. El modo local no entrega correo fuera de Postry. `PostgresStore` es optativo y comparte contrato con SQLite y se prueba con los mismos escenarios.
 
-V4 ejecuta las pruebas de producto con 34 PASS, 0 FAIL y 9 SKIP (ocho PostgreSQL sin servicio, uno de CI). V1 y V2 conservan fallas; V3 tiene skips PostgreSQL. El estado de release es `NOT_READY` hasta cerrar `audit/v4/RELEASE_VERDICT.md`.
+El estado de release y los gates pendientes están en [`audit/v5/RELEASE_VERDICT.md`](../audit/v5/RELEASE_VERDICT.md).
 
 Los contratos OAuth/SMTP/IMAP no son integraciones completas de proveedor. No se afirman scopes, sincronización ni tokens con proveedores reales. SMTP público, DNS real e inbox placement dependen de staging y siguen pendientes.
 

@@ -1,6 +1,6 @@
 # Inventario de dependencias y licencias
 
-Actualizado: 2026-12-27 · fuente: `package-lock.json` exacto. Este inventario describe metadatos y avisos declarados por paquetes; no es una opinión legal. La comprobación automatizada del lockfile recorrió 141 paquetes y `npm run licenses:check` pasó.
+Actualizado: 2026-12-27 · fuente: `package-lock.json` exacto. Este inventario describe metadatos y avisos declarados por paquetes; no es una opinión legal. La comprobación automatizada del lockfile recorrió 144 paquetes y `npm run licenses:check` pasó.
 
 ## Dependencias directas
 
@@ -12,14 +12,17 @@ Actualizado: 2026-12-27 · fuente: `package-lock.json` exacto. Este inventario d
 | Runtime | `tldts` | 7.6.10 | MIT |
 | Desarrollo | `eslint` | 10.17.0 | MIT |
 | Desarrollo | `eslint-plugin-security` | 4.2.1 | Apache-2.0 |
+| Desarrollo | `mailauth` | 8.2.3 | MIT |
+| Desarrollo | `typescript` | 5.9.3 | Apache-2.0 |
+| Desarrollo | `@types/node` | 22.13.17 | MIT |
 
 Las versiones directas están fijadas y el lockfile es obligatorio. Postry no declara Nodemailer directamente. `mailparser@3.15.12` y `smtp-server@3.23.2` incluyen transitivamente `nodemailer@11.2.0`; la dependencia de desarrollo `mailauth@8.2.3` incluye `nodemailer@11.0.1`. El motor no importa Nodemailer como transporte; `src/smtp-transport.js` implementa el cliente SMTP de Postry. El paquete Node instalado en producción sí recibe los transitivos de mailparser/smtp-server.
 
-La inspección V4 ejecutó `npm ls nodemailer --all`: los dos caminos runtime resuelven 11.2.0 y el camino de mailauth dev resuelve 11.0.1. No se hizo una consulta npm audit fresca: solo existe evidencia offline de caché local y no se presenta como resultado actual del registry.
+V5 ejecutó `npm ls --omit=dev --all` y una consulta `npm audit` fresca (0 vulnerabilidades); ver `audit/v5/evidence/`. No se adoptaron `mailparser@3.15.14` ni `smtp-server@3.23.4` porque arrastran `nodemailer@11.4.0`, publicado el día anterior, por debajo de la antigüedad mínima que protege `pnpm-workspace.yaml`. Reevaluar en la siguiente actualización.
 
 ## Resumen del lockfile
 
-141 paquetes inventariados por `scripts/license-audit.js`; el conteo por expresión se mantiene en `THIRD_PARTY_NOTICES.md` generado y contrastado con el lockfile. Los textos de terceros y referencias de versión están en [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
+144 paquetes inventariados por `scripts/license-audit.js`; el conteo por expresión se mantiene en `THIRD_PARTY_NOTICES.md` generado y contrastado con el lockfile. Los textos de terceros y referencias de versión están en [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
 
 El script revisa la lista completa contra los metadatos declarados. Las expresiones SPDX o archivos upstream no equivalen por sí solos a una conclusión legal de compatibilidad.
 
@@ -37,7 +40,5 @@ Postry conserva `private: true` y `UNLICENSED`. El borrador propietario no es un
 
 ## Evidencia reproducible
 
-- `npm run licenses:check` → pasa con 141 paquetes y notices concordantes.
-- `npm audit --offline --json` → sin avisos en la caché disponible; no representa advisories actuales.
-- `npm sbom --package-lock-only --sbom-format=cyclonedx` → evidencia V4 en [`audit/v4/evidence/sbom.cdx.json`](../audit/v4/evidence/sbom.cdx.json).
-- `npm pack --dry-run` V4 incluyó 57 archivos; falta instalación limpia del tarball. Postry permanece `UNLICENSED` y `private:true`.
+- `npm run licenses:check`, `npm audit` y `npm sbom --sbom-format=cyclonedx`: resultados en [`audit/v5/evidence/`](../audit/v5/evidence/).
+- Instalación limpia del tarball: `audit/v5/evidence/clean-install.log`. Postry permanece `UNLICENSED` y `private: true`.

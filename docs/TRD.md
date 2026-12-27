@@ -14,8 +14,8 @@ Las API keys se almacenan como digest SHA-256 y el secreto solo se revela al cre
 
 La API devuelve errores JSON y valida tamaño de cuerpo. Los datos se filtran por tenant/proyecto autenticado. SQLite usa transacciones y cola persistente; mensajes SMTP entrantes se escriben antes del `250`. La cola conserva intentos/leases; el resultado SMTP incierto se registra sin prometer exactly-once.
 
-El dispatcher PostgreSQL ahora hace claim corto con lease y espera HTTP fuera de la transacción; su prueba está pendiente de servicio. La cuota PostgreSQL tiene una regresión concurrente preparada, también pendiente de ejecución. No se afirma paridad SQLite/PostgreSQL.
+Ambos backends comparten router HTTP, receptor SMTP (SPF, DKIM, DMARC, STARTTLS y límites) y reglas de dominio. El dispatcher de webhooks reclama con lease y hace HTTP fuera de la transacción; la cuota de almacenamiento se serializa por proyecto.
 
 ## Gates actuales
 
-Ver `audit/v4/TEST_RESULTS.md`, `audit/v4/SECURITY_EVIDENCE.md` y `audit/v4/RELEASE_VERDICT.md`. Las advertencias SAST, PostgreSQL, Node 24/26, instalación limpia del tarball, revisión humana y staging permanecen abiertos.
+Ver [`audit/v5/RELEASE_VERDICT.md`](../audit/v5/RELEASE_VERDICT.md). SMTP público, proveedores reales, CI remoto, licencia y revisión humana siguen pendientes.

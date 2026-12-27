@@ -4,7 +4,7 @@ Postry implementa su propio servidor SMTP entrante y transporte SMTP saliente. N
 
 ## 1. Validación funcional local
 
-Resultado V4 de producto: 34 PASS, 0 FAIL, 9 SKIP (ocho pruebas PostgreSQL sin instancia y un gate exclusivo de CI). Incluye instancias Postry loopback, SMTP local, STARTTLS, autenticación de dominio, persistencia y cifrado local. Las suites V1 y V2 todavía tienen 3 y 2 fallas respectivamente; V3 tiene 26 skips PostgreSQL. Ver `audit/v4/TEST_RESULTS.md`.
+Instancias Postry en loopback, SMTP local, STARTTLS, autenticación de dominio, persistencia y cifrado. Resultados en [`audit/v5/TEST_RESULTS.md`](../audit/v5/TEST_RESULTS.md).
 
 ## 2. Validación de interoperabilidad pública
 

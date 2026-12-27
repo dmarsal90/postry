@@ -18,6 +18,10 @@ El core usa ESM JavaScript y `node:sqlite`. El paquete exige Node >=22.13.0. `sm
 - No se declara soporte de producción ni compatibilidad CJS.
 - No se introducen Drizzle ni adaptadores PostgreSQL hasta existir necesidades y pruebas.
 
+## Actualización 2026-12-27
+
+Existe un adaptador PostgreSQL optativo (`PostgresStore`, con `pg`) probado con el mismo contrato que SQLite. No se introdujo Drizzle. SQLite sigue siendo el predeterminado.
+
 ## Fuentes
 
 - Calendario Node.js: https://github.com/nodejs/Release

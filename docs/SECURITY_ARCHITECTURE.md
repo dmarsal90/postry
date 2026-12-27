@@ -6,7 +6,7 @@
 - SMTP entrante usa allowlist de destinatarios, límite de tamaño y límite de 100 RCPT. SQLite confirma la persistencia antes de contestar; la persistencia multi-destinatario PostgreSQL usa una transacción.
 - Las lecturas y escrituras se filtran por tenant/proyecto autenticado y por permiso de la clave. Enviar o crear direcciones exige un dominio verificado por TXT, revalidado a diario. SQLite y PostgreSQL reservan globalmente direcciones mailbox/alias.
 - El transporte saliente SMTP es código propio. `nodemailer@11.2.0` es dependencia auxiliar transitiva de `mailparser` y `smtp-server`, permitida por decisión explícita del propietario.
-- No se registran bodies ni credenciales. Gitleaks se ejecuta sobre el árbol y el historial; ver evidencias en `audit/v3/`.
+- No se registran bodies ni credenciales. Gitleaks se ejecuta sobre el árbol y el historial; ver evidencias en `audit/v5/evidence/`.
 
 ## Controles
 
@@ -17,11 +17,12 @@
 
 ## Limitaciones abiertas
 
-- El cifrado opcional de cuerpos/MIME usa AES-256-GCM `pe2` con AAD por tenant, proyecto, tabla, ID y campo; `pe1` conserva lectura y se actualiza con `reencrypt()`. SQLite pasa regresiones de tamper/restart; la prueba de adaptador PostgreSQL está pendiente. Direcciones, asuntos, metadatos y eventos no se cifran; sin `encryption`, tampoco los cuerpos. No hay retención automática: `purge` se invoca explícitamente.
-- Los listeners HTTP no implementan TLS ni rate limiting propio; la publicación requiere un proxy que los aporte.
-- No hay antimalware, DNSBL ni reputación.
-- CI, CodeQL e interoperabilidad con proveedores reales no se han ejecutado; la licencia no está aprobada.
+- Direcciones, asuntos, metadatos y eventos no se cifran; sin `encryption`, tampoco los cuerpos. No hay retención automática: `purge` se invoca explícitamente.
+- La API HTTP no implementa TLS ni rate limiting propio; publicarla requiere un proxy que los aporte.
+- No hay antimalware, DNSBL, reputación ni lista de supresión.
+- Los webhooks admiten un único destino en loopback.
+- CI remoto, CodeQL e interoperabilidad con proveedores reales no se han ejecutado; la licencia no está aprobada.
 
 ## Referencias
 
-Se consideran referencias de diseño OWASP ASVS, NIST SSDF, ISO/IEC 27001 e ISO/IEC 5055. No se afirma conformidad ni certificación. El estado y la evidencia actual están en [`COMPLIANCE_MATRIX.md`](COMPLIANCE_MATRIX.md), [`STATUS.md`](STATUS.md) y [`remediation/`](remediation/).
+OWASP ASVS, NIST SSDF, ISO/IEC 27001 e ISO/IEC 5055 se usan como referencias de diseño. No se afirma conformidad ni certificación. Estado y evidencia: [`COMPLIANCE_MATRIX.md`](COMPLIANCE_MATRIX.md), [`STATUS.md`](STATUS.md) y [`audit/v5/`](../audit/v5/).

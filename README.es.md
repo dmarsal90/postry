@@ -2,7 +2,7 @@
 
 Postry es un motor de correo para Node.js con almacenamiento SQLite local o adaptador PostgreSQL, cola persistente, API HTTP autenticada y servidor SMTP propio. Los listeners de este paquete se limitan a loopback por defecto. La interoperabilidad pública y la entregabilidad real siguen pendientes de staging.
 
-El candidato de seguridad actual sigue `NOT_READY`: 34 pruebas de producto pasan y 9 se omiten (PostgreSQL/CI); las auditorías históricas V1/V2 conservan fallas y V4 mantiene pendientes de arquitectura, SAST y validación PostgreSQL. Consulta [`docs/STATUS.md`](docs/STATUS.md) antes de evaluar su uso.
+El candidato actual es `NOT_READY` para release: faltan SMTP público, proveedores reales, CI remoto, licencia y revisión humana. Consulta [`audit/v5/RELEASE_VERDICT.md`](audit/v5/RELEASE_VERDICT.md). El paquete incluye declaraciones TypeScript.
 
 ## Requisitos
 

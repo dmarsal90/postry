@@ -63,6 +63,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Before'
+        - $ref: '#/components/parameters/BeforeId'
       responses:
         '200':
           description: Mensajes del proyecto
@@ -93,6 +94,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Before'
+        - $ref: '#/components/parameters/BeforeId'
       responses:
         '200':
           description: Mailboxes del proyecto
@@ -134,6 +136,7 @@ paths:
           schema: { type: string }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Before'
+        - $ref: '#/components/parameters/BeforeId'
       responses:
         '200':
           description: Mensajes MIME parseados
@@ -168,6 +171,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Before'
+        - $ref: '#/components/parameters/BeforeId'
       responses:
         '200':
           description: Eventos de entrega y recepción
@@ -185,6 +189,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Before'
+        - $ref: '#/components/parameters/BeforeId'
       responses:
         '200':
           description: Drafts del proyecto autenticado
@@ -301,6 +306,7 @@ paths:
           schema: { type: string, format: uuid }
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Before'
+        - $ref: '#/components/parameters/BeforeId'
       responses:
         '200':
           description: Hilos del mailbox autenticado
@@ -434,6 +440,12 @@ components:
       required: false
       description: Devuelve solo elementos anteriores a este instante.
       schema: { type: string, format: date-time }
+    BeforeId:
+      name: beforeId
+      in: query
+      required: false
+      description: Id del último elemento recibido; desempata marcas de tiempo iguales. Se usa junto a before.
+      schema: { type: string }
     IdempotencyKey:
       name: Idempotency-Key
       in: header
