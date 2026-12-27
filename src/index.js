@@ -11,7 +11,7 @@ import { assertSmtpOptions, safeCode, startInboundSmtp } from './inbound-smtp.js
 import { createMimeMessage } from './mime.js';
 import { assertVariables, groupThreads, httpError, pageCursor, payloadHash, renderTemplate, validateAddress, validateDraft, validateIdempotencyKey, validateLimit, validateMessage, validateTemplate, MAX_MESSAGE_BYTES } from './rules.js';
 import { migrateSqlite } from './sqlite-schema.js';
-import { createVault, encryptionContext } from './vault.js';
+import { createVault, SEALED_COLUMNS, encryptionContext } from './vault.js';
 import { validateWebhook, postWebhook, webhookRetryDelay } from './webhook.js';
 
 const now = () => new Date().toISOString();
@@ -346,10 +346,7 @@ export class Postry {
   reencrypt() {
     this.#assertOpen();
     let rows = 0;
-    /** @type {Array<[string, string[]]>} */
-    const sealedColumns = [['drafts', ['text_body', 'html_body']], ['templates', ['text_body', 'html_body']],
-      ['messages', ['text_body', 'html_body']], ['inbound_messages', ['text_body', 'html_body', 'raw_mime']]];
-    for (const [table, columns] of sealedColumns) {
+    for (const [table, columns] of SEALED_COLUMNS) {
       for (const { id } of this.db.prepare(`SELECT id FROM ${table}`).all()) {
         this.#transaction(() => {
           const row = this.db.prepare(`SELECT tenant_id,project_id,${columns.join(',')} FROM ${table} WHERE id=?`).get(id);
