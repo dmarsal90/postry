@@ -1,0 +1,1529 @@
+{
+ "date": "2026-12-27",
+ "codeHead": "237e856",
+ "branch": "feat/postry-product-completion-v6",
+ "total": 106,
+ "summary": {
+  "FIXED_VERIFIED": 98,
+  "PENDING_LEGAL_APPROVAL": 1,
+  "PENDING_EXTERNAL_VALIDATION": 2,
+  "PARTIAL": 2,
+  "NOT_FIXED": 2,
+  "FALSE_POSITIVE_VERIFIED": 1
+ },
+ "findings": [
+  {
+   "id": "POSTRY-001",
+   "severity": "HIGH",
+   "title": "SPF ignora el prefijo CIDR de ip4/ip6",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-001 SPF honours ip4 CIDR prefixes [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-002",
+   "severity": "HIGH",
+   "title": "Alineación DMARC entre dominios no relacionados bajo sufijos públicos",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-002 DMARC does not align unrelated domains under a public suffix [PASS]",
+    "v2: POSTRY-002 DMARC does not align two tenants of a private public suffix [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-003",
+   "severity": "HIGH",
+   "title": "DMARC p=reject se esquiva con dos direcciones en From",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-003 a duplicate From header cannot bypass DMARC reject [PASS]",
+    "v1: POSTRY-003 a second From address cannot bypass DMARC reject [PASS]",
+    "v1: POSTRY-003 control: a plain spoofed From is rejected [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-004",
+   "severity": "HIGH",
+   "title": "Otro tenant puede romper la entrega a una dirección ajena",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "La prueba histórica V1 falla por esperar 409; la API responde 403 uniforme (V2-020). Sustituta: V3 «a foreign address answers the same».",
+    "v1: POSTRY-004 PostgreSQL: another tenant cannot alias an existing mailbox address [PASS]",
+    "v1: POSTRY-004 another tenant cannot break delivery to an alias [FAIL]",
+    "v1: POSTRY-004 impact: the victim alias still accepts RCPT afterwards [PASS]",
+    "v2: V2-014 a database already hit by POSTRY-004 can still be upgraded [PASS]"
+   ],
+   "historicalFailures": [
+    "v1: POSTRY-004 another tenant cannot break delivery to an alias [FAIL]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-005",
+   "severity": "HIGH",
+   "title": "Sin verificación de dominio ni de remitente autorizado",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v1: POSTRY-005 a tenant cannot send as a domain it has not proven [PASS]"
+   ],
+   "residualRisk": "DNS público real sin probar.",
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-008",
+   "severity": "HIGH",
+   "title": "El proceso muere al caerse una conexión inactiva de PostgreSQL",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v1: POSTRY-008 PostgreSQL pool survives a dropped idle connection [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-038",
+   "severity": "HIGH",
+   "title": "No hay licencia de distribución aprobada",
+   "v4Status": "PENDING_LEGAL_APPROVAL",
+   "status": "PENDING_LEGAL_APPROVAL",
+   "dependency": "LEGAL",
+   "evidence": [
+    "LICENCIA_PROPIETARIA_BORRADOR.md; package.json UNLICENSED y private."
+   ],
+   "residualRisk": null,
+   "v5Status": "PENDING_LEGAL_APPROVAL"
+  },
+  {
+   "id": "POSTRY-046",
+   "severity": "HIGH",
+   "title": "Errores temporales se convierten en rebote definitivo en segundos",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v1: POSTRY-046 a temporary 451 is not turned into a permanent bounce within seconds [PASS]",
+    "v2: POSTRY-046 temporary failures are retried for at least 72 hours (median jitter) [PASS]",
+    "v2: POSTRY-046 temporary failures are retried for at least 72 hours (minimum jitter) [PASS]"
+   ],
+   "residualRisk": "Comportamiento ante MX reales sin probar.",
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-009",
+   "severity": "MEDIUM",
+   "title": "Una request-target malformada tumba la API sin autenticación",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-009 PostgreSQL API survives a malformed request target [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-036",
+   "severity": "MEDIUM",
+   "title": "Sin lista blanca \"files\": npm pack incluye lo que haya en el árbol",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "package.json «files» (inspección) y npm run pack:check."
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-037",
+   "severity": "MEDIUM",
+   "title": "El commit auditado no tiene SAST en CI",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "PENDING_EXTERNAL_VALIDATION",
+   "dependency": "PUBLIC_INFRASTRUCTURE",
+   "evidence": [
+    ".github/workflows/ci.yml define CodeQL, Semgrep y Gitleaks; no se ha ejecutado sobre el candidato (sin push autorizado)."
+   ],
+   "residualRisk": null,
+   "v5Status": "PENDING_EXTERNAL_VALIDATION"
+  },
+  {
+   "id": "POSTRY-006",
+   "severity": "MEDIUM",
+   "title": "close() durante un envío provoca reenvío tras reiniciar",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-006 graceful close during delivery does not redeliver after restart [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-007",
+   "severity": "MEDIUM",
+   "title": "Una entrega más lenta que su lease se envía dos veces",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-007 a delivery slower than its lease is not sent twice [PASS]",
+    "v2: POSTRY-007 PostgreSQL: a delivery slower than its lease is sent once [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-010",
+   "severity": "MEDIUM",
+   "title": "DMARC ignora sp= (y pct=)",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-010 DMARC applies sp= to subdomains [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-011",
+   "severity": "MEDIUM",
+   "title": "Resultados SPF no conformes",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-011 SPF matches IPv4-mapped client addresses against ip4 [PASS]",
+    "v1: POSTRY-011 SPF with no matching mechanism is neutral, not permerror [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-013",
+   "severity": "MEDIUM",
+   "title": "DKIM falla con oversigning y con canonicalización distinta de relaxed/relaxed",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "La prueba histórica V1 usa una firma DKIM con CRLF final no conforme. Sustituta en audit/v3/tests/corrected.audit.mjs, contrastada con mailauth.",
+    "v1: POSTRY-013 DKIM accepts oversigned (absent) headers as RFC 6376 requires [FAIL]",
+    "v3: oversigned absent headers (V1 POSTRY-013): a conformant signature passes here and in mailauth [PASS]",
+    "v3: oversigned absent headers (V1 POSTRY-013): the trailing-CRLF fixture fails here as it does in mailauth [PASS]"
+   ],
+   "historicalFailures": [
+    "v1: POSTRY-013 DKIM accepts oversigned (absent) headers as RFC 6376 requires [FAIL]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-014",
+   "severity": "MEDIUM",
+   "title": "El cuerpo se convierte a UTF-8 antes de verificar DKIM",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "La prueba histórica V1 usa una firma DKIM con CRLF final no conforme. Sustituta en audit/v3/tests/corrected.audit.mjs, contrastada con mailauth.",
+    "v1: POSTRY-014 DKIM verifies 8-bit non-UTF-8 bodies on the original bytes [FAIL]",
+    "v3: 8-bit non-UTF-8 body (V1 POSTRY-014): a conformant signature passes here and in mailauth [PASS]",
+    "v3: 8-bit non-UTF-8 body (V1 POSTRY-014): the trailing-CRLF fixture fails here as it does in mailauth [PASS]"
+   ],
+   "historicalFailures": [
+    "v1: POSTRY-014 DKIM verifies 8-bit non-UTF-8 bodies on the original bytes [FAIL]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-015",
+   "severity": "MEDIUM",
+   "title": "Recepción multi-destinatario no atómica",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v1: POSTRY-015 PostgreSQL inbound multi-recipient storage is atomic [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-016",
+   "severity": "MEDIUM",
+   "title": "Rechazo permanente 5xx se reintenta y acaba como failed",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v1: POSTRY-016 PostgreSQL: a 550 on every recipient ends as bounced without retries [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-017",
+   "severity": "MEDIUM",
+   "title": "sendDraft concurrente envía varias veces",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v1: POSTRY-017 PostgreSQL: concurrent sendDraft sends once [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-018",
+   "severity": "MEDIUM",
+   "title": "Buffer sin límite ante respuestas del peer",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-018 an SMTP peer cannot grow the client buffer without bound [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-019",
+   "severity": "MEDIUM",
+   "title": "Entrega directa sin filtro de destinos internos",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v2: POSTRY-019 direct delivery refuses an MX pointing to 10.0.0.1 [PASS]",
+    "v2: POSTRY-019 direct delivery refuses an MX pointing to 127.0.0.1 [PASS]",
+    "v2: POSTRY-019 direct delivery refuses an MX pointing to 169.254.169.254 [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-020",
+   "severity": "MEDIUM",
+   "title": "Cabeceras salientes no conformes",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-020 100 recipients and a long subject stay within 998-octet lines [PASS]",
+    "v1: POSTRY-020 non-ASCII addresses are not encoded-word mangled [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-021",
+   "severity": "MEDIUM",
+   "title": "Rebotes asíncronos ignorados o falsificables",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v1: POSTRY-021 a DSN with a folded Content-Type is recognised [PASS]"
+   ],
+   "residualRisk": "Sin lista de supresión (declarada no soportada).",
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-022",
+   "severity": "MEDIUM",
+   "title": "Amplificación de memoria al renderizar plantillas",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-022 template rendering bounds its output [PASS]",
+    "v2: POSTRY-022 PostgreSQL: template output is bounded [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-023",
+   "severity": "MEDIUM",
+   "title": "Sin límites de abuso en recepción",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v1: POSTRY-023 inbound RCPT per transaction is capped [PASS]",
+    "v2: POSTRY-023 PostgreSQL: the queue cap holds under 40 concurrent sends [PASS]",
+    "v2: POSTRY-023 one client cannot take every SMTP connection slot [PASS]",
+    "v2: POSTRY-023 one source is rate limited across transactions [PASS]",
+    "v2: POSTRY-023 the outbound queue cap holds under a burst and survives restart [PASS]"
+   ],
+   "residualRisk": "La cuota es por proyecto, no por buzón.",
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-029",
+   "severity": "MEDIUM",
+   "title": "Sin estado de entrega incierta; resultados por destinatario no atómicos",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "La prueba histórica V2 entrega a loopback sin allowPrivateMx. Sustituta: V3 «POSTRY-029 (direct, opted-in loopback)».",
+    "v2: POSTRY-029 a lost reply after DATA is not blindly resent [PASS]",
+    "v2: POSTRY-029 an accepted recipient is persisted before the next one is attempted [FAIL]",
+    "v3: POSTRY-029 (direct, opted-in loopback): an accepted recipient is persisted before the next one is attempted [PASS]"
+   ],
+   "historicalFailures": [
+    "v2: POSTRY-029 an accepted recipient is persisted before the next one is attempted [FAIL]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-030",
+   "severity": "MEDIUM",
+   "title": "El inicio rápido del README falla y el ejemplo no muestra mensajes",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-030 the documented README quick start runs [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-024",
+   "severity": "MEDIUM",
+   "title": "Un job por cada intervalo de sondeo",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v1: POSTRY-024 the worker drains a backlog faster than one job per poll interval [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-025",
+   "severity": "MEDIUM",
+   "title": "Faltan índices para cola y listados",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "evidence/explain.json: 33 sentencias SQLite y 29 PostgreSQL sin recorrido completo; test «answered through an index».",
+    "v1: POSTRY-025 queue and listing queries use indexes [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-026",
+   "severity": "MEDIUM",
+   "title": "Sin borrado, retención ni paginación",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v3: postgres: deleting frees the address and stays inside the project [PASS]",
+    "v3: postgres: purge removes finished mail older than the cutoff and nothing else [PASS]",
+    "v3: postgres: the SDK can delete, purge and page [PASS]",
+    "v3: sqlite: deleting frees the address and stays inside the project [PASS]",
+    "v3: sqlite: purge removes finished mail older than the cutoff and nothing else [PASS]",
+    "v3: sqlite: the SDK can delete, purge and page [PASS]",
+    "v5: postgres: pagination neither skips nor repeats rows that share a timestamp [PASS]",
+    "v5: sqlite: pagination neither skips nor repeats rows that share a timestamp [PASS]"
+   ],
+   "residualRisk": "La retención no es automática: se invoca purge.",
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-027",
+   "severity": "MEDIUM",
+   "title": "Cuerpos y MIME sin cifrar; permisos solo por directorio",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v2: POSTRY-027 database files are not readable by other users [PASS]"
+   ],
+   "residualRisk": "Direcciones y asuntos en claro.",
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-031",
+   "severity": "MEDIUM",
+   "title": "OpenAPI y API real divergen",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-031 OpenAPI Event shape matches the response [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-035",
+   "severity": "LOW",
+   "title": ".env no estaba en .gitignore",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    ".gitignore incluye .env (inspección); Gitleaks sin hallazgos."
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-012",
+   "severity": "LOW",
+   "title": "Se acepta una firma que no cubre From",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-012 DKIM rejects a signature that does not cover From [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-028",
+   "severity": "LOW",
+   "title": "Sin expiración, scopes, rotación ni revocación desde CLI/API",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "suite: PostgreSQL queue claims jobs across independent workers and enforces scope and leases [PASS]",
+    "suite: PostgreSQL store persists scoped messages and atomically enqueues durable work [PASS]",
+    "suite: drafts, templates and provider contracts are scoped to the authenticated project [PASS]",
+    "suite: expired queue lease is reclaimed and stale worker cannot complete it [PASS]",
+    "suite: loopback API exposes scoped mailbox, queue and message flows [PASS]",
+    "suite: rejects a revoked key and rejects a key scoped to another project [PASS]",
+    "v2: V2-012 API keys can be given an expiry [PASS]",
+    "v3: an expired signature (x=) does not pass [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-032",
+   "severity": "LOW",
+   "title": "El re-claim por lease vencido ignora maxAttempts",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v3: postgres: a job that keeps killing its worker is eventually failed [PASS]",
+    "v3: sqlite: a job that keeps killing its worker is eventually failed [PASS]",
+    "v5: postgres: a job whose lease keeps expiring fails once and says so [PASS]",
+    "v5: sqlite: a job whose lease keeps expiring fails once and says so [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-033",
+   "severity": "LOW",
+   "title": "Migraciones sin control real de versión",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "evidence/upgrade-history.log: actualización desde las 10 versiones anteriores del almacenamiento.",
+    "v3: postgres: migrate is repeatable, concurrent and refuses a newer schema [PASS]",
+    "v5: postgres: schema 6 with microsecond timestamps upgrades in place, concurrently and repeatably [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-034",
+   "severity": "LOW",
+   "title": "restore no verifica checksum ni ficheros -wal residuales",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: restore rejects a wrong checksum and leftover journal files [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-039",
+   "severity": "LOW",
+   "title": "Nodemailer en runtime contra AGENTS.md",
+   "v4Status": "NOT_FIXED",
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "AGENTS.md declara nodemailer como transitiva de runtime; el test de arquitectura prohíbe importarla. Parches upstream no adoptados (ver DEPENDENCY_REVIEW.md)."
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-040",
+   "severity": "LOW",
+   "title": "Entradas malformadas devuelven 500; se lee el cuerpo antes de autenticar",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-040 malformed percent-encoding is a 400, not a 500 [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-041",
+   "severity": "LOW",
+   "title": "Documentos desactualizados",
+   "v4Status": "NOT_FIXED",
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "Documentos revisados y reescritos en V5 (commit «docs: reconcile…»); README ejecutado literalmente en la instalación limpia."
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-042",
+   "severity": "LOW",
+   "title": "Sin separación por capas; lógica duplicada entre backends; sin tipos",
+   "v4Status": "NOT_FIXED",
+   "status": "PARTIAL",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "Router y receptor únicos, reglas compartidas, types/, typecheck, complejidad ≤ 20 y contrato ejecutado en ambos backends."
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED",
+   "v6Note": "El prompt maestro exige TypeScript estricto y arquitectura hexagonal; hay JavaScript con JSDoc y fachadas que mezclan SQL y aplicación."
+  },
+  {
+   "id": "POSTRY-044",
+   "severity": "LOW",
+   "title": "Firma sin timestamp; solo loopback y un destino",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v3: postgres: webhooks are signed with a timestamp and a stale signature is rejected [PASS]",
+    "v3: sqlite: webhooks are signed with a timestamp and a stale signature is rejected [PASS]"
+   ],
+   "residualRisk": "Un destino y solo loopback.",
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "POSTRY-045",
+   "severity": "LOW",
+   "title": "Las pruebas omiten casos y se saltan en silencio",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "PENDING_EXTERNAL_VALIDATION",
+   "dependency": "PUBLIC_INFRASTRUCTURE",
+   "evidence": [
+    "0 pruebas omitidas en local (evidence/tests/) y CI falla sin PostgreSQL; el workflow no se ha ejecutado en remoto."
+   ],
+   "residualRisk": null,
+   "v5Status": "PENDING_EXTERNAL_VALIDATION"
+  },
+  {
+   "id": "POSTRY-043",
+   "severity": "INFO",
+   "title": "Funciones pedidas no implementadas",
+   "v4Status": "NOT_FIXED",
+   "status": "NOT_FIXED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "README(.es) «Capacidades» declara lo no soportado. Las funciones NO se han implementado."
+   ],
+   "residualRisk": "Funciones ausentes.",
+   "v5Status": "FIXED_VERIFIED",
+   "v6Note": "V5 lo cerró documentando las ausencias. V6 exige implementarlas: ver REQUIREMENTS_TRACEABILITY.md."
+  },
+  {
+   "id": "V2-001",
+   "severity": "HIGH",
+   "title": "Cualquier tenant puede secuestrar un dominio sin demostrar propiedad",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v2: V2-001 PostgreSQL: an unproven registration cannot lock out the owner [PASS]",
+    "v2: V2-001 an unproven registration cannot lock the real owner out of a domain [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V2-002",
+   "severity": "HIGH",
+   "title": "Un solo mensaje entrante congela el motor (ReDoS)",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v2: V2-002 DKIM body canonicalization is linear (100 kB of spaces) [PASS]",
+    "v2: V2-002 one inbound message cannot freeze the engine [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V2-016",
+   "severity": "HIGH",
+   "title": "La firma y verificación DKIM no son interoperables",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v2: V2-016 DKIM verifies a signature produced by another implementation [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V2-018",
+   "severity": "HIGH",
+   "title": "El modo local por CLI, API y ejemplo ya no puede usarse",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: .test addresses skip DNS only while nothing can leave the machine [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V2-007",
+   "severity": "MEDIUM",
+   "title": "Sin plazo absoluto de sesión SMTP",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v2: V2-007 a session that drips replies forever is cut off [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V2-008",
+   "severity": "MEDIUM",
+   "title": "Un asunto aceptado por la API nunca se entrega",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v2: V2-008 PostgreSQL: a job that cannot be encoded stops after maxAttempts [PASS]",
+    "v2: V2-008 every subject the API accepts can actually be delivered [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V2-010",
+   "severity": "MEDIUM",
+   "title": "Direcciones UTF-8 enviadas sin SMTPUTF8",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v2: V2-010 a non-ASCII address is not put on the wire without SMTPUTF8 [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V2-011",
+   "severity": "MEDIUM",
+   "title": "Un rechazo de configuración del relay rebota el correo definitivamente",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v2: V2-011 a relay configuration rejection does not permanently bounce the queue [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V2-014",
+   "severity": "MEDIUM",
+   "title": "Una base afectada por POSTRY-004 ya no arranca",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v2: V2-014 a database already hit by POSTRY-004 can still be upgraded [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V2-015",
+   "severity": "LOW",
+   "title": "sendDraft en PostgreSQL rechaza una idempotency key que SQLite reutiliza",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v2: V2-015 PostgreSQL: sendDraft reuses an idempotency key like send() and SQLite do [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V2-019",
+   "severity": "LOW",
+   "title": "Cualquier TypeError interno se devuelve como 400 con su mensaje",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: the API authenticates before reading a body and never reports internal errors as 400 [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V2-020",
+   "severity": "LOW",
+   "title": "Un tenant puede averiguar si una dirección existe",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: a foreign address answers the same whether or not it exists [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V2-021",
+   "severity": "LOW",
+   "title": "La propiedad de dominio no caduca ni se revalida",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: a domain whose TXT record disappears is eventually unverified [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-001",
+   "severity": "HIGH",
+   "title": "DKIM relaxed eliminaba el espacio inicial de líneas del cuerpo",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: nodemailer signs an indented body, postry verifies [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-002",
+   "severity": "MEDIUM",
+   "title": "DKIM relaxed: cuerpo vacío canonicalizado como CRLF",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: mailauth signs, postry verifies: relaxed/relaxed empty [PASS]",
+    "v3: mailauth signs, postry verifies: relaxed/simple empty [PASS]",
+    "v3: mailauth signs, postry verifies: simple/relaxed empty [PASS]",
+    "v3: postry signs, mailauth verifies: relaxed/relaxed empty [PASS]",
+    "v3: postry signs, mailauth verifies: relaxed/simple empty [PASS]",
+    "v3: postry signs, mailauth verifies: simple/relaxed empty [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-003",
+   "severity": "HIGH",
+   "title": "ReDoS cuadrático al recortar valores de cabecera al verificar DKIM (remoto)",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: DKIM and DSN parsing of random input neither throws nor stalls [PASS]",
+    "v3: many headers and a huge h= list do not stall verification [PASS]",
+    "v3: one hostile inbound message of nearly 1 MiB does not stall the engine [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-004",
+   "severity": "MEDIUM",
+   "title": "DKIM aceptaba un CRLF final no conforme y desplegaba cabeceras en modo simple",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: 8-bit non-UTF-8 body (V1 POSTRY-014): a conformant signature passes here and in mailauth [PASS]",
+    "v3: 8-bit non-UTF-8 body (V1 POSTRY-014): the trailing-CRLF fixture fails here as it does in mailauth [PASS]",
+    "v3: oversigned absent headers (V1 POSTRY-013): a conformant signature passes here and in mailauth [PASS]",
+    "v3: oversigned absent headers (V1 POSTRY-013): the trailing-CRLF fixture fails here as it does in mailauth [PASS]",
+    "v3: whitespace around h= colons (V2-005): a conformant signature passes here and in mailauth [PASS]",
+    "v3: whitespace around h= colons (V2-005): the trailing-CRLF fixture fails here as it does in mailauth [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-005",
+   "severity": "MEDIUM",
+   "title": "DKIM sin oversigning de From, límite de firmas, tamaño mínimo de clave ni expiración x=",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v1: POSTRY-003 a second From address cannot bypass DMARC reject [PASS]",
+    "v3: a flood of signatures causes a bounded number of DNS lookups [PASS]",
+    "v3: a second From is rejected even when the signer did not oversign [PASS]",
+    "v3: an expired signature (x=) does not pass [PASS]",
+    "v3: keys below 1024 bits and non-RSA keys are rejected [PASS]",
+    "v3: oversigning: an independent verifier also rejects an added From [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-006",
+   "severity": "MEDIUM",
+   "title": "Huecos en la lista de IP bloqueadas y puerta trasera de loopback en el transporte",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: every multicast and reserved IPv4 block is refused [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-007",
+   "severity": "MEDIUM",
+   "title": "Un 4xx/5xx definitivo tras DATA se marcaba como incierto",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: a definitive 4xx after DATA is retryable, not uncertain [PASS]",
+    "v3: a definitive 5xx after DATA is a permanent rejection, not an uncertain delivery [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-008",
+   "severity": "HIGH",
+   "title": "PostgreSQL rechazaba delivery_uncertain en el CHECK y el mensaje se reenviaba",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v3: SIGKILL between DATA and the reply leaves the message uncertain, never resent [PASS]",
+    "v3: a definitive 4xx after DATA is retryable, not uncertain [PASS]",
+    "v3: a definitive 5xx after DATA is a permanent rejection, not an uncertain delivery [PASS]",
+    "v3: a lost reply after DATA is uncertain [PASS]",
+    "v3: an uncertain delivery is never retried on the next MX [PASS]",
+    "v3: postgres: a worker that died while transmitting leaves the message uncertain [PASS]",
+    "v3: postgres: an uncertain delivery can be resolved as accepted [PASS]",
+    "v3: postgres: an uncertain delivery can be resolved as bounced [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-009",
+   "severity": "MEDIUM",
+   "title": "Sin forma de resolver una entrega incierta",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v3: SIGKILL between DATA and the reply leaves the message uncertain, never resent [PASS]",
+    "v3: a definitive 4xx after DATA is retryable, not uncertain [PASS]",
+    "v3: a definitive 5xx after DATA is a permanent rejection, not an uncertain delivery [PASS]",
+    "v3: a lost reply after DATA is uncertain [PASS]",
+    "v3: an uncertain delivery is never retried on the next MX [PASS]",
+    "v3: direct delivery blocks 0:0:0:0:0:0:0:1 even with an injected resolver [PASS]",
+    "v3: direct delivery blocks 10.1.2.3 even with an injected resolver [PASS]",
+    "v3: direct delivery blocks 100.64.0.1 even with an injected resolver [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-010",
+   "severity": "MEDIUM",
+   "title": "El plazo de sesión SMTP era igual al de inactividad",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: the session deadline is separate from the idle timeout [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-011",
+   "severity": "MEDIUM",
+   "title": "DSN falsificable; la comprobación de remitente nulo rompía la prueba de producto, oculta por un skip",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v3: a DSN is applied only when it carries the token of that message [PASS]",
+    "v3: postgres: an authenticated DSN updates the message and a forged one does not [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-012",
+   "severity": "MEDIUM",
+   "title": "El barrido de ventana de reintentos rebotaba trabajos nunca intentados y sin eventos",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v3: postgres: a deferred recipient is still retried after 40 attempts inside the window [PASS]",
+    "v3: postgres: an old job that was never attempted is attempted, not discarded [PASS]",
+    "v3: sqlite: a deferred recipient is still retried after 40 attempts inside the window [PASS]",
+    "v3: sqlite: an old job that was never attempted is attempted, not discarded [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-013",
+   "severity": "LOW",
+   "title": "Entrega parcial limitada a 20 intentos en lugar del máximo configurado",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v3: postgres: a partly accepted message that exhausts its retries ends as partial_bounce [PASS]",
+    "v3: sqlite: a partly accepted message that exhausts its retries ends as partial_bounce [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-014",
+   "severity": "MEDIUM",
+   "title": "maxClients subido a 100 sin tope por IP: un cliente ocupaba todas las conexiones",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: one source cannot hold more than its share of SMTP connections [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-015",
+   "severity": "MEDIUM",
+   "title": "expiresAt comparado como texto: claves caducadas aceptadas",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: postgres: an expiry given with a timezone offset or another format is honoured [PASS]",
+    "v3: sqlite: an expiry given with a timezone offset or another format is honoured [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-016",
+   "severity": "MEDIUM",
+   "title": "El bypass .test seguía activo con transporte SMTP real",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: .test addresses skip DNS only while nothing can leave the machine [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-017",
+   "severity": "HIGH",
+   "title": "ReDoS en el parser DSN: 1 MiB entrante bloqueaba el motor unos 50 s",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: DSN parsing stays linear on repetitive 1 MiB input [PASS]",
+    "v3: one hostile inbound message of nearly 1 MiB does not stall the engine [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-018",
+   "severity": "MEDIUM",
+   "title": "La captura local no entregaba a buzones locales (reapertura de POSTRY-030)",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v3: postgres: a captured message appears in the recipient mailbox [PASS]",
+    "v3: sqlite: a captured message appears in the recipient mailbox, by address or alias, once [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-019",
+   "severity": "LOW",
+   "title": "openapi.yaml inválido por clave duplicada",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: postgres: every documented operation exists [PASS]",
+    "v3: sqlite: every documented operation exists [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-020",
+   "severity": "LOW",
+   "title": "chmod sobre directorios existentes y backup legible durante su creación",
+   "v4Status": "FIXED_VERIFIED",
+   "status": "FIXED_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: an existing data directory keeps its permissions and a backup is never world readable [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-022",
+   "severity": "MEDIUM",
+   "title": "PostgreSQL no procesaba los rebotes asíncronos (DSN)",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "v3: postgres: an authenticated DSN updates the message and a forged one does not [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V3-021",
+   "severity": "LOW",
+   "title": "Pruebas V1/V2 con firmas DKIM no conformes (defecto de la auditoría anterior)",
+   "v4Status": "FALSE_POSITIVE_VERIFIED",
+   "status": "FALSE_POSITIVE_VERIFIED",
+   "dependency": null,
+   "evidence": [
+    "v3: nodemailer signs an indented body, postry verifies [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FALSE_POSITIVE_VERIFIED"
+  },
+  {
+   "id": "V4-001",
+   "severity": "MEDIUM",
+   "title": "Concurrent PostgreSQL local captures can exceed the project storage quota",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "suite: PostgreSQL local capture enforces the project storage quota across concurrent workers [PASS]",
+    "v5: postgres: concurrent SMTP deliveries never exceed the storage quota [PASS]",
+    "v5: sqlite: concurrent SMTP deliveries never exceed the storage quota [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V4-002",
+   "severity": "MEDIUM",
+   "title": "PostgreSQL holds a transaction and event locks while waiting for webhook HTTP responses",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "suite: PostgreSQL webhook dispatch releases database locks while the endpoint is slow [PASS]",
+    "v3: postgres: webhooks are signed with a timestamp and a stale signature is rejected [PASS]",
+    "v3: sqlite: webhooks are signed with a timestamp and a stale signature is rejected [PASS]",
+    "v5: postgres: an event stamped within the current millisecond is already due for its webhook [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V4-003",
+   "severity": "LOW",
+   "title": "Encrypted payloads are not cryptographically bound to tenant, row, or field context",
+   "v4Status": "PENDING_EXTERNAL_VALIDATION",
+   "status": "FIXED_VERIFIED",
+   "dependency": "LOCAL_ENVIRONMENT",
+   "evidence": [
+    "suite: PostgreSQL encryption upgrades pe1 and rejects ciphertext moved between fields [PASS]",
+    "suite: vault binds pe2 ciphertext to its table, row and field context [PASS]",
+    "v5: postgres: key rotation survives a restart and ciphertext is bound to tenant, row and field [PASS]",
+    "v5: sqlite: key rotation survives a restart and ciphertext is bound to tenant, row and field [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-001",
+   "severity": "HIGH",
+   "title": "V4 rompía todos los webhooks en PostgreSQL (`rows is not iterable`)",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "suite: PostgreSQL webhook dispatch releases database locks while the endpoint is slow [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-002",
+   "severity": "HIGH",
+   "title": "Un correo sin autenticar que imitaba un valor cifrado rompía el listado del buzón",
+   "v4Status": null,
+   "status": "PARTIAL",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: postgres: a mailbox stays readable after mail that imitates a sealed value [PASS]",
+    "v5: sqlite: a mailbox stays readable after mail that imitates a sealed value [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED",
+   "v6Note": "La corrección solo protege escrituras nuevas: una base ya envenenada sigue rota (V6-001)."
+  },
+  {
+   "id": "V5-003",
+   "severity": "LOW",
+   "title": "Faltaban getDraft en PostgreSQL y getMessage en SQLite",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: postgres: drafts, templates, messages and mailboxes behave the same [PASS]",
+    "v5: sqlite: drafts, templates, messages and mailboxes behave the same [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-004",
+   "severity": "LOW",
+   "title": "PostgreSQL respondía 500 a identificadores mal formados",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: postgres: malformed and foreign identifiers are 404 and never cross tenants [PASS]",
+    "v5: sqlite: malformed and foreign identifiers are 404 and never cross tenants [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-005",
+   "severity": "LOW",
+   "title": "PostgreSQL pasaba a minúsculas los destinatarios",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: postgres: drafts, templates, messages and mailboxes behave the same [PASS]",
+    "v5: sqlite: drafts, templates, messages and mailboxes behave the same [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-006",
+   "severity": "LOW",
+   "title": "PostgreSQL aceptaba ids de borrador elegidos por el llamante",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: postgres: drafts, templates, messages and mailboxes behave the same [PASS]",
+    "v5: sqlite: drafts, templates, messages and mailboxes behave the same [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-007",
+   "severity": "MEDIUM",
+   "title": "El receptor PostgreSQL no tenía SPF, DMARC ni límite de tasa",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: postgres: the receiver enforces rate limits and DMARC reject [PASS]",
+    "v5: sqlite: the receiver enforces rate limits and DMARC reject [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-008",
+   "severity": "MEDIUM",
+   "title": "Carrera de cuota en la recepción SMTP de PostgreSQL",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "suite: PostgreSQL local capture enforces the project storage quota across concurrent workers [PASS]",
+    "v5: postgres: concurrent SMTP deliveries never exceed the storage quota [PASS]",
+    "v5: sqlite: concurrent SMTP deliveries never exceed the storage quota [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-009",
+   "severity": "LOW",
+   "title": "PostgreSQL ignoraba destinatarios ya confirmados al clasificar rebotes",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: postgres: delivery reports: delivered then delivered gives delivered_to_remote [PASS]",
+    "v5: postgres: delivery reports: delivered then failed gives partial_bounce [PASS]",
+    "v5: postgres: delivery reports: failed then failed gives bounced [PASS]",
+    "v5: sqlite: delivery reports: delivered then delivered gives delivered_to_remote [PASS]",
+    "v5: sqlite: delivery reports: delivered then failed gives partial_bounce [PASS]",
+    "v5: sqlite: delivery reports: failed then failed gives bounced [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-010",
+   "severity": "MEDIUM",
+   "title": "La paginación omitía filas con la misma marca de tiempo",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: postgres: pagination neither skips nor repeats rows that share a timestamp [PASS]",
+    "v5: postgres: schema 6 with microsecond timestamps upgrades in place, concurrently and repeatably [PASS]",
+    "v5: sqlite: pagination neither skips nor repeats rows that share a timestamp [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-011",
+   "severity": "LOW",
+   "title": "Un lease agotado no emitía evento",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: postgres: a job whose lease keeps expiring fails once and says so [PASS]",
+    "v5: sqlite: a job whose lease keeps expiring fails once and says so [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-012",
+   "severity": "LOW",
+   "title": "SQLite ignoraba el máximo de intentos configurado al reclamar",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: postgres: a job whose lease keeps expiring fails once and says so [PASS]",
+    "v5: sqlite: a job whose lease keeps expiring fails once and says so [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-013",
+   "severity": "LOW",
+   "title": "Los hilos PostgreSQL no quitaban el prefijo «re:»",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: postgres: drafts, templates, messages and mailboxes behave the same [PASS]",
+    "v5: sqlite: drafts, templates, messages and mailboxes behave the same [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-014",
+   "severity": "MEDIUM",
+   "title": "SPF ignoraba el prefijo de `ip6` (remitentes IPv6 legítimos fallaban)",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: SPF honours IPv6 prefix lengths (RFC 7208 5.6) [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-015",
+   "severity": "LOW",
+   "title": "SPF rechazaba la sintaxis `//` de `a` y `mx`",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: SPF accepts the dual-cidr-length syntax of a and mx [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-016",
+   "severity": "LOW",
+   "title": "SPF devolvía temperror al superar el límite de consultas en `a`/`mx`",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: SPF reports permerror whichever mechanism exceeds the DNS lookup limit [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-017",
+   "severity": "INFO",
+   "title": "Tipos de adaptador heredados del prototipo producían un error interno",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: provider adapter kinds inherited from Object.prototype are unsupported [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-018",
+   "severity": "LOW",
+   "title": "Un evento recién creado podía no estar vencido para su webhook (microsegundos frente a milisegundos)",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: postgres: an event stamped within the current millisecond is already due for its webhook [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-019",
+   "severity": "LOW",
+   "title": "SQLite recorría tablas completas en borradores y almacenamiento entrante",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: sqlite: per-project counts and listings are answered through an index [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-020",
+   "severity": "INFO",
+   "title": "Ningún test detectaba texto en claro al enviar en PostgreSQL (mutación superviviente)",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: postgres: bodies are never stored in clear when encryption is configured [PASS]",
+    "v5: sqlite: bodies are never stored in clear when encryption is configured [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V5-021",
+   "severity": "INFO",
+   "title": "`npm test` ejecutaba el fixture de tipos y lo contaba como prueba superada",
+   "v4Status": null,
+   "status": "FIXED_VERIFIED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "v5: npm test runs only the test files, not the type fixtures beside them [PASS]"
+   ],
+   "residualRisk": null,
+   "v5Status": "FIXED_VERIFIED"
+  },
+  {
+   "id": "V6-001",
+   "severity": "HIGH",
+   "title": "Una base que ya guardó un cuerpo que imita un valor cifrado sigue rompiendo lecturas y reencrypt() tras actualizar",
+   "v4Status": null,
+   "v5Status": null,
+   "status": "NOT_FIXED",
+   "dependency": "INTERNAL_CODE",
+   "evidence": [
+    "audit/v6/tests/verification.audit.mjs: 6 pruebas FAIL (SQLite y PostgreSQL, Node 22 y 24)"
+   ],
+   "residualRisk": "Un remitente sin autenticar pudo dejar el buzón ilegible antes de V5 y sigue así."
+  }
+ ]
+}

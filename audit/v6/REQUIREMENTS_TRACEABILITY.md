@@ -1,0 +1,158 @@
+# Trazabilidad de requisitos (V6, línea base)
+
+Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744210974947bc69f7ca3e1cc050ac88f9c34`), contrastado con el código de `237e856`, no con la documentación. Los identificadores M/A/C/P/I/G/Q son de esta matriz.
+
+`IMPLEMENTED_VERIFIED` significa probado en local; nunca contra Internet ni proveedores reales.
+
+| Estado | Requisitos |
+|---|---|
+| IMPLEMENTED_VERIFIED | 36 |
+| IMPLEMENTED_NOT_VERIFIED | 2 |
+| PARTIAL | 30 |
+| NOT_IMPLEMENTED | 42 |
+| Total | 110 |
+
+## §3 Modos y distribución
+
+| ID | Requisito | Estado | Evidencia o hueco |
+|---|---|---|---|
+| M01 | Paquete npm `postry` embebible, sin servicios externos | IMPLEMENTED_VERIFIED | evidence V5 clean-install |
+| M02 | Monorepo con workspaces y paquetes optativos | NOT_IMPLEMENTED | paquete único (el prompt permite ajustarlo por ADR; falta el ADR) |
+| M03 | API embedded sin listeners implícitos, close idempotente | IMPLEMENTED_VERIFIED | test/postry.test.js; architecture.audit |
+| M04 | Standalone: REST, receptor SMTP y worker por CLI | PARTIAL | `postry start` solo captura local; no configura entrega |
+| M05 | Docker opcional para standalone | NOT_IMPLEMENTED | no hay Dockerfile |
+| M06 | CLI init, doctor, start, keys, version | IMPLEMENTED_VERIFIED | clean-install; access.audit |
+| M07 | CLI stop, config validate, migrate, backup, restore, domains, mailboxes, queue, health | NOT_IMPLEMENTED | solo existe domain-check; backup y restore son API |
+| M08 | SDK HTTP tipado sin secretos en navegador | IMPLEMENTED_NOT_VERIFIED | client.js + types; sin errores tipados ni reintentos |
+| M09 | Cliente de buzón con token de usuario separado | NOT_IMPLEMENTED | solo API keys de proyecto |
+| M10 | Dashboard opcional | PARTIAL | buzones y cola de solo lectura |
+| M11 | Modo local/sandbox | IMPLEMENTED_VERIFIED | suite y clean-install |
+| M12 | Modo native (MX directo y recepción pública) | PARTIAL | existe vía `smtpTransport`/`allowPublicSmtp`; sin `mode`; sin infraestructura real |
+| M13 | Modo connected (Gmail, Graph, SMTP/IMAP) | NOT_IMPLEMENTED | `Postry.create` rechaza otro modo |
+| M14 | SMTP saliente por relé externo autenticado | IMPLEMENTED_VERIFIED | V6 verification.audit (nueva prueba) |
+| M15 | Modo hybrid con políticas de enrutamiento | NOT_IMPLEMENTED | transporte único por proceso |
+| M16 | Configuración `mode/database/queue/storage` con esquema validado | NOT_IMPLEMENTED | opciones sueltas; sin drivers |
+| M17 | `.env.example` y precedencia documentada | NOT_IMPLEMENTED | no existe |
+| M18 | SQLite por defecto, WAL, foreign keys, busy timeout, migraciones | IMPLEMENTED_VERIFIED | sqlite-schema.js; upgrade-history |
+| M19 | Cola persistente con leases, backpressure y recuperación | IMPLEMENTED_VERIFIED | resilience.audit |
+| M20 | Ficheros binarios fuera de la base con checksum y GC | NOT_IMPLEMENTED | MIME en la base |
+| M21 | PostgreSQL opcional | IMPLEMENTED_VERIFIED | contract.audit |
+| M22 | Redis/BullMQ opcional | NOT_IMPLEMENTED | - |
+| M23 | S3/R2/MinIO opcional | PARTIAL | S3ObjectStore suelto, no conectado; solo fixture |
+
+## §4 Arquitectura y datos
+
+| ID | Requisito | Estado | Evidencia o hueco |
+|---|---|---|---|
+| A01 | Hexagonal/DDD: dominio independiente | PARTIAL | rules/access puros; fachadas mezclan aplicación y SQL |
+| A02 | TypeScript estricto | NOT_IMPLEMENTED | JavaScript con JSDoc, strict false |
+| A03 | Repositorios/puertos para ambos motores | PARTIAL | solo puerto MailStore de grano grueso |
+| A04 | Contratos MailTransport, MailReceiver, MailboxSync, *Repository, JobQueue, BlobStorage, SecretStore, AuditSink | NOT_IMPLEMENTED | - |
+| A05 | Framework HTTP (Hono) y esquemas (Zod) o equivalente | PARTIAL | node:http y validación manual |
+| A06 | ORM (Drizzle) o alternativa justificada por ADR | PARTIAL | SQL directo; ADR 0001 no lo justifica |
+| A07 | Modelo: tenants, projects, API keys, dominios, mailboxes, alias, mensajes, destinatarios, hilos, outbox, eventos | IMPLEMENTED_VERIFIED | DATA_SCHEMA; contract.audit |
+| A08 | Modelo: users, memberships, roles/permissions | NOT_IMPLEMENTED | - |
+| A09 | Modelo: identidades remitentes, folders/labels, attachments, inbound routes, provider connections, sync cursors, suppressions, quarantines, audit events, key versions | NOT_IMPLEMENTED | `quarantined` es solo un estado por DMARC |
+
+## §5 Correo y entrega
+
+| ID | Requisito | Estado | Evidencia o hueco |
+|---|---|---|---|
+| C01 | Dominios con prueba DNS y revalidación | IMPLEMENTED_VERIFIED | v2/v3 audit |
+| C02 | Buzones y alias | IMPLEMENTED_VERIFIED | contract.audit |
+| C03 | Reglas de recepción | NOT_IMPLEMENTED | - |
+| C04 | Envío from, to, asunto, texto, HTML, idempotency key | IMPLEMENTED_VERIFIED | contract.audit |
+| C05 | cc, bcc, replyTo, headers permitidos | NOT_IMPLEMENTED | replyTo solo se usa al responder hilos entrantes |
+| C06 | Adjuntos en envío y lectura | NOT_IMPLEMENTED | MIME entrante se guarda; sin API |
+| C07 | Envío programado, metadata/tags | NOT_IMPLEMENTED | - |
+| C08 | Plantillas con escape e interpolación validada | IMPLEMENTED_VERIFIED | suite producto |
+| C09 | Plantillas versionadas y preview | PARTIAL | render; sin versiones |
+| C10 | MX múltiple, 4xx/5xx, null MX, timeouts, límites | IMPLEMENTED_VERIFIED | v3 transport.audit |
+| C11 | STARTTLS y TLS obligatorio configurable | IMPLEMENTED_VERIFIED | test/postry.test.js |
+| C12 | MTA-STS / DANE | NOT_IMPLEMENTED | - |
+| C13 | DKIM, SPF, DMARC, alineación | IMPLEMENTED_VERIFIED | dkim/domain-auth audits + mailauth |
+| C14 | Rotación de claves DKIM por selector | PARTIAL | selector configurable; sin gestión |
+| C15 | ARC | NOT_IMPLEMENTED | - |
+| C16 | DSN/rebotes autenticados | IMPLEMENTED_VERIFIED | delivery.audit |
+| C17 | Complaints y lista de supresión | NOT_IMPLEMENTED | - |
+| C18 | Estados queued, processing, accepted_by_remote, deferred, bounced, failed, delivery_uncertain | IMPLEMENTED_VERIFIED | delivery.audit |
+| C19 | Estados scheduled y cancelled; cancelación | NOT_IMPLEMENTED | - |
+| C20 | Reintentos con backoff, jitter, ventana máxima | IMPLEMENTED_VERIFIED | delivery.js; delivery.audit |
+| C21 | DLQ y replay auditado | PARTIAL | estado failed y `resolve` para inciertos; sin replay ni auditoría |
+| C22 | Cuotas por proyecto, tamaño, destinatarios y tasa | PARTIAL | sin cuota por cuenta/dominio ni concurrencia saliente |
+| C23 | Receptor sin relay, 250 tras persistir, límites | IMPLEMENTED_VERIFIED | suite y v3 audit |
+| C24 | Submission autenticado 587/465 | NOT_IMPLEMENTED | AUTH deshabilitado en el receptor |
+| C25 | Gestión de postmaster/abuse | NOT_IMPLEMENTED | - |
+| C26 | Bandeja: MIME original, hilos, paginación | IMPLEMENTED_VERIFIED | contract.audit |
+| C27 | Leído, folders/labels, búsqueda, respuesta/reenvío | NOT_IMPLEMENTED | - |
+| C28 | Catch-all opt-in | NOT_IMPLEMENTED | - |
+| C29 | Cuarentena con liberación auditada | PARTIAL | se marca; sin API de liberación |
+| C30 | Drafts | IMPLEMENTED_VERIFIED | contract.audit |
+
+## §5 Proveedores
+
+| ID | Requisito | Estado | Evidencia o hueco |
+|---|---|---|---|
+| P01 | Gmail API con OAuth2/PKCE, historyId, watch | NOT_IMPLEMENTED | - |
+| P02 | Microsoft Graph: sendMail, delta, subscriptions | NOT_IMPLEMENTED | - |
+| P03 | SMTP genérico con TLS verificado y credenciales | PARTIAL | relé global del proceso; no por tenant ni con XOAUTH2 |
+| P04 | IMAP cliente | NOT_IMPLEMENTED | - |
+| P05 | Tokens cifrados, refresh y revocación | NOT_IMPLEMENTED | - |
+| P06 | Dedupe, sync incremental, 401/403/429/Retry-After | NOT_IMPLEMENTED | - |
+| P07 | Contrato de forma de adaptadores | IMPLEMENTED_VERIFIED | suite producto (solo nombres de métodos) |
+
+## §5 API, SDK, webhooks y ejemplos
+
+| ID | Requisito | Estado | Evidencia o hueco |
+|---|---|---|---|
+| I01 | REST /api/v1 con errores estructurados, request ID, cursor | IMPLEMENTED_VERIFIED | v3 gaps.audit; V6 verification.audit |
+| I02 | OpenAPI 3.1 generado/validado | PARTIAL | escrito a mano; se prueba que cada operación existe |
+| I03 | /domains, /mailboxes, /aliases, /messages, /drafts, /threads, /templates, /events, /health | IMPLEMENTED_VERIFIED | v3 gaps.audit |
+| I04 | /messages/:id, /messages/:id/events, /providers, /webhooks, /deliveries, /keys, /audit, /ready, /metrics | NOT_IMPLEMENTED | getMessage no tiene ruta |
+| I05 | Webhooks HMAC con timestamp, event ID, anti-replay, reintentos | IMPLEMENTED_VERIFIED | webhook.js; v3 audit |
+| I06 | Webhooks HTTPS externos, rotación de secreto, DLQ, bloqueo SSRF, varios destinos | PARTIAL | un destino loopback por proceso |
+| I07 | Ejemplo Node embebido / SDK | IMPLEMENTED_VERIFIED | clean-install |
+| I08 | Ejemplos Express/Hono, curl, Laravel/Symfony, Spring Boot | NOT_IMPLEMENTED | - |
+| I09 | Configuraciones de ejemplo local, native, connected, enterprise; tutorial sin contenedores | PARTIAL | README |
+| I10 | Dashboard claro/oscuro, accesible, responsive, completo | PARTIAL | sin verificación visual ni de accesibilidad |
+
+## §6 Seguridad
+
+| ID | Requisito | Estado | Evidencia o hueco |
+|---|---|---|---|
+| G01 | Threat model STRIDE, activos, riesgos, propietarios | PARTIAL | sin propietarios ni criterios de aceptación |
+| G02 | Deny by default, scopes y aislamiento por tenant | IMPLEMENTED_VERIFIED | v2/v3/v5 audit |
+| G03 | RBAC/ABAC y separación administrador/usuario | NOT_IMPLEMENTED | solo scopes de API key |
+| G04 | API keys: aleatorias, hash, expiración, rotación, revocación | IMPLEMENTED_VERIFIED | access.audit |
+| G05 | Allowlists por clave | NOT_IMPLEMENTED | - |
+| G06 | AEAD con AAD por registro y rotación | IMPLEMENTED_VERIFIED | contract.audit |
+| G07 | Envelope encryption y cifrado siempre en producción | PARTIAL | optativo; clave del integrador |
+| G08 | Fuerza bruta y abuso por cuenta/IP en API | NOT_IMPLEMENTED | solo tasa SMTP por IP |
+| G09 | Validación, SQL parametrizado, CRLF, smuggling, CSP | IMPLEMENTED_VERIFIED | v1-v3 audit |
+| G10 | SSRF con IP fijada y excepción administrativa | IMPLEMENTED_VERIFIED | v3 transport.audit |
+| G11 | Adjuntos: límites, nombres, scanner, content-disposition | NOT_IMPLEMENTED | no hay adjuntos |
+| G12 | Puertos Scanner/SpamClassifier con estado not_scanned | NOT_IMPLEMENTED | - |
+| G13 | Auditoría de uso y administración | NOT_IMPLEMENTED | solo eventos de entrega |
+| G14 | Exportación, borrado y retención por tenant | PARTIAL | purge manual; sin exportación |
+| G15 | Backups consistentes y cifrados, restore drill, RPO/RTO | PARTIAL | backup SQLite con checksum; sin cifrado ni RPO |
+| G16 | Health/readiness, shutdown ordenado, límites | PARTIAL | sin readiness |
+| G17 | Lockfile, licencias, npm audit, SBOM, secretos, SAST | IMPLEMENTED_VERIFIED | V5 evidence |
+| G18 | CodeQL y CI con permisos mínimos | IMPLEMENTED_NOT_VERIFIED | configurado; no ejecutado sobre el candidato |
+| G19 | Provenance/firma de artefactos | NOT_IMPLEMENTED | - |
+| G20 | ISO 27001: SoA preliminar, responsables, continuidad, proveedores | PARTIAL | matriz de controles sin responsables |
+| G21 | ISO 5055: medición de los cuatro factores | PARTIAL | complejidad y duplicación como proxy |
+
+## §7 Pruebas y §9 documentos
+
+| ID | Requisito | Estado | Evidencia o hueco |
+|---|---|---|---|
+| Q01 | Unit, integración, contrato SQLite/PostgreSQL, E2E tarball | IMPLEMENTED_VERIFIED | V5 TEST_RESULTS |
+| Q02 | Contratos Redis y S3 | PARTIAL | S3 solo fixture; Redis no existe |
+| Q03 | Fuzzing, negativas, resiliencia | IMPLEMENTED_VERIFIED | resilience.audit |
+| Q04 | Cobertura >= 80 % líneas y >= 90 % ramas críticas | NOT_IMPLEMENTED | no se mide |
+| Q05 | Latencia, memoria y disco; SLO | PARTIAL | solo throughput |
+| Q06 | Pipeline con format check y build | PARTIAL | sin format check ni build |
+| Q07 | E2E de dashboard con Playwright | NOT_IMPLEMENTED | - |
+| Q08 | Documentos listados en §9 | IMPLEMENTED_VERIFIED | todos existen; contenido revisado en V5 |
+| Q09 | Guía de upgrade y checklist de publicación | PARTIAL | NPM_RELEASE y CHANGELOG |
+| Q10 | Licencia decidida por el propietario | PARTIAL | borrador; pendiente legal |
