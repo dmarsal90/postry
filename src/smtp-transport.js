@@ -4,12 +4,10 @@ import { resolveMx, lookup } from 'node:dns/promises';
 import { domainToASCII } from 'node:url';
 
 function smtpError(response) {
-  const error = new Error('SMTP peer rejected a command');
-  error.responseCode = Number(response.slice(0, 3));
+  const responseCode = Number(response.slice(0, 3));
   // 530/534/535/538 are authentication configuration errors: keep the mail queued.
-  error.retryable = (error.responseCode >= 400 && error.responseCode < 500) || [530, 534, 535, 538].includes(error.responseCode);
-  error.code = error.retryable ? 'SMTP_TEMPORARY_REJECTION' : 'SMTP_PERMANENT_REJECTION';
-  return error;
+  const retryable = (responseCode >= 400 && responseCode < 500) || [530, 534, 535, 538].includes(responseCode);
+  return Object.assign(new Error('SMTP peer rejected a command'), { responseCode, retryable, code: retryable ? 'SMTP_TEMPORARY_REJECTION' : 'SMTP_PERMANENT_REJECTION' });
 }
 
 class SmtpChannel {
@@ -116,14 +114,15 @@ function encodeXtext(value) {
 
 // Special-purpose ranges (IANA registries). BlockList also applies the IPv4 rules to IPv4-mapped IPv6.
 const nonPublic = new BlockList();
-for (const [network, prefix] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
-  ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]]) nonPublic.addSubnet(network, prefix, 'ipv4');
-for (const [network, prefix] of [['::', 96], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['100::', 64], ['2001::', 32], ['2002::', 16],
-  ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8]]) nonPublic.addSubnet(network, prefix, 'ipv6');
+for (const [network, prefix] of /** @type {Array<[string, number]>} */ ([['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
+  ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]])) nonPublic.addSubnet(network, prefix, 'ipv4');
+for (const [network, prefix] of /** @type {Array<[string, number]>} */ ([['::', 96], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['100::', 64], ['2001::', 32], ['2002::', 16],
+  ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8]])) nonPublic.addSubnet(network, prefix, 'ipv6');
 const blockedAddress = (address) => nonPublic.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4');
 const privateMxError = () => Object.assign(new Error('private or non-public MX address is blocked'), { code: 'SMTP_PRIVATE_MX_BLOCKED', retryable: false });
 const nonAscii = /[^\x00-\x7f]/;
 
+/** @param {any} options */
 export async function sendSmtp({
   host,
   port = 25,
@@ -179,7 +178,7 @@ export async function sendSmtp({
       channel = new SmtpChannel(socket);
       capabilities = expect(await channel.command(`EHLO ${helo}`), [250]);
     }
-    const encrypted = socket.encrypted === true;
+    const encrypted = /** @type {any} */ (socket).encrypted === true;
     if (auth) {
       if (!encrypted) throw Object.assign(new Error('SMTP authentication requires TLS'), { code: 'SMTP_AUTH_REQUIRES_TLS' });
       if (!capabilities.some((line) => /\bAUTH(?:\s|=).*PLAIN/i.test(line))) throw Object.assign(new Error('SMTP peer does not offer AUTH PLAIN'), { code: 'SMTP_AUTH_UNAVAILABLE' });

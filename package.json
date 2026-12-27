@@ -7,14 +7,38 @@
     "node": ">=22.13.0"
   },
   "exports": {
-    "./webhook": "./src/webhook.js",
-    ".": "./src/index.js",
-    "./client": "./src/client.js",
-    "./dkim": "./src/dkim.js",
-    "./providers": "./src/provider-adapters.js",
-    "./postgres-queue": "./src/postgres-queue.js",
-    "./postgres-store": "./src/postgres-store.js",
-    "./s3-object-store": "./src/s3-object-store.js"
+    "./webhook": {
+      "types": "./types/webhook.d.ts",
+      "default": "./src/webhook.js"
+    },
+    ".": {
+      "types": "./types/index.d.ts",
+      "default": "./src/index.js"
+    },
+    "./client": {
+      "types": "./types/client.d.ts",
+      "default": "./src/client.js"
+    },
+    "./dkim": {
+      "types": "./types/dkim.d.ts",
+      "default": "./src/dkim.js"
+    },
+    "./providers": {
+      "types": "./types/provider-adapters.d.ts",
+      "default": "./src/provider-adapters.js"
+    },
+    "./postgres-queue": {
+      "types": "./types/postgres-queue.d.ts",
+      "default": "./src/postgres-queue.js"
+    },
+    "./postgres-store": {
+      "types": "./types/postgres-store.d.ts",
+      "default": "./src/postgres-store.js"
+    },
+    "./s3-object-store": {
+      "types": "./types/s3-object-store.d.ts",
+      "default": "./src/s3-object-store.js"
+    }
   },
   "files": [
     "bin/",
@@ -24,6 +48,7 @@
     "docs/openapi.yaml",
     "examples/",
     "src/",
+    "types/",
     "CHANGELOG.md",
     "CONTRIBUTING.md",
     "README.md",
@@ -36,12 +61,13 @@
   },
   "scripts": {
     "test": "node --test",
-    "check": "node scripts/syntax-check.js && npm run lint:security && npm run licenses:check",
+    "check": "node scripts/syntax-check.js && npm run typecheck && npm run lint:security && npm run licenses:check",
     "lint:security": "eslint .",
     "licenses:check": "node scripts/license-audit.js --check",
     "licenses:generate": "node scripts/license-audit.js --write",
     "bench:postgres": "node bench/postgres-queue.js",
-    "pack:check": "npm pack --dry-run"
+    "pack:check": "npm pack --dry-run",
+    "typecheck": "tsc -p . && tsc -p test/types"
   },
   "license": "UNLICENSED",
   "private": true,
@@ -52,8 +78,11 @@
     "tldts": "7.6.10"
   },
   "devDependencies": {
+    "@types/node": "22.13.17",
     "eslint": "10.17.0",
     "eslint-plugin-security": "4.2.1",
-    "mailauth": "8.2.3"
-  }
+    "mailauth": "8.2.3",
+    "typescript": "5.9.3"
+  },
+  "types": "./types/index.d.ts"
 }

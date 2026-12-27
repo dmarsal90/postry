@@ -20,6 +20,7 @@ const paging = ({ query }) => ({
 const listOf = async (data) => ({ data: await data });
 
 // [method, path, handler, success status, body limit]
+/** @type {Array<[string, RegExp, (store: any, context: any) => any, (number | ((result: any) => number))?, number?]>} */
 const ROUTES = [
   ['GET', /^domains$/, (s, c) => listOf(s.listDomains({ apiKey: c.apiKey }))],
   ['POST', /^domains$/, async (s, c) => s.createDomain({ apiKey: c.apiKey, domain: (await c.body()).domain }), 201],

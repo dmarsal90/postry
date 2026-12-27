@@ -67,8 +67,7 @@ try {
     let address;
     let smtpAddress;
     try {
-      const listenApi = backend === 'postgres' ? mail.listenApi.bind(mail) : mail.listen.bind(mail);
-      address = await listenApi({ host: '127.0.0.1', port: Number(option('--port', '3000')) });
+      address = await mail.listen({ host: '127.0.0.1', port: Number(option('--port', '3000')) });
       smtpAddress = await mail.listenSmtp({ host: '127.0.0.1', port: Number(option('--smtp-port', '2525')) });
     } catch (error) {
       await mail.close();

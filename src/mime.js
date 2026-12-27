@@ -43,6 +43,8 @@ function foldedHeader(name, value) {
 
 const encodeBody = (value) => Buffer.from(value, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n').replace(/\r\n$/, '');
 
+/** @param {{ from: string, to: string[], subject: string, text?: string, html?: string }} message
+ * @param {{ messageId?: string, date?: Date, dkim?: import('../types/common.js').DkimSigner }} [options] */
 export function createMimeMessage(message, { messageId = randomUUID(), date = new Date(), dkim } = {}) {
   const from = addressValue(message.from);
   const recipients = message.to.map(addressValue);

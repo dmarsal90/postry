@@ -34,12 +34,13 @@ function page(before, beforeId, column) {
 }
 
 export class Postry {
+  /** @param {import('../types/index.js').PostryOptions} [options] */
   static async create(options = {}) {
     if (options.mode && options.mode !== 'local') throw new Error('Only local mode is available in this release');
     const dataDir = resolve(options.dataDir ?? './postry-data');
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });
     const databasePath = resolve(dataDir, options.databaseFile ?? 'postry.sqlite');
-    const db = new DatabaseSync(databasePath, { enableForeignKeyConstraints: true, timeout: 5000 });
+    const db = new DatabaseSync(databasePath, { enableForeignKeyConstraints: true });
     migrateSqlite(db);
     for (const file of [databasePath, `${databasePath}-wal`, `${databasePath}-shm`]) {
       try { if (existsSync(file)) chmodSync(file, 0o600); } catch { /* platform may not support POSIX modes */ }
@@ -48,6 +49,7 @@ export class Postry {
       webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt } });
   }
 
+  /** @param {Partial<import('../types/index.js').PostryOptions & { backupPath?: string, dataDir?: string, sha256?: string }>} input */
   static async restore({ backupPath, dataDir, sha256, ...options } = {}) {
     if (typeof backupPath !== 'string' || !backupPath || typeof dataDir !== 'string' || !dataDir) throw new TypeError('backupPath and dataDir are required');
     const source = resolve(backupPath);
@@ -59,7 +61,7 @@ export class Postry {
     if (['-wal', '-shm', '-journal'].some((suffix) => existsSync(`${target}${suffix}`))) throw Object.assign(new Error('destination has leftover journal files'), { code: 'EEXIST' });
     const backupDb = new DatabaseSync(source, { readOnly: true });
     try {
-      const integrity = backupDb.prepare('PRAGMA integrity_check').all();
+      const integrity = /** @type {Array<{ integrity_check: string }>} */ (backupDb.prepare('PRAGMA integrity_check').all());
       if (integrity.length !== 1 || integrity[0].integrity_check !== 'ok') throw new Error('backup integrity check failed');
     } finally { backupDb.close(); }
     mkdirSync(targetDir, { recursive: true, mode: 0o700 });
@@ -104,6 +106,7 @@ export class Postry {
     return id;
   }
 
+  /** @param {{ id?: string, name: string }} input */
   createTenant({ id = randomUUID(), name }) {
     this.#assertOpen();
     if (typeof name !== 'string' || !name.trim() || name.length > 200) throw badRequest('name is required and must be at most 200 characters');
@@ -111,6 +114,7 @@ export class Postry {
     return { id, name: name.trim() };
   }
 
+  /** @param {{ tenantId: string, id?: string, name: string }} input */
   createProject({ tenantId, id = randomUUID(), name }) {
     this.#assertOpen();
     if (!this.db.prepare('SELECT 1 FROM tenants WHERE id=?').get(tenantId)) {
@@ -122,6 +126,7 @@ export class Postry {
     return { id, tenantId, name: name.trim() };
   }
 
+  /** @param {import('../types/common.js').CreateApiKeyInput} input */
   createApiKey({ tenantId, projectId, name, expiresAt = null, scopes }) {
     this.#assertOpen();
     if (typeof name !== 'string' || !name.trim() || name.length > 100) throw badRequest('name is required and must be at most 100 characters');
@@ -145,6 +150,7 @@ export class Postry {
     return next;
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed & { domain: string }>} input */
   createDomain({ apiKey, domain }) {
     this.#assertOpen();
     const owner = this.#authenticate(apiKey, 'manage');
@@ -165,7 +171,8 @@ export class Postry {
     return { domain: normalized, verified: false, verificationRecord: domainVerificationRecord(normalized, token) };
   }
 
-  async verifyDomain({ apiKey, domain, resolver = this.domainResolver } = {}) {
+  /** @param {Partial<import('../types/common.js').Keyed & { domain: string, resolver?: import('../types/common.js').TxtResolver }>} input */
+  async verifyDomain({ apiKey, domain, resolver = /** @type {any} */ (this.domainResolver) } = {}) {
     this.#assertOpen();
     const owner = this.#authenticate(apiKey, 'manage');
     if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
@@ -205,6 +212,7 @@ export class Postry {
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed>} input */
   listDomains({ apiKey } = {}) {
     const owner = this.#authenticate(apiKey, 'read');
     if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
@@ -263,6 +271,7 @@ export class Postry {
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
 
+  /** @param {Partial<import('../types/common.js').ById>} input */
   deleteMailbox({ apiKey, id } = {}) {
     const owner = this.#require(apiKey, 'manage');
     const scope = [owner.tenant_id, owner.project_id, String(id)];
@@ -278,6 +287,7 @@ export class Postry {
     });
   }
 
+  /** @param {Partial<import('../types/common.js').ById>} input */
   deleteAlias({ apiKey, id } = {}) {
     const owner = this.#require(apiKey, 'manage');
     const scope = [owner.tenant_id, owner.project_id, String(id)];
@@ -296,19 +306,23 @@ export class Postry {
     return { deleted: true };
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed & { domain: string }>} input */
   deleteDomain({ apiKey, domain } = {}) {
     return this.#deleteOne(apiKey, 'manage', 'DELETE FROM verified_domains WHERE tenant_id=? AND project_id=? AND domain=?', normalizeMailDomain(domain), 'domain');
   }
 
+  /** @param {Partial<import('../types/common.js').ById>} input */
   deleteDraft({ apiKey, id } = {}) {
     return this.#deleteOne(apiKey, 'send', 'DELETE FROM drafts WHERE tenant_id=? AND project_id=? AND id=?', id, 'draft');
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed & { name: string }>} input */
   deleteTemplate({ apiKey, name } = {}) {
     return this.#deleteOne(apiKey, 'manage', 'DELETE FROM templates WHERE tenant_id=? AND project_id=? AND name=?', name, 'template');
   }
 
   // Retention: removes finished outbound mail, inbound mail and events older than the cutoff.
+  /** @param {Partial<import('../types/common.js').Keyed & { before: string }>} input */
   purge({ apiKey, before } = {}) {
     const owner = this.#require(apiKey, 'manage');
     const cutoff = normalizeInstant(before, 'before');
@@ -332,8 +346,10 @@ export class Postry {
   reencrypt() {
     this.#assertOpen();
     let rows = 0;
-    for (const [table, columns] of [['drafts', ['text_body', 'html_body']], ['templates', ['text_body', 'html_body']],
-      ['messages', ['text_body', 'html_body']], ['inbound_messages', ['text_body', 'html_body', 'raw_mime']]]) {
+    /** @type {Array<[string, string[]]>} */
+    const sealedColumns = [['drafts', ['text_body', 'html_body']], ['templates', ['text_body', 'html_body']],
+      ['messages', ['text_body', 'html_body']], ['inbound_messages', ['text_body', 'html_body', 'raw_mime']]];
+    for (const [table, columns] of sealedColumns) {
       for (const { id } of this.db.prepare(`SELECT id FROM ${table}`).all()) {
         this.#transaction(() => {
           const row = this.db.prepare(`SELECT tenant_id,project_id,${columns.join(',')} FROM ${table} WHERE id=?`).get(id);
@@ -352,7 +368,7 @@ export class Postry {
   }
 
   // Ownership is not permanent: a domain whose proof stays absent is unverified.
-  async revalidateDomains({ resolver = this.domainResolver, now: at = new Date(), limit = 20 } = {}) {
+  async revalidateDomains({ resolver = /** @type {any} */ (this.domainResolver), now: at = new Date(), limit = 20 } = {}) {
     this.#assertOpen();
     const due = new Date(at.getTime() - REVALIDATE_AFTER_MS).toISOString();
     const domains = this.db.prepare(`SELECT domain,tenant_id,project_id,verification_digest,misses FROM verified_domains
@@ -377,6 +393,7 @@ export class Postry {
     return { checked: domains.length, revoked };
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed & { address: string, tenantId?: string, projectId?: string }>} input */
   createMailbox({ tenantId, projectId, address, apiKey }) {
     this.#assertOpen();
     const owner = this.#authenticate(apiKey, 'manage');
@@ -401,6 +418,7 @@ export class Postry {
     return { id, tenantId: owner.tenant_id, projectId: owner.project_id, address };
   }
 
+  /** @param {Partial<import('../types/common.js').Paging>} input */
   listMailboxes({ apiKey, limit = 50, before, beforeId } = {}) {
     this.#assertOpen();
     const cursor = page(before, beforeId, 'created_at');
@@ -411,6 +429,7 @@ export class Postry {
       .all(owner.tenant_id, owner.project_id, ...cursor.args, limit);
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed & { mailboxId: string, address: string }>} input */
   createAlias({ apiKey, mailboxId, address }) {
     this.#assertOpen();
     const owner = this.#authenticate(apiKey, 'manage');
@@ -464,6 +483,7 @@ export class Postry {
     return { ...this.#openBodies(row, 'drafts', row.id, owner.tenant_id, owner.project_id), to: JSON.parse(row.to) };
   }
 
+  /** @param {Partial<import('../types/common.js').Paging>} input */
   listDrafts({ apiKey, limit = 50, before, beforeId } = {}) {
     const cursor = page(before, beforeId, 'updated_at');
     const owner = this.#authenticate(apiKey, 'read');
@@ -473,10 +493,12 @@ export class Postry {
       .all(owner.tenant_id, owner.project_id, ...cursor.args, limit).map((row) => ({ ...this.#openBodies(row, 'drafts', row.id, owner.tenant_id, owner.project_id), to: JSON.parse(row.to) }));
   }
 
+  /** @param {Partial<import('../types/common.js').ById>} input */
   getDraft({ apiKey, id }) {
     return this.#readDraft(this.#require(apiKey, 'read'), String(id));
   }
 
+  /** @param {Partial<import('../types/common.js').ById>} input */
   getMessage({ apiKey, id }) {
     const owner = this.#require(apiKey, 'read');
     const row = this.db.prepare('SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,status,created_at AS createdAt FROM messages WHERE id=? AND tenant_id=? AND project_id=?')
@@ -485,6 +507,7 @@ export class Postry {
     return { ...this.#openBodies(row, 'messages', row.id, owner.tenant_id, owner.project_id), to: JSON.parse(row.to) };
   }
 
+  /** @param {Partial<import('../types/common.js').SendDraftInput>} input */
   sendDraft({ apiKey, id, idempotencyKey }) {
     this.#assertOpen();
     const owner = this.#authenticate(apiKey, 'send');
@@ -559,6 +582,7 @@ export class Postry {
       .get(owner.tenant_id, owner.project_id, name), 'templates', templateId, owner.tenant_id, owner.project_id);
   }
 
+  /** @param {Partial<import('../types/common.js').RenderInput>} input */
   renderTemplate({ apiKey, name, variables = {} }) {
     const owner = this.#require(apiKey, 'send');
     assertVariables(variables);
@@ -850,6 +874,7 @@ export class Postry {
   }
 
   // Operator decision for a delivery whose outcome the peer never confirmed.
+  /** @param {Partial<import('../types/common.js').ResolveInput>} input */
   resolveDelivery({ apiKey, id, action } = {}) {
     this.#assertOpen();
     const owner = this.#authenticate(apiKey, 'send');
@@ -877,6 +902,7 @@ export class Postry {
     } catch (error) { this.db.exec('ROLLBACK'); throw error; }
   }
 
+  /** @param {import('../types/common.js').WorkerOptions} [options] */
   startWorker({ workerId = randomUUID(), pollIntervalMs = 250, leaseMs = 30_000, onError = () => {} } = {}) {
     this.#assertOpen();
     if (!Number.isInteger(pollIntervalMs) || pollIntervalMs < 10 || pollIntervalMs > 60_000) throw badRequest('pollIntervalMs is invalid');
@@ -920,6 +946,7 @@ export class Postry {
     return worker;
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed>} input */
   queueStats({ apiKey } = {}) {
     this.#assertOpen();
     const owner = this.#authenticate(apiKey, 'read');
@@ -928,6 +955,7 @@ export class Postry {
       .all(owner.tenant_id, owner.project_id).map((row) => [row.status, row.count]));
   }
 
+  /** @param {Partial<import('../types/common.js').Paging>} input */
   listEvents({ apiKey, limit = 50, before, beforeId } = {}) {
     this.#assertOpen();
     const cursor = page(before, beforeId, 'created_at');
@@ -992,6 +1020,7 @@ export class Postry {
       data: { messageId: report.messageId, recipient: report.recipient, responseCode: report.responseCode, dsnStatus: report.status } });
   }
 
+  /** @param {Partial<import('../types/common.js').MailboxPaging>} input */
   listMailboxMessages({ apiKey, mailboxId, limit = 50, before, beforeId } = {}) {
     this.#assertOpen();
     const cursor = page(before, beforeId, 'created_at');
@@ -1005,11 +1034,13 @@ export class Postry {
       .map((row) => ({ ...this.#openBodies(row, 'inbound_messages', row.id, owner.tenant_id, owner.project_id), references: JSON.parse(row.referencesJson), authResults: JSON.parse(row.authResultsJson), referencesJson: undefined, authResultsJson: undefined }));
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed & { mailboxId: string, limit?: number }>} input */
   listThreads({ apiKey, mailboxId, limit = 50 } = {}) {
     validateLimit(limit);
     return groupThreads(this.listMailboxMessages({ apiKey, mailboxId, limit: 100 }), limit);
   }
 
+  /** @param {Partial<import('../types/common.js').Paging>} input */
   listMessages({ apiKey, limit = 50, before, beforeId } = {}) {
     this.#assertOpen();
     const cursor = page(before, beforeId, 'created_at');
@@ -1020,6 +1051,7 @@ export class Postry {
       .all(owner.tenant_id, owner.project_id, ...cursor.args, limit).map((row) => ({ ...row, to: JSON.parse(row.to) }));
   }
 
+  /** @param {Partial<import('../types/common.js').ListenOptions>} input */
   listen({ host = '127.0.0.1', port = 0 } = {}) {
     this.#assertOpen();
     if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('HTTP API can only bind to loopback in this release');
@@ -1027,6 +1059,7 @@ export class Postry {
     return listenServer(server, { host, port }, this.listeners);
   }
 
+  /** @param {Partial<import('../types/common.js').SmtpListenOptions>} input */
   listenSmtp({ host = '127.0.0.1', port = 0, maxMessageBytes = MAX_MESSAGE_BYTES, maxMessagesPerMinutePerIp = 100, maxConnectionsPerIp = 25, key, cert, requireTls = false, domainAuth = {}, onError } = {}) {
     this.#assertOpen();
     const loopback = ['127.0.0.1', '::1', 'localhost'].includes(host);
@@ -1089,6 +1122,7 @@ export class Postry {
     return true;
   }
 
+  /** @param {Partial<{ destination?: string }>} input */
   async backup({ destination } = {}) {
     this.#assertOpen();
     if (typeof destination !== 'string' || !destination) throw new TypeError('backup destination is required');

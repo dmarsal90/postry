@@ -8,6 +8,7 @@ const requiredScope = ({ tenantId, projectId }) => {
 };
 
 export class PostgresQueue {
+  /** @param {{ connectionString?: string, pool?: any, maxAttempts?: number }} [options] */
   constructor({ connectionString, pool, maxAttempts = 20 } = {}) {
     if (!pool && (typeof connectionString !== 'string' || !connectionString)) throw new TypeError('connectionString or pool is required');
     if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100) throw new RangeError('maxAttempts must be from 1 to 100');
@@ -53,6 +54,7 @@ export class PostgresQueue {
     return result.rows[0];
   }
 
+  /** @param {{ workerId?: string, leaseMs?: number, onExhausted?: (client: any, job: any) => Promise<void> }} [options] */
   async claim({ workerId = randomUUID(), leaseMs = 30_000, onExhausted } = {}) {
     if (typeof workerId !== 'string' || !workerId || workerId.length > 200) throw new TypeError('workerId is invalid');
     if (!Number.isInteger(leaseMs) || leaseMs < 100 || leaseMs > 300_000) throw new RangeError('leaseMs must be from 100 to 300000');

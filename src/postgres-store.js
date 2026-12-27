@@ -18,6 +18,10 @@ const keyDigest = (secret) => createHash('sha256').update(secret).digest('hex');
 // Raised whenever migrate() changes the schema.
 const SCHEMA_VERSION = 7;
 export class PostgresStore {
+  /** @type {Buffer | undefined} */
+  dsnSecret;
+
+  /** @param {import('../types/postgres-store.js').PostgresStoreOptions} [options] */
   constructor({ connectionString, pool, maxPendingJobs = 1000, maxAttempts = DEFAULT_MAX_ATTEMPTS, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = DEFAULT_RETRY_WINDOW_MS, limits, encryption, webhook = null } = {}) {
     if (!pool && (typeof connectionString !== 'string' || !connectionString)) throw new TypeError('connectionString or pool is required');
     if (!Number.isInteger(maxPendingJobs) || maxPendingJobs < 1 || maxPendingJobs > 100_000) throw new RangeError('maxPendingJobs must be from 1 to 100000');
@@ -61,12 +65,14 @@ export class PostgresStore {
     }
   }
 
+  /** @param {{ id?: string, name: string }} input */
   async createTenant({ id = randomUUID(), name }) {
     if (typeof name !== 'string' || !name.trim() || name.length > 200) throw httpError('name is required and must be at most 200 characters');
     const result = await this.pool.query('INSERT INTO postry_tenants(id,name) VALUES($1,$2) RETURNING id,name,created_at AS "createdAt"', [id, name.trim()]);
     return result.rows[0];
   }
 
+  /** @param {{ tenantId: string, id?: string, name: string }} input */
   async createProject({ tenantId, id = randomUUID(), name }) {
     if (typeof tenantId !== 'string' || !tenantId) throw httpError('tenantId is required');
     if (typeof name !== 'string' || !name.trim() || name.length > 200) throw httpError('name is required and must be at most 200 characters');
@@ -74,6 +80,7 @@ export class PostgresStore {
     return result.rows[0];
   }
 
+  /** @param {import('../types/common.js').CreateApiKeyInput} input */
   async createApiKey({ tenantId, projectId, name, expiresAt = null, scopes }) {
     if (typeof name !== 'string' || !name.trim() || name.length > 100) throw httpError('name is required and must be at most 100 characters');
     const expiry = normalizeInstant(expiresAt, 'expiresAt');
@@ -139,6 +146,7 @@ export class PostgresStore {
     if (count >= this.limits[resource]) throw limitReached(resource);
   }
 
+  /** @param {Partial<import('../types/common.js').ById>} input */
   async deleteMailbox({ apiKey, id } = {}) {
     const owner = await this.#require(apiKey, 'manage');
     const scope = [owner.tenantId, owner.projectId, String(id)];
@@ -153,6 +161,7 @@ export class PostgresStore {
     });
   }
 
+  /** @param {Partial<import('../types/common.js').ById>} input */
   async deleteAlias({ apiKey, id } = {}) {
     const owner = await this.#require(apiKey, 'manage');
     return this.#transaction(async (client) => {
@@ -171,19 +180,23 @@ export class PostgresStore {
     return { deleted: true };
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed & { domain: string }>} input */
   async deleteDomain({ apiKey, domain } = {}) {
     return this.#deleteOne(apiKey, 'manage', 'DELETE FROM postry_verified_domains WHERE tenant_id=$1 AND project_id=$2 AND domain=$3', normalizeMailDomain(domain), 'domain');
   }
 
+  /** @param {Partial<import('../types/common.js').ById>} input */
   async deleteDraft({ apiKey, id } = {}) {
     return this.#deleteOne(apiKey, 'send', 'DELETE FROM postry_drafts WHERE tenant_id=$1 AND project_id=$2 AND id::text=$3', id, 'draft');
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed & { name: string }>} input */
   async deleteTemplate({ apiKey, name } = {}) {
     return this.#deleteOne(apiKey, 'manage', 'DELETE FROM postry_templates WHERE tenant_id=$1 AND project_id=$2 AND name=$3', name, 'template');
   }
 
   // Retention: removes finished outbound mail, inbound mail and events older than the cutoff.
+  /** @param {Partial<import('../types/common.js').Keyed & { before: string }>} input */
   async purge({ apiKey, before } = {}) {
     const owner = await this.#require(apiKey, 'manage');
     const cutoff = normalizeInstant(before, 'before');
@@ -203,8 +216,10 @@ export class PostgresStore {
   // Rewrites stored bodies under the active key; run after rotating it and before dropping the old one.
   async reencrypt() {
     let rows = 0;
-    for (const [table, columns] of [['postry_drafts', ['text_body', 'html_body']], ['postry_templates', ['text_body', 'html_body']],
-      ['postry_messages', ['text_body', 'html_body']], ['postry_inbound_messages', ['text_body', 'html_body', 'raw_mime']]]) {
+    /** @type {Array<[string, string[]]>} */
+    const sealedColumns = [['postry_drafts', ['text_body', 'html_body']], ['postry_templates', ['text_body', 'html_body']],
+      ['postry_messages', ['text_body', 'html_body']], ['postry_inbound_messages', ['text_body', 'html_body', 'raw_mime']]];
+    for (const [table, columns] of sealedColumns) {
       for (const { id } of (await this.pool.query(`SELECT id FROM ${table}`)).rows) {
         await this.#transaction(async (client) => {
           const { rows: [row] } = await client.query(`SELECT tenant_id,project_id,${columns.join(',')} FROM ${table} WHERE id=$1 FOR UPDATE`, [id]);
@@ -223,7 +238,7 @@ export class PostgresStore {
   }
 
   // Ownership is not permanent: a domain whose proof stays absent is unverified.
-  async revalidateDomains({ resolver = this.domainResolver, now: at = new Date(), limit = 20 } = {}) {
+  async revalidateDomains({ resolver = /** @type {any} */ (this.domainResolver), now: at = new Date(), limit = 20 } = {}) {
     const due = new Date(at.getTime() - REVALIDATE_AFTER_MS).toISOString();
     const { rows: domains } = await this.pool.query(`SELECT domain,tenant_id AS "tenantId",project_id AS "projectId",verification_digest AS digest,misses
       FROM postry_verified_domains WHERE verified_at IS NOT NULL AND coalesce(checked_at,verified_at)<=$1
@@ -247,6 +262,7 @@ export class PostgresStore {
     return { checked: domains.length, revoked };
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed & { domain: string }>} input */
   async createDomain({ apiKey, domain }) {
     const owner = await this.#require(apiKey, 'manage');
     const normalized = normalizeMailDomain(domain);
@@ -264,7 +280,8 @@ export class PostgresStore {
     return { domain: normalized, verified: false, verificationRecord: domainVerificationRecord(normalized, token) };
   }
 
-  async verifyDomain({ apiKey, domain, resolver = this.domainResolver } = {}) {
+  /** @param {Partial<import('../types/common.js').Keyed & { domain: string, resolver?: import('../types/common.js').TxtResolver }>} input */
+  async verifyDomain({ apiKey, domain, resolver = /** @type {any} */ (this.domainResolver) } = {}) {
     const owner = await this.#require(apiKey, 'manage');
     const normalized = normalizeMailDomain(domain);
     const result = await this.pool.query(`SELECT verification_digest,verified_at AS "verifiedAt" FROM postry_verified_domains
@@ -306,6 +323,7 @@ export class PostgresStore {
     } finally { client.release(); }
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed>} input */
   async listDomains({ apiKey } = {}) {
     const owner = await this.#require(apiKey, 'read');
     const result = await this.pool.query(`SELECT domain,verified_at AS "verifiedAt" FROM postry_verified_domains
@@ -333,6 +351,7 @@ export class PostgresStore {
     return result.rowCount === 1;
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed & { address: string, tenantId?: string, projectId?: string }>} input */
   async createMailbox({ apiKey, address: mailboxAddress }) {
     const owner = await this.#require(apiKey, 'manage');
     const mailbox = { id: randomUUID(), tenantId: owner.tenantId, projectId: owner.projectId, address: validateAddress(mailboxAddress, 'address').toLowerCase() };
@@ -354,6 +373,7 @@ export class PostgresStore {
     } finally { client.release(); }
   }
 
+  /** @param {Partial<import('../types/common.js').Paging>} input */
   async listMailboxes({ apiKey, limit = 50, before, beforeId } = {}) {
     const owner = await this.#require(apiKey, 'read');
     validateLimit(limit);
@@ -364,6 +384,7 @@ export class PostgresStore {
     return result.rows;
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed & { mailboxId: string, address: string }>} input */
   async createAlias({ apiKey, mailboxId, address: aliasAddress }) {
     const owner = await this.#require(apiKey, 'manage');
     const normalizedAddress = validateAddress(aliasAddress, 'address').toLowerCase();
@@ -406,6 +427,7 @@ export class PostgresStore {
     return this.#openBodies(result.rows[0], 'drafts', id, owner.tenantId, owner.projectId);
   }
 
+  /** @param {Partial<import('../types/common.js').ById>} input */
   async getDraft({ apiKey, id }) {
     const owner = await this.#require(apiKey, 'read');
     const result = await this.pool.query(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,
@@ -414,6 +436,7 @@ export class PostgresStore {
     return this.#openBodies(result.rows[0], 'drafts', result.rows[0].id, owner.tenantId, owner.projectId);
   }
 
+  /** @param {Partial<import('../types/common.js').Paging>} input */
   async listDrafts({ apiKey, limit = 50, before, beforeId } = {}) {
     const owner = await this.#require(apiKey, 'read');
     validateLimit(limit);
@@ -424,6 +447,7 @@ export class PostgresStore {
     return result.rows.map((row) => this.#openBodies(row, 'drafts', row.id, owner.tenantId, owner.projectId));
   }
 
+  /** @param {Partial<import('../types/common.js').SendDraftInput>} input */
   async sendDraft({ apiKey, id, idempotencyKey }) {
     const owner = await this.#require(apiKey, 'send');
     validateIdempotencyKey(idempotencyKey);
@@ -503,6 +527,7 @@ export class PostgresStore {
     return this.#openBodies(result.rows[0], 'templates', result.rows[0].id, owner.tenantId, owner.projectId);
   }
 
+  /** @param {Partial<import('../types/common.js').RenderInput>} input */
   async renderTemplate({ apiKey, name, variables = {} }) {
     const owner = await this.#require(apiKey, 'send');
     assertVariables(variables);
@@ -512,6 +537,7 @@ export class PostgresStore {
     return renderTemplate(this.#openBodies(result.rows[0], 'templates', result.rows[0].id, owner.tenantId, owner.projectId), variables);
   }
 
+  /** @param {any} input */
   async storeInbound({ tenantId, projectId, mailboxId, envelopeFrom = null, subject = '', text = '', html = '', rawMime, status = 'accepted', authResults = {}, messageId = null, inReplyTo = null, references = [], recipient, _client = null }) {
     if (typeof tenantId !== 'string' || !tenantId || typeof projectId !== 'string' || !projectId) throw httpError('tenantId and projectId are required');
     if (!Buffer.isBuffer(rawMime)) throw httpError('rawMime must be a Buffer');
@@ -542,6 +568,7 @@ export class PostgresStore {
     } finally { if (ownsClient) client.release(); }
   }
 
+  /** @param {Partial<import('../types/common.js').SmtpListenOptions>} input */
   async listenSmtp({ host = '127.0.0.1', port = 0, key, cert, requireTls = false, maxMessageBytes = MAX_MESSAGE_BYTES, maxMessagesPerMinutePerIp = 100, maxConnectionsPerIp = 25, domainAuth = {}, onError } = {}) {
     if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('PostgresStore SMTP listener is restricted to loopback');
     assertSmtpOptions({ maxMessageBytes, maxMessagesPerMinutePerIp, key, cert });
@@ -597,6 +624,7 @@ export class PostgresStore {
     return Number(used);
   }
 
+  /** @param {import('../types/common.js').WorkerOptions} [options] */
   startWorker({ workerId = randomUUID(), pollIntervalMs = 250, leaseMs = 30_000, onError = () => {} } = {}) {
     if (!Number.isInteger(pollIntervalMs) || pollIntervalMs < 10 || pollIntervalMs > 60_000) throw httpError('pollIntervalMs is invalid');
     let stopped = false;
@@ -629,6 +657,7 @@ export class PostgresStore {
     return worker;
   }
 
+  /** @param {Partial<import('../types/common.js').MailboxPaging>} input */
   async listMailboxMessages({ apiKey, mailboxId, limit = 50, before, beforeId } = {}) {
     const owner = await this.#require(apiKey, 'read');
     validateLimit(limit);
@@ -643,11 +672,13 @@ export class PostgresStore {
     return result.rows.map((row) => this.#openBodies(row, 'inbound_messages', row.id, owner.tenantId, owner.projectId));
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed & { mailboxId: string, limit?: number }>} input */
   async listThreads({ apiKey, mailboxId, limit = 50 } = {}) {
     validateLimit(limit);
     return groupThreads(await this.listMailboxMessages({ apiKey, mailboxId, limit: 100 }), limit);
   }
 
+  /** @param {Partial<import('../types/common.js').Paging>} input */
   async listEvents({ apiKey, limit = 50, before, beforeId } = {}) {
     const owner = await this.#require(apiKey, 'read');
     validateLimit(limit);
@@ -705,6 +736,7 @@ export class PostgresStore {
     } finally { client.release(); }
   }
 
+  /** @param {Partial<import('../types/common.js').Paging>} input */
   async listMessages({ apiKey, limit = 50, before, beforeId } = {}) {
     const owner = await this.#require(apiKey, 'read');
     validateLimit(limit);
@@ -714,6 +746,7 @@ export class PostgresStore {
     return result.rows;
   }
 
+  /** @param {Partial<import('../types/common.js').ById>} input */
   async getMessage({ apiKey, id }) {
     const owner = await this.#require(apiKey, 'read');
     const result = await this.pool.query(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,status,
@@ -880,6 +913,7 @@ export class PostgresStore {
   }
 
   // Operator decision for a delivery whose outcome the peer never confirmed.
+  /** @param {Partial<import('../types/common.js').ResolveInput>} input */
   async resolveDelivery({ apiKey, id, action } = {}) {
     const owner = await this.#require(apiKey, 'send');
     const target = validateResolution(action);
@@ -1026,17 +1060,20 @@ export class PostgresStore {
     return delivered;
   }
 
+  /** @param {Partial<import('../types/common.js').Keyed>} input */
   async queueStats({ apiKey } = {}) {
     const owner = await this.#require(apiKey, 'read');
     return this.queue.stats(owner);
   }
 
+  /** @param {Partial<import('../types/common.js').ListenOptions>} input */
   listenApi({ host = '127.0.0.1', port = 0 } = {}) {
     if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('PostgreSQL API can only bind to loopback in this release');
     const server = createApiServer(this, { mode: 'postgres', authorize: async (apiKey) => Boolean(await this.#authenticate(apiKey)) });
     return listenServer(server, { host, port }, this.listeners);
   }
 
+  /** @param {Partial<import('../types/common.js').ListenOptions>} [options] */
   listen(options) { return this.listenApi(options); }
 
   async close() {

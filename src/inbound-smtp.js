@@ -34,6 +34,7 @@ function readData(stream, maxBytes) {
   });
 }
 
+/** @param {{ raw: Buffer, parsed: any, session: any, domainAuth: any }} input */
 async function authenticate({ raw, parsed, session, domainAuth }) {
   const results = { spf: session.postrySpf ?? { result: 'none' }, dkim: [], dmarc: { result: 'none', policy: 'none' } };
   if (!domainAuth.verifyDmarc) return results;
@@ -73,6 +74,7 @@ async function receive(stream, session, { maxMessageBytes, maxMessagesPerMinuteP
   });
 }
 
+/** @param {any} options */
 export async function startInboundSmtp({ host, port, key, cert, requireTls = false, maxMessageBytes, maxMessagesPerMinutePerIp,
   maxConnectionsPerIp, domainAuth = {}, allowRemote = false, onError = () => {}, findRecipient, countMessage, store, listeners }) {
   const connections = connectionLimiter(maxConnectionsPerIp);
@@ -94,7 +96,7 @@ export async function startInboundSmtp({ host, port, key, cert, requireTls = fal
       callback();
     },
     onClose: (session) => connections.release(session),
-    onMailFrom: (address, session, callback) => {
+    onMailFrom: (address, /** @type {any} */ session, callback) => {
       if (requireTls && !session.secure) return callback(smtpError('TLS is required', 530));
       if (!domainAuth.verifySpf) return callback();
       void evaluateSpf({ ip: session.remoteAddress, mailFrom: address.address, helo: session.hostNameAppearsAs, resolver: domainAuth.resolver })
@@ -106,7 +108,7 @@ export async function startInboundSmtp({ host, port, key, cert, requireTls = fal
         .then((matches) => callback(matches === 1 ? undefined : smtpError('recipient not accepted', 550)))
         .catch(() => callback(smtpError('temporary storage error', 451)));
     },
-    onData: (stream, session, callback) => {
+    onData: (stream, session, /** @type {(error?: Error | null, message?: string) => void} */ callback) => {
       receive(stream, session, { maxMessageBytes, maxMessagesPerMinutePerIp, domainAuth, countMessage, store })
         .then(() => callback(null, 'Message stored locally'))
         .catch((error) => callback(error.responseCode ? error : smtpError('temporary storage error', 451)));
@@ -130,7 +132,7 @@ export async function startInboundSmtp({ host, port, key, cert, requireTls = fal
         });
       });
       listeners.add(close);
-      resolveListen({ host, port: smtp.server.address().port, close });
+      resolveListen({ host, port: /** @type {import('node:net').AddressInfo} */ (smtp.server.address()).port, close });
     });
   });
 }

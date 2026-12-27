@@ -4,6 +4,7 @@ const sha256 = (value) => createHash('sha256').update(value).digest('hex');
 const hmac = (key, value) => createHmac('sha256', key).update(value).digest();
 const encodePart = (value) => encodeURIComponent(value).replace(/[!'()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
 
+/** @param {{ tenantId?: string, projectId?: string, key?: string }} [object] */
 function scopedKey({ tenantId, projectId, key } = {}) {
   for (const [name, value] of [['tenantId', tenantId], ['projectId', projectId]]) {
     if (typeof value !== 'string' || !/^[a-zA-Z0-9_-]{1,128}$/.test(value)) throw new TypeError(`${name} is invalid`);
@@ -22,6 +23,7 @@ function signingKey(secret, date, region) {
 }
 
 export class S3ObjectStore {
+  /** @param {{ endpoint?: string, region?: string, bucket?: string, accessKeyId?: string, secretAccessKey?: string, fetchImpl?: typeof fetch, clock?: () => Date }} [options] */
   constructor({ endpoint, region = 'us-east-1', bucket, accessKeyId, secretAccessKey, fetchImpl = fetch, clock = () => new Date() } = {}) {
     let url;
     try { url = new URL(endpoint); } catch { throw new TypeError('endpoint must be a valid URL'); }

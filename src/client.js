@@ -1,6 +1,8 @@
+/** @typedef {{ limit?: number, before?: string, beforeId?: string }} Page */
 const page = (limit, before, beforeId) => new URLSearchParams({ limit, ...(before ? { before } : {}), ...(beforeId ? { beforeId } : {}) });
 
 export class PostryClient {
+  /** @param {{ apiKey?: string, baseUrl?: string, fetchImpl?: typeof fetch, timeoutMs?: number }} [options] */
   constructor({ baseUrl = 'http://127.0.0.1:3000', apiKey, fetchImpl = fetch, timeoutMs = 10_000 } = {}) {
     if (typeof apiKey !== 'string' || !apiKey) throw new TypeError('apiKey is required');
     const url = new URL(baseUrl);
@@ -21,14 +23,13 @@ export class PostryClient {
     });
     const body = await response.json();
     if (!response.ok) {
-      const error = new Error(body?.error?.message ?? `HTTP ${response.status}`);
-      error.status = response.status;
-      error.code = body?.error?.code;
-      throw error;
+      throw Object.assign(new Error(body?.error?.message ?? `HTTP ${response.status}`), { status: response.status, code: body?.error?.code });
     }
     return body;
   }
 
+  /** @param {object} message
+   * @param {{ idempotencyKey?: string }} [options] */
   send(message, { idempotencyKey } = {}) {
     return this.#request('/api/v1/messages', {
       method: 'POST',
@@ -51,6 +52,7 @@ export class PostryClient {
     return this.#request('/api/v1/domains');
   }
 
+  /** @param {Page} [options] */
   listMessages({ limit = 50, before, beforeId } = {}) {
     return this.#request(`/api/v1/messages?${page(limit, before, beforeId)}`);
   }
@@ -63,6 +65,7 @@ export class PostryClient {
     });
   }
 
+  /** @param {Page} [options] */
   listMailboxes({ limit = 50, before, beforeId } = {}) {
     return this.#request(`/api/v1/mailboxes?${page(limit, before, beforeId)}`);
   }
@@ -73,6 +76,8 @@ export class PostryClient {
     });
   }
 
+  /** @param {string} mailboxId
+   * @param {Page} [options] */
   listMailboxMessages(mailboxId, { limit = 50, before, beforeId } = {}) {
     return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?${page(limit, before, beforeId)}`);
   }
@@ -85,10 +90,13 @@ export class PostryClient {
     return this.#request('/api/v1/drafts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(draft) });
   }
 
+  /** @param {Page} [options] */
   listDrafts({ limit = 50, before, beforeId } = {}) {
     return this.#request(`/api/v1/drafts?${page(limit, before, beforeId)}`);
   }
 
+  /** @param {string} id
+   * @param {{ idempotencyKey?: string }} [options] */
   sendDraft(id, { idempotencyKey } = {}) {
     return this.#request(`/api/v1/drafts/${encodeURIComponent(id)}/send`, {
       method: 'POST', ...(idempotencyKey ? { headers: { 'idempotency-key': idempotencyKey } } : {}),
@@ -109,6 +117,7 @@ export class PostryClient {
     return this.#request('/api/v1/queue');
   }
 
+  /** @param {Page} [options] */
   listEvents({ limit = 50, before, beforeId } = {}) {
     return this.#request(`/api/v1/events?${page(limit, before, beforeId)}`);
   }
