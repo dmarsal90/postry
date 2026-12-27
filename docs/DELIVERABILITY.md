@@ -1,10 +1,10 @@
 # Entregabilidad y validación SMTP
 
-Postry implementa su propio SMTP entrante y transporte SMTP saliente. La dependencia transitiva Nodemailer es auxiliar de parsing/servidor, no un proveedor externo ni un transporte de salida obligatorio.
+Postry implementa su propio servidor SMTP entrante y transporte SMTP saliente. Nodemailer aparece como dependencia transitiva de mailparser/smtp-server, pero Postry usa `src/smtp-transport.js` y no requiere un proveedor relay externo.
 
 ## 1. Validación funcional local
 
-La suite original usa instancias locales y PostgreSQL local; 26/26 pruebas pasan, incluidos STARTTLS y persistencia. Las 37 pruebas independientes de auditoría dan 35 PASS y 2 FAIL: autorización del dominio From (POSTRY-005) y ordenación de cola (POSTRY-025). Por eso el motor local **no tiene el gate de seguridad completo** y Postry no debe operar envío multi-tenant.
+Resultado V4 de producto: 34 PASS, 0 FAIL, 9 SKIP (ocho pruebas PostgreSQL sin instancia y un gate exclusivo de CI). Incluye instancias Postry loopback, SMTP local, STARTTLS, autenticación de dominio, persistencia y cifrado local. Las suites V1 y V2 todavía tienen 3 y 2 fallas respectivamente; V3 tiene 26 skips PostgreSQL. Ver `audit/v4/TEST_RESULTS.md`.
 
 ## 2. Validación de interoperabilidad pública
 

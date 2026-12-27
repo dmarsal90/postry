@@ -1,13 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createCipheriv, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createServer } from 'node:http';
 import { PostgresQueue } from '../src/postgres-queue.js';
 import { PostgresStore } from '../src/postgres-store.js';
 import { PostryClient } from '../src/client.js';
 import { Postry } from '../src/index.js';
+import { createMimeMessage } from '../src/mime.js';
 
 const connectionString = process.env.POSTRY_TEST_POSTGRES_URL;
 
@@ -166,7 +168,8 @@ test('PostgreSQL store persists scoped messages and atomically enqueues durable 
     const otherKey = await store.createApiKey({ tenantId: otherTenant.id, projectId: otherProject.id, name: 'other key' });
     await assert.rejects(store.getMessage({ apiKey: otherKey.secret, id: sent.id }), { statusCode: 404 });
     await assert.rejects(store.listMailboxMessages({ apiKey: otherKey.secret, mailboxId: mailbox.id }), { statusCode: 404 });
-    await assert.rejects(store.createMailbox({ apiKey: otherKey.secret, address: mailboxAddress }), { statusCode: 409 });
+    await assert.rejects(store.createMailbox({ apiKey: otherKey.secret, address: mailboxAddress }), { statusCode: 403 });
+    await assert.rejects(store.createMailbox({ apiKey: key.secret, address: mailboxAddress }), { statusCode: 409 });
   } finally {
     if (tenantId) {
       await store.pool.query('DELETE FROM postry_jobs WHERE tenant_id=$1', [tenantId]).catch(() => {});
@@ -276,5 +279,118 @@ test('PostgresStore.close stops an API listener it owns', { skip: !connectionStr
     await assert.rejects(fetch(`http://127.0.0.1:${api.port}/api/v1/health`));
   } finally {
     if (!closed) await store.close();
+  }
+});
+
+test('PostgreSQL local capture enforces the project storage quota across concurrent workers', { skip: !connectionString }, async () => {
+  const mailboxAddress = `quota-${randomUUID()}@local.test`;
+  const message = { from: 'sender@local.test', to: [mailboxAddress], subject: 'quota capture', text: 'x'.repeat(800) };
+  const mimeBytes = Buffer.byteLength(createMimeMessage(message, { messageId: '00000000-0000-0000-0000-000000000000' }));
+  const storedBytes = mimeBytes + Math.floor(mimeBytes / 2);
+  const store = new PostgresStore({ connectionString, maxPendingJobs: 4, limits: { storedBytes } });
+  let tenantId;
+  try {
+    await store.migrate();
+    const tenant = await store.createTenant({ name: 'postgres quota race' });
+    tenantId = tenant.id;
+    const project = await store.createProject({ tenantId, name: 'quota race project' });
+    const key = await store.createApiKey({ tenantId, projectId: project.id, name: 'quota race key' });
+    await verifyDomain(store, key, 'local.test');
+    const mailbox = await store.createMailbox({ apiKey: key.secret, address: mailboxAddress });
+    const first = await store.send({ apiKey: key.secret, ...message });
+    const second = await store.send({ apiKey: key.secret, ...message });
+    const jobs = await Promise.all([
+      store.claimMessage({ workerId: 'quota-worker-a' }),
+      store.claimMessage({ workerId: 'quota-worker-b' }),
+    ]);
+    assert.deepEqual(new Set(jobs.map((job) => job.payload.messageId)), new Set([first.id, second.id]));
+    await Promise.all(jobs.map((job) => store.completeMessage({ tenantId, projectId: project.id, jobId: job.id, workerId: job.workerId })));
+    const { rows: [{ count, used }] } = await store.pool.query(`SELECT count(*)::integer AS count, coalesce(sum(octet_length(raw_mime)),0)::bigint AS used
+      FROM postry_inbound_messages WHERE tenant_id=$1 AND project_id=$2 AND mailbox_id=$3`, [tenantId, project.id, mailbox.id]);
+    assert.equal(count, 1);
+    assert.ok(Number(used) <= storedBytes, `${used} stored bytes exceeded quota ${storedBytes}`);
+  } finally {
+    if (tenantId) {
+      await store.pool.query('DELETE FROM postry_jobs WHERE tenant_id=$1', [tenantId]).catch(() => {});
+      await store.pool.query('DELETE FROM postry_tenants WHERE id=$1', [tenantId]).catch(() => {});
+    }
+    await store.close();
+  }
+});
+
+test('PostgreSQL webhook dispatch releases database locks while the endpoint is slow', { skip: !connectionString }, async () => {
+  let releaseRequest;
+  const requestGate = new Promise((resolve) => { releaseRequest = resolve; });
+  let requestStarted;
+  const started = new Promise((resolve) => { requestStarted = resolve; });
+  const server = createServer(async (request, response) => {
+    request.resume();
+    requestStarted();
+    await requestGate;
+    response.writeHead(204).end();
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const tenantId = `webhook-${randomUUID()}`;
+  const projectId = `project-${randomUUID()}`;
+  const store = new PostgresStore({ connectionString, webhook: {
+    url: `http://127.0.0.1:${port}/events`, secret: 'test-webhook-secret-long-enough', tenantId, projectId,
+  } });
+  try {
+    await store.migrate();
+    await store.createTenant({ id: tenantId, name: 'webhook transaction test' });
+    await store.createProject({ tenantId, id: projectId, name: 'webhook transaction test' });
+    const eventId = randomUUID();
+    await store.pool.query(`INSERT INTO postry_events(id,tenant_id,project_id,event_type,payload)
+      VALUES($1,$2,$3,'test.event',$4::jsonb)`, [eventId, tenantId, projectId, JSON.stringify({ id: eventId, type: 'test.event' })]);
+    const dispatch = store.dispatchEvents();
+    await started;
+    const queryStart = Date.now();
+    await store.pool.query('SELECT 1');
+    assert.ok(Date.now() - queryStart < 1000, 'unrelated database query blocked behind webhook request');
+    releaseRequest();
+    assert.equal(await dispatch, 1);
+    const { rows: [event] } = await store.pool.query('SELECT webhook_status FROM postry_events WHERE id=$1', [eventId]);
+    assert.equal(event.webhook_status, 'sent');
+  } finally {
+    releaseRequest();
+    await store.pool.query('DELETE FROM postry_tenants WHERE id=$1', [tenantId]).catch(() => {});
+    await store.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('PostgreSQL encryption upgrades pe1 and rejects ciphertext moved between fields', { skip: !connectionString }, async () => {
+  const encryptionKey = Buffer.alloc(32, 0x42);
+  const encryption = { activeKey: 'k1', keys: { k1: encryptionKey } };
+  const store = new PostgresStore({ connectionString, encryption });
+  let tenantId;
+  function legacyPe1(value) {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', encryptionKey, iv);
+    cipher.setAAD(Buffer.from('k1'));
+    const body = Buffer.concat([cipher.update(Buffer.from(value)), cipher.final()]);
+    return `\u0001pe1:k1:${Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64')}`;
+  }
+  try {
+    await store.migrate();
+    const tenant = await store.createTenant({ name: 'postgres vault context' });
+    tenantId = tenant.id;
+    const project = await store.createProject({ tenantId, name: 'vault context project' });
+    const apiKey = await store.createApiKey({ tenantId, projectId: project.id, name: 'vault context key' });
+    const draft = await store.saveDraft({ apiKey: apiKey.secret, from: 'sender@local.test', to: [], subject: 'context', text: 'legacy body', html: 'separate field' });
+    await Promise.all([
+      store.saveTemplate({ apiKey: apiKey.secret, name: 'shared-name', subject: 'first', text: 'first template' }),
+      store.saveTemplate({ apiKey: apiKey.secret, name: 'shared-name', subject: 'second', text: 'second template' }),
+    ]);
+    assert.ok(['first template', 'second template'].includes((await store.renderTemplate({ apiKey: apiKey.secret, name: 'shared-name' })).text));
+    await store.pool.query('UPDATE postry_drafts SET text_body=$1 WHERE id=$2', [legacyPe1('legacy body'), draft.id]);
+    assert.ok((await store.reencrypt()).rows >= 1);
+    assert.equal((await store.getDraft({ apiKey: apiKey.secret, id: draft.id })).text, 'legacy body');
+    await store.pool.query('UPDATE postry_drafts SET html_body=text_body WHERE id=$1', [draft.id]);
+    await assert.rejects(store.getDraft({ apiKey: apiKey.secret, id: draft.id }));
+  } finally {
+    if (tenantId) await store.pool.query('DELETE FROM postry_tenants WHERE id=$1', [tenantId]).catch(() => {});
+    await store.close();
   }
 });

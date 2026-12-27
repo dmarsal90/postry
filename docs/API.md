@@ -26,6 +26,35 @@ Solo se escucha en loopback y no usa TLS local. La clave se envía como `Authori
 | `POST /api/v1/templates/:name/render` | API key | renderiza `{ "variables": { ... } }` con escape HTML |
 | `POST /api/v1/mailboxes/:id/aliases` | API key | crea alias entrante que apunta al mailbox |
 | `GET /api/v1/mailboxes/:id/threads?limit=50` | API key | agrupa mensajes entrantes por referencias MIME |
+| `POST /api/v1/messages/:id/resolve` | `send` | `{ "action": "accepted" \| "bounced" \| "retry" }` sobre una entrega incierta |
+| `DELETE /api/v1/{mailboxes,aliases,domains,templates}/:id` | `manage` | elimina el recurso del proyecto |
+| `DELETE /api/v1/drafts/:id` | `send` | elimina el draft |
+| `POST /api/v1/purge` | `manage` | `{ "before": ISO }` borra correo saliente finalizado, entrante y eventos anteriores |
+
+Los listados aceptan `before=<ISO>` para paginar hacia atrás (usa el `createdAt` del último elemento; en drafts, `updatedAt`).
+
+## Claves, permisos y límites
+
+- Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.
+- `rotateApiKey({ tenantId, projectId, keyId })` emite un secreto nuevo con los mismos permisos y revoca el anterior. Desde CLI: `postry key create|rotate|revoke --project ID`.
+- Límites por proyecto (opción `limits`, respuesta 429): `domains` 100, `mailboxes` 1000, `aliases` 5000, `drafts` 1000, `templates` 1000, `storedBytes` 1 GiB de MIME entrante (SMTP responde 452).
+- SMTP: `maxConnectionsPerIp` (25 en SQLite, 10 en PostgreSQL) responde 421.
+
+## Estados de entrega
+
+`delivery_uncertain` significa que la conexión se perdió después de `DATA`: el destinatario puede haber recibido el mensaje, así que Postry no lo reenvía solo. Decide con `resolveDelivery` / la ruta `resolve`.
+
+## Cifrado de cuerpos en reposo (opcional)
+
+`Postry.create({ encryption: { activeKey: 'k1', keys: { k1: clave32bytes } } })` (igual en `PostgresStore`) cifra con AES-256-GCM texto, HTML y MIME de drafts, plantillas, mensajes y entrantes. El formato `pe2` autentica tenant, proyecto, tabla, ID de fila y campo con AAD; mover ciphertext a otra fila, proyecto o campo hace que falle la autenticación. `pe1` sigue siendo legible para compatibilidad y `reencrypt()` lo migra a `pe2` antes de quitar claves antiguas. **No** cifra direcciones, asuntos, metadatos ni eventos. La clave la gestiona el integrador: sin ella los cuerpos no se recuperan. Para rotar, añade la clave nueva, márcala como activa, ejecuta `reencrypt()` y solo entonces retira la anterior. Lo escrito antes de activar el cifrado sigue en claro hasta `reencrypt()`.
+
+## Propiedad de dominio
+
+El worker revalida cada dominio una vez al día; tras 3 comprobaciones seguidas sin el TXT, deja de estar verificado. Un fallo de DNS no cuenta. Mantén publicado el registro. En modo captura (sin `smtpTransport`), el tenant `local` puede usar `.test` sin DNS.
+
+## Webhooks
+
+Cada petición lleva `x-postry-timestamp` (segundos Unix) y `x-postry-signature: sha256=HMAC(secreto, "<timestamp>.<cuerpo>")`. El receptor usa `verifyWebhookSignature({ secret, timestamp, body, signature })` de `postry/webhook` (rechaza firmas de más de 5 minutos) y deduplica por `x-postry-event-id`. Ambos backends aceptan la opción `webhook` (solo HTTP loopback, un destino).
 
 Send acepta `from`, `to`, `subject`, `text` o `html`, y `idempotencyKey`. También acepta `Idempotency-Key`. Límite actual: 1 MiB por contenido, 100 destinatarios. Conflicto 409 si la misma clave idempotente se reutiliza con payload distinto. Los errores usan `{ error: { code, message }, requestId }`.
 

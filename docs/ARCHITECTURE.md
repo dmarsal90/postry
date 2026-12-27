@@ -1,28 +1,27 @@
-# Arquitectura inicial
+# Arquitectura actual y deuda V4
 
-El dominio se mantiene detrás de una fachada pequeña. SQLite y HTTP son adaptadores del paquete inicial; no se crean paquetes vacíos. Este diseño permite extraer puertos/adaptadores cuando existan más implementaciones.
+Postry es un paquete ESM para Node. `Postry` es la fachada principal y usa SQLite como almacenamiento predeterminado; `PostgresStore` es un adaptador optativo separado. La API HTTP se inicia explícitamente y queda en loopback. El receptor SMTP y el transporte saliente también se inician/ejecutan de forma explícita; el modo local solo captura mensajes.
 
 ```mermaid
 flowchart TB
-  UserCode[Aplicación embebida] --> PublicAPI[Postry API]
-  CLI[CLI] --> PublicAPI
-  SDK[HTTP SDK] --> HTTP[HTTP loopback]
-  HTTP --> UseCases[Casos de uso]
-  PublicAPI --> UseCases
-  UseCases --> SQLite[(SQLite local)]
-  SQLite --> Queue[Jobs con leases]
-  Queue --> Worker[Worker local]
-  Worker --> Capture[Captura local]
-  Worker --> DirectSMTP[Transporte SMTP Postry: MX + STARTTLS]
-  DirectSMTP --> RemoteSMTP[MX remoto]
-  DKIM[DKIM signer] --> DirectSMTP
-  SMTPClient[Instancia Postry independiente] --> SMTP[Listener SMTP entrante]
-  SMTP --> MimeParser[MailParser]
-  SMTP --> DomainAuth[SPF / DKIM / DMARC]
-  MimeParser --> SQLite
-  SQLite --> Events[Outbox de eventos y webhooks]
+  App[Aplicación Node] --> Facade[Postry / fachada pública]
+  CLI[CLI] --> Facade
+  SDK[PostryClient] --> HTTP[API HTTP loopback]
+  Facade --> UseCases[Reglas y operaciones]
+  UseCases --> SQLite[(SQLite predeterminado)]
+  PG[PostgresStore optativo] --> PGDB[(PostgreSQL)]
+  UseCases --> Queue[Cola persistente y leases]
+  Queue --> Worker[Worker]
+  Worker --> Local[Captura local]
+  Worker --> SMTPOut[Transporte SMTP de Postry]
+  SMTPOut --> MX[MX remoto, solo modo de entrega habilitado]
+  SMTPIn[Receptor SMTP de Postry] --> MIME[mailparser]
+  MIME --> Auth[SPF / DKIM / DMARC]
+  Auth --> Store[SQLite o PostgresStore]
+  Store --> Outbox[Eventos persistidos]
+  Outbox --> Webhook[Webhook loopback firmado]
 ```
 
-No hay listener activo al importar el paquete. REST siempre queda en loopback. SMTP se inicia por llamada explícita y queda en loopback por defecto; un listener público requiere habilitación expresa, certificado TLS y validación SPF/DMARC. La categoría pública sigue pendiente de staging.
+Los módulos `access.js`, `delivery.js`, `domain-verification.js`, `domain-auth.js`, `dkim.js`, `dsn.js`, `vault.js`, `webhook.js` y `smtp-transport.js` contienen reglas o servicios compartidos. No hay todavía una arquitectura hexagonal completa: `src/index.js` concentra fachada, SQLite, API y SMTP; `src/postgres-store.js` conserva SQL y flujos duplicados. No hay TypeScript estricto ni `checkJs` completo. POSTRY-042 sigue abierto; ver `audit/v4/ARCHITECTURE_REPORT.md`.
 
-`PostgresQueue` y `S3ObjectStore` existen como adaptadores optativos separados y no sustituyen todavía el store SQLite de la fachada `Postry`. Su avance y límites están en [SCALE_PROFILE.md](SCALE_PROFILE.md).
+No se enlazan listeners públicos al importar el paquete. API solo loopback. El listener SMTP público requiere opt-in, TLS y autenticación de dominio, y permanece pendiente de staging. No se afirma interoperabilidad ni entregabilidad pública.

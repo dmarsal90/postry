@@ -15,7 +15,7 @@ const claimed = await store.claimMessage({ workerId: 'worker-1' });
 await store.completeMessage({ tenantId, projectId, jobId: claimed.id, workerId: claimed.workerId });
 ```
 
-La prueba local usa PostgreSQL 17.12 temporal y pools independientes. `PostgresStore` tiene entidades scoped, drafts, alias, plantillas, mensajes entrantes/salientes, eventos y cola. `listenApi()` cubre los flujos HTTP descritos abajo. La fachada `Postry` mantiene su backend SQLite; el CLI permite seleccionar PostgreSQL por separado.
+`PostgresStore` implementa entidades scoped, drafts, alias, plantillas, mensajes entrantes/salientes, eventos y cola. La evidencia V3 anterior contiene ejecuciones con PostgreSQL temporal; en la auditoría V4 no se pudo acceder a PostgreSQL, por lo que ocho pruebas del producto actual se omitieron. Las regresiones V4 de cuota concurrente, webhook lento y cifrado están agregadas pero no se consideran verificadas. La fachada `Postry` mantiene SQLite como backend predeterminado; el CLI permite seleccionar PostgreSQL por separado.
 
 `PostgresStore.listenApi()` expone en loopback los flujos HTTP de mensajes, mailboxes, drafts, plantillas, aliases, hilos, queue y eventos, y funciona con `PostryClient`. `listenSmtp()` recibe solo en loopback, acepta mailboxes/aliases configurados y persiste cada mensaje antes del `250`. `deliverNext()` usa el transporte SMTP propio y `startWorker()` ejecuta la cola; sin `smtpTransport`, captura los mensajes localmente. Este listener PostgreSQL todavía no integra la validación DKIM/SPF/DMARC ni STARTTLS de la fachada SQLite.
 

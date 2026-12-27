@@ -1,0 +1,187 @@
+bin/postry.js(18,39): error TS2353: Object literal may only specify known properties, and 'connectionString' does not exist in type '{ maxPendingJobs?: number; maxAttempts?: number; smtpTransport?: any; domainResolver?: { resolveTxt: (hostname: string) => Promise<string[][]>; }; retryWindowMs?: number; }'.
+bin/postry.js(41,48): error TS2322: Type '"local"' is not assignable to type '`${string}-${string}-${string}-${string}-${string}`'.
+bin/postry.js(43,43): error TS2345: Argument of type '{ tenantId: any; projectId: any; name: string; }' is not assignable to parameter of type '{ tenantId: any; projectId: any; name: any; expiresAt?: any; scopes: any; }'.
+  Property 'scopes' is missing in type '{ tenantId: any; projectId: any; name: string; }' but required in type '{ tenantId: any; projectId: any; name: any; expiresAt?: any; scopes: any; }'.
+bin/postry.js(70,55): error TS2339: Property 'listenApi' does not exist on type 'Postry | PostgresStore'.
+  Property 'listenApi' does not exist on type 'Postry'.
+bin/postry.js(70,83): error TS2339: Property 'listen' does not exist on type 'Postry | PostgresStore'.
+  Property 'listen' does not exist on type 'PostgresStore'.
+src/client.js(4,52): error TS2339: Property 'apiKey' does not exist on type '{ baseUrl?: string; fetchImpl?: { (input: RequestInfo | URL, init?: RequestInit): Promise<Response>; (input: string | Request | URL, init?: RequestInit): Promise<...>; }; timeoutMs?: number; }'.
+src/client.js(25,13): error TS2339: Property 'status' does not exist on type 'Error'.
+src/client.js(26,13): error TS2339: Property 'code' does not exist on type 'Error'.
+src/client.js(32,19): error TS2339: Property 'idempotencyKey' does not exist on type '{}'.
+src/client.js(54,30): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/client.js(66,31): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/client.js(76,48): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/client.js(88,28): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/client.js(92,19): error TS2339: Property 'idempotencyKey' does not exist on type '{}'.
+src/client.js(112,28): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/delivery.js(39,66): error TS2353: Object literal may only specify known properties, and 'dkim' does not exist in type '{ messageId?: `${string}-${string}-${string}-${string}-${string}`; date?: Date; }'.
+src/index.js(210,26): error TS2339: Property 'backupPath' does not exist on type '{}'.
+src/index.js(210,38): error TS2339: Property 'dataDir' does not exist on type '{}'.
+src/index.js(210,47): error TS2339: Property 'sha256' does not exist on type '{}'.
+src/index.js(214,47): error TS2339: Property 'databaseFile' does not exist on type '{}'.
+src/index.js(227,82): error TS2339: Property 'databaseFile' does not exist on type '{}'.
+src/index.js(285,27): error TS2322: Type '"local"' is not assignable to type '`${string}-${string}-${string}-${string}-${string}`'.
+src/index.js(335,24): error TS2339: Property 'apiKey' does not exist on type '{ resolver?: any; }'.
+src/index.js(335,32): error TS2339: Property 'domain' does not exist on type '{ resolver?: any; }'.
+src/index.js(375,17): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/index.js(429,19): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/index.js(429,27): error TS2339: Property 'id' does not exist on type '{}'.
+src/index.js(444,17): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/index.js(444,25): error TS2339: Property 'id' does not exist on type '{}'.
+src/index.js(462,18): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/index.js(462,26): error TS2339: Property 'domain' does not exist on type '{}'.
+src/index.js(466,17): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/index.js(466,25): error TS2339: Property 'id' does not exist on type '{}'.
+src/index.js(470,20): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/index.js(470,28): error TS2339: Property 'name' does not exist on type '{}'.
+src/index.js(475,11): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/index.js(475,19): error TS2339: Property 'before' does not exist on type '{}'.
+src/index.js(502,57): error TS2339: Property 'join' does not exist on type 'string | string[]'.
+  Property 'join' does not exist on type 'string'.
+src/index.js(503,33): error TS2339: Property 'filter' does not exist on type 'string | string[]'.
+  Property 'filter' does not exist on type 'string'.
+src/index.js(564,19): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number; }'.
+src/index.js(564,39): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/index.js(625,16): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number; }'.
+src/index.js(625,36): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/index.js(995,21): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/index.js(995,29): error TS2339: Property 'id' does not exist on type '{}'.
+src/index.js(995,33): error TS2339: Property 'action' does not exist on type '{}'.
+src/index.js(1057,25): error TS2554: Expected 0 arguments, but got 1.
+src/index.js(1070,16): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/index.js(1078,16): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number; }'.
+src/index.js(1078,36): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/index.js(1168,25): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number; }'.
+src/index.js(1168,33): error TS2339: Property 'mailboxId' does not exist on type '{ limit?: number; }'.
+src/index.js(1168,56): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/index.js(1181,17): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number; }'.
+src/index.js(1181,25): error TS2339: Property 'mailboxId' does not exist on type '{ limit?: number; }'.
+src/index.js(1183,49): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number; }'.
+src/index.js(1196,18): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number; }'.
+src/index.js(1196,38): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/index.js(1269,49): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ resolver?: any; }'.
+src/index.js(1274,47): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number; }'.
+src/index.js(1280,44): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number; }'.
+src/index.js(1308,45): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number; }'.
+src/index.js(1326,58): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number; }'.
+src/index.js(1338,67): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number; }'.
+src/index.js(1356,51): error TS2345: Argument of type '{ address: any; apiKey: string; }' is not assignable to parameter of type '{ tenantId: any; projectId: any; address: any; apiKey: any; }'.
+  Type '{ address: any; apiKey: string; }' is missing the following properties from type '{ tenantId: any; projectId: any; address: any; apiKey: any; }': tenantId, projectId
+src/index.js(1377,60): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number; }'.
+src/index.js(1406,34): error TS2339: Property 'port' does not exist on type 'string | AddressInfo'.
+  Property 'port' does not exist on type 'string'.
+src/index.js(1413,142): error TS2339: Property 'key' does not exist on type '{ host?: string; port?: number; maxMessageBytes?: number; maxMessagesPerMinutePerIp?: number; maxConnectionsPerIp?: number; requireTls?: boolean; domainAuth?: {}; onError?: () => void; }'.
+src/index.js(1413,147): error TS2339: Property 'cert' does not exist on type '{ host?: string; port?: number; maxMessageBytes?: number; maxMessagesPerMinutePerIp?: number; maxConnectionsPerIp?: number; requireTls?: boolean; domainAuth?: {}; onError?: () => void; }'.
+src/index.js(1417,52): error TS2339: Property 'verifySpf' does not exist on type '{}'.
+src/index.js(1417,77): error TS2339: Property 'verifyDmarc' does not exist on type '{}'.
+src/index.js(1456,25): error TS2339: Property 'verifySpf' does not exist on type '{}'.
+src/index.js(1457,136): error TS2339: Property 'resolver' does not exist on type '{}'.
+src/index.js(1458,39): error TS2339: Property 'postrySpf' does not exist on type 'SMTPServerSession'.
+src/index.js(1459,34): error TS2339: Property 'postrySpf' does not exist on type 'SMTPServerSession'.
+src/index.js(1500,63): error TS2339: Property 'address' does not exist on type 'false | SMTPServerAddress'.
+  Property 'address' does not exist on type 'false'.
+src/index.js(1501,48): error TS2339: Property 'postrySpf' does not exist on type 'SMTPServerSession'.
+src/index.js(1507,28): error TS2339: Property 'verifyDmarc' does not exist on type '{}'.
+src/index.js(1511,28): error TS2339: Property 'verifyDmarc' does not exist on type '{}'.
+src/index.js(1512,82): error TS2339: Property 'resolver' does not exist on type '{}'.
+src/index.js(1514,69): error TS2339: Property 'resolver' does not exist on type '{}'.
+src/index.js(1514,112): error TS2339: Property 'organizationalDomain' does not exist on type '{}'.
+src/index.js(1533,119): error TS2339: Property 'address' does not exist on type 'false | SMTPServerAddress'.
+  Property 'address' does not exist on type 'false'.
+src/index.js(1537,49): error TS2339: Property 'address' does not exist on type 'false | SMTPServerAddress'.
+  Property 'address' does not exist on type 'false'.
+src/index.js(1552,21): error TS2554: Expected 0 arguments, but got 1.
+src/index.js(1552,60): error TS2339: Property 'code' does not exist on type 'Error'.
+src/index.js(1552,80): error TS2339: Property 'code' does not exist on type 'Error'.
+src/index.js(1570,59): error TS2339: Property 'port' does not exist on type 'string | AddressInfo'.
+  Property 'port' does not exist on type 'string'.
+src/index.js(1575,18): error TS2339: Property 'destination' does not exist on type '{}'.
+src/mime.js(46,91): error TS2339: Property 'dkim' does not exist on type '{ messageId?: `${string}-${string}-${string}-${string}-${string}`; date?: Date; }'.
+src/postgres-queue.js(11,17): error TS2339: Property 'connectionString' does not exist on type '{ maxAttempts?: number; }'.
+src/postgres-queue.js(11,35): error TS2339: Property 'pool' does not exist on type '{ maxAttempts?: number; }'.
+src/postgres-queue.js(56,60): error TS2339: Property 'onExhausted' does not exist on type '{ workerId?: `${string}-${string}-${string}-${string}-${string}`; leaseMs?: number; }'.
+src/postgres-store.js(50,17): error TS2339: Property 'connectionString' does not exist on type '{ maxPendingJobs?: number; maxAttempts?: number; smtpTransport?: null; domainResolver?: { resolveTxt: (hostname: string) => Promise<string[][]>; }; retryWindowMs?: number; }'.
+src/postgres-store.js(50,35): error TS2339: Property 'pool' does not exist on type '{ maxPendingJobs?: number; maxAttempts?: number; smtpTransport?: null; domainResolver?: { resolveTxt: (hostname: string) => Promise<string[][]>; }; retryWindowMs?: number; }'.
+src/postgres-store.js(50,196): error TS2339: Property 'limits' does not exist on type '{ maxPendingJobs?: number; maxAttempts?: number; smtpTransport?: null; domainResolver?: { resolveTxt: (hostname: string) => Promise<string[][]>; }; retryWindowMs?: number; }'.
+src/postgres-store.js(50,204): error TS2339: Property 'encryption' does not exist on type '{ maxPendingJobs?: number; maxAttempts?: number; smtpTransport?: null; domainResolver?: { resolveTxt: (hostname: string) => Promise<string[][]>; }; retryWindowMs?: number; }'.
+src/postgres-store.js(63,38): error TS2353: Object literal may only specify known properties, and 'pool' does not exist in type '{ maxAttempts?: number; }'.
+src/postgres-store.js(269,25): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/postgres-store.js(269,33): error TS2339: Property 'id' does not exist on type '{}'.
+src/postgres-store.js(283,23): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/postgres-store.js(283,31): error TS2339: Property 'id' does not exist on type '{}'.
+src/postgres-store.js(301,24): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/postgres-store.js(301,32): error TS2339: Property 'domain' does not exist on type '{}'.
+src/postgres-store.js(305,23): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/postgres-store.js(305,31): error TS2339: Property 'id' does not exist on type '{}'.
+src/postgres-store.js(309,26): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/postgres-store.js(309,34): error TS2339: Property 'name' does not exist on type '{}'.
+src/postgres-store.js(314,17): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/postgres-store.js(314,25): error TS2339: Property 'before' does not exist on type '{}'.
+src/postgres-store.js(337,72): error TS2339: Property 'join' does not exist on type 'string | string[]'.
+  Property 'join' does not exist on type 'string'.
+src/postgres-store.js(338,39): error TS2339: Property 'filter' does not exist on type 'string | string[]'.
+  Property 'filter' does not exist on type 'string'.
+src/postgres-store.js(392,24): error TS2339: Property 'apiKey' does not exist on type '{ resolver?: { resolveTxt: (hostname: string) => Promise<string[][]>; }; }'.
+src/postgres-store.js(392,32): error TS2339: Property 'domain' does not exist on type '{ resolver?: { resolveTxt: (hostname: string) => Promise<string[][]>; }; }'.
+src/postgres-store.js(435,23): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/postgres-store.js(485,25): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number; }'.
+src/postgres-store.js(485,45): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/postgres-store.js(549,22): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number; }'.
+src/postgres-store.js(549,42): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/postgres-store.js(684,52): error TS2339: Property 'key' does not exist on type '{ host?: string; port?: number; requireTls?: boolean; maxMessageBytes?: number; maxConnectionsPerIp?: number; }'.
+src/postgres-store.js(684,57): error TS2339: Property 'cert' does not exist on type '{ host?: string; port?: number; requireTls?: boolean; maxMessageBytes?: number; maxConnectionsPerIp?: number; }'.
+src/postgres-store.js(736,58): error TS2339: Property 'address' does not exist on type 'false | SMTPServerAddress'.
+  Property 'address' does not exist on type 'false'.
+src/postgres-store.js(766,59): error TS2339: Property 'port' does not exist on type 'string | AddressInfo'.
+  Property 'port' does not exist on type 'string'.
+src/postgres-store.js(791,23): error TS2554: Expected 0 arguments, but got 1.
+src/postgres-store.js(802,31): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number; }'.
+src/postgres-store.js(802,39): error TS2339: Property 'mailboxId' does not exist on type '{ limit?: number; }'.
+src/postgres-store.js(802,62): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/postgres-store.js(816,23): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number; }'.
+src/postgres-store.js(816,31): error TS2339: Property 'mailboxId' does not exist on type '{ limit?: number; }'.
+src/postgres-store.js(818,55): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number; }'.
+src/postgres-store.js(830,22): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number; }'.
+src/postgres-store.js(830,42): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/postgres-store.js(887,24): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number; }'.
+src/postgres-store.js(887,44): error TS2339: Property 'before' does not exist on type '{ limit?: number; }'.
+src/postgres-store.js(906,54): error TS2353: Object literal may only specify known properties, and 'onExhausted' does not exist in type '{ workerId?: `${string}-${string}-${string}-${string}-${string}`; leaseMs?: number; }'.
+src/postgres-store.js(964,43): error TS2345: Argument of type '{ transport: any; message: any; messageId: any; recipients: any; markSending: (list: any) => Promise<void>; markAccepted: (recipient: any) => Promise<void>; }' is not assignable to parameter of type '{ transport: any; message: any; messageId: any; reference: any; recipients: any; markSending: any; markAccepted: any; }'.
+  Property 'reference' is missing in type '{ transport: any; message: any; messageId: any; recipients: any; markSending: (list: any) => Promise<void>; markAccepted: (recipient: any) => Promise<void>; }' but required in type '{ transport: any; message: any; messageId: any; reference: any; recipients: any; markSending: any; markAccepted: any; }'.
+src/postgres-store.js(1030,27): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/postgres-store.js(1030,35): error TS2339: Property 'id' does not exist on type '{}'.
+src/postgres-store.js(1030,39): error TS2339: Property 'action' does not exist on type '{}'.
+src/postgres-store.js(1119,22): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/postgres-store.js(1193,46): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ resolver?: { resolveTxt: (hostname: string) => Promise<string[][]>; }; }'.
+src/postgres-store.js(1196,68): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number; }'.
+src/postgres-store.js(1205,67): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number; }'.
+src/postgres-store.js(1211,65): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number; }'.
+src/postgres-store.js(1229,74): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number; }'.
+src/postgres-store.js(1234,66): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number; }'.
+src/postgres-store.js(1242,65): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number; }'.
+src/postgres-store.js(1269,54): error TS2339: Property 'port' does not exist on type 'string | AddressInfo'.
+  Property 'port' does not exist on type 'string'.
+src/s3-object-store.js(7,22): error TS2339: Property 'tenantId' does not exist on type '{}'.
+src/s3-object-store.js(7,32): error TS2339: Property 'projectId' does not exist on type '{}'.
+src/s3-object-store.js(7,43): error TS2339: Property 'key' does not exist on type '{}'.
+src/s3-object-store.js(25,17): error TS2339: Property 'endpoint' does not exist on type '{ region?: string; fetchImpl?: { (input: RequestInfo | URL, init?: RequestInit): Promise<Response>; (input: string | Request | URL, init?: RequestInit): Promise<...>; }; clock?: () => Date; }'.
+src/s3-object-store.js(25,49): error TS2339: Property 'bucket' does not exist on type '{ region?: string; fetchImpl?: { (input: RequestInfo | URL, init?: RequestInit): Promise<Response>; (input: string | Request | URL, init?: RequestInit): Promise<...>; }; clock?: () => Date; }'.
+src/s3-object-store.js(25,57): error TS2339: Property 'accessKeyId' does not exist on type '{ region?: string; fetchImpl?: { (input: RequestInfo | URL, init?: RequestInit): Promise<Response>; (input: string | Request | URL, init?: RequestInit): Promise<...>; }; clock?: () => Date; }'.
+src/s3-object-store.js(25,70): error TS2339: Property 'secretAccessKey' does not exist on type '{ region?: string; fetchImpl?: { (input: RequestInfo | URL, init?: RequestInit): Promise<Response>; (input: string | Request | URL, init?: RequestInit): Promise<...>; }; clock?: () => Date; }'.
+src/smtp-transport.js(8,9): error TS2339: Property 'responseCode' does not exist on type 'Error'.
+src/smtp-transport.js(10,9): error TS2339: Property 'retryable' does not exist on type 'Error'.
+src/smtp-transport.js(10,28): error TS2339: Property 'responseCode' does not exist on type 'Error'.
+src/smtp-transport.js(10,57): error TS2339: Property 'responseCode' does not exist on type 'Error'.
+src/smtp-transport.js(10,116): error TS2339: Property 'responseCode' does not exist on type 'Error'.
+src/smtp-transport.js(11,9): error TS2339: Property 'code' does not exist on type 'Error'.
+src/smtp-transport.js(11,22): error TS2339: Property 'retryable' does not exist on type 'Error'.
+src/smtp-transport.js(120,122): error TS2345: Argument of type 'string | number' is not assignable to parameter of type 'string'.
+  Type 'number' is not assignable to type 'string'.
+src/smtp-transport.js(122,86): error TS2345: Argument of type 'string | number' is not assignable to parameter of type 'string'.
+  Type 'number' is not assignable to type 'string'.
+src/smtp-transport.js(182,30): error TS2339: Property 'encrypted' does not exist on type 'TLSSocket | Socket'.
+  Property 'encrypted' does not exist on type 'Socket'.
+src/smtp-transport.js(264,29): error TS2345: Argument of type '{ host: any; sender: any; recipients: any[]; message: any; servername: any; }' is not assignable to parameter of type '{ host: any; port?: number; sender: any; recipients: any; message: any; secure?: string; auth: any; timeoutMs?: number; rejectUnauthorized?: boolean; servername: any; ca: any; helo?: string; envelopeId: any; sessionTimeoutMs?: number; beforeData: any; }'.
+  Type '{ host: any; sender: any; recipients: any[]; message: any; servername: any; }' is missing the following properties from type '{ host: any; port?: number; sender: any; recipients: any; message: any; secure?: string; auth: any; timeoutMs?: number; rejectUnauthorized?: boolean; servername: any; ca: any; helo?: string; envelopeId: any; sessionTimeoutMs?: number; beforeData: any; }': auth, ca, envelopeId, beforeData

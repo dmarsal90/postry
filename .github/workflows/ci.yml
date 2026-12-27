@@ -48,6 +48,8 @@ jobs:
         run: npm run licenses:check
       - name: Run tests
         run: npm test
+      - name: Run regression tests
+        run: node --test --test-concurrency=1 'audit/v3/tests/*.audit.mjs'
       - name: Check dependency advisories
         run: npm audit --audit-level=high
       - name: Generate CycloneDX SBOM

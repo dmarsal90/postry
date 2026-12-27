@@ -1,0 +1,42 @@
+{
+  "date": "2026-12-26",
+  "findings": [
+    {
+      "id": "V4-001",
+      "severity": "MEDIUM",
+      "title": "Concurrent PostgreSQL local captures can exceed the project storage quota",
+      "status": "PENDING_EXTERNAL_VALIDATION",
+      "cause": "Each completion transaction reads aggregate raw_mime bytes and then inserts without serializing the check by project; two jobs can both observe the same remaining quota.",
+      "evidence": "src/postgres-store.js #deliverToLocalMailboxes and completeMessage; no row lock or quota reservation surrounds the sum and insert.",
+      "test": "Missing; add a two-worker concurrency test with a quota that can fit one captured MIME but not both.",
+      "impact": "Project storageBytes limit is advisory under concurrent local deliveries and can be exceeded.",
+      "residualRisk": "PostgreSQL execution unavailable in this environment; confirm by running the race test on PostgreSQL.",
+      "v4Review": "Code mitigation and a PostgreSQL concurrency test were added, but PostgreSQL was unavailable; the root cause is not empirically closed."
+    },
+    {
+      "id": "V4-002",
+      "severity": "MEDIUM",
+      "title": "PostgreSQL holds a transaction and event locks while waiting for webhook HTTP responses",
+      "status": "PENDING_EXTERNAL_VALIDATION",
+      "cause": "dispatchEvents wraps selection, up to limit outbound POST requests, and status updates inside #transaction; each request may wait up to the transport timeout.",
+      "evidence": "src/postgres-store.js dispatchEvents() and postWebhook() call path; limit permits up to 100 events per call.",
+      "test": "Existing V3 webhook test verifies signing/staleness, not that database locks are released during a slow peer response.",
+      "impact": "Slow local webhook targets can occupy pool clients and retain event row locks for seconds per batch, delaying other operations and recovery.",
+      "residualRisk": "PostgreSQL runtime test unavailable; a new local concurrency regression test is required.",
+      "v4Review": "HTTP is now outside the DB transaction with a persistent 30 second lease and recovery path. New integration test is skipped without PostgreSQL, so verification is pending."
+    },
+    {
+      "id": "V4-003",
+      "severity": "LOW",
+      "title": "Encrypted payloads are not cryptographically bound to tenant, row, or field context",
+      "status": "PENDING_EXTERNAL_VALIDATION",
+      "cause": "createVault sets AES-GCM AAD to only the key identifier. Ciphertext can be moved between database columns/rows encrypted with the same key and still authenticate.",
+      "evidence": "src/vault.js encrypt/decrypt; AAD is Buffer.from(id).",
+      "test": "test/vault.test.js passes 3/3; optional PostgreSQL test PostgreSQL encryption upgrades pe1 and rejects ciphertext moved between fields is skipped without POSTRY_TEST_POSTGRES_URL.",
+      "impact": "An actor who can modify the database can transplant authenticated encrypted content into another record without GCM detecting the record-context change.",
+      "residualRisk": "PostgreSQL adapter path is not executed; validating its migration/reencrypt behavior remains pending infrastructure.",
+      "v4Review": "Implemented pe2 AES-GCM with tenant/project/table/row/field context, pe1 compatibility, reencrypt upgrade and SQLite restart/tamper regressions. The equivalent PostgreSQL integration test is present but skipped because PostgreSQL was unavailable.",
+      "solution": "Added pe2 AES-GCM AAD context via encryptionContext including tenant and project; pe1 remains decryptable, and reencrypt upgrades legacy values. SQLite tamper/restart and unit tests pass."
+    }
+  ]
+}

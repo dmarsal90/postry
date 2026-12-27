@@ -42,7 +42,6 @@ paths:
         '200': { description: Propiedad DNS verificada }
         '403': { description: Registro DNS ausente o incorrecto }
         '503': { description: Error temporal de resolución DNS }
-  /api/v1/messages:
   /api/v1/health:
     get:
       security: []
@@ -63,6 +62,7 @@ paths:
       summary: Lista mensajes salientes del proyecto autenticado
       parameters:
         - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Before'
       responses:
         '200':
           description: Mensajes del proyecto
@@ -92,6 +92,7 @@ paths:
       summary: Lista mailboxes del proyecto autenticado
       parameters:
         - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Before'
       responses:
         '200':
           description: Mailboxes del proyecto
@@ -132,6 +133,7 @@ paths:
           required: true
           schema: { type: string }
         - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Before'
       responses:
         '200':
           description: Mensajes MIME parseados
@@ -165,6 +167,7 @@ paths:
       summary: Lista eventos del proyecto autenticado
       parameters:
         - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Before'
       responses:
         '200':
           description: Eventos de entrega y recepción
@@ -181,6 +184,7 @@ paths:
       summary: Lista drafts del proyecto
       parameters:
         - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Before'
       responses:
         '200':
           description: Drafts del proyecto autenticado
@@ -296,6 +300,7 @@ paths:
           required: true
           schema: { type: string, format: uuid }
         - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Before'
       responses:
         '200':
           description: Hilos del mailbox autenticado
@@ -308,6 +313,109 @@ paths:
                   data: { type: array, items: { $ref: '#/components/schemas/Thread' } }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/mailboxes/{mailboxId}:
+    delete:
+      summary: Elimina el mailbox, sus alias y su correo recibido
+      parameters:
+        - name: mailboxId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Operación realizada
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/aliases/{aliasId}:
+    delete:
+      summary: Elimina el alias
+      parameters:
+        - name: aliasId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Operación realizada
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/domains/{domain}:
+    delete:
+      summary: Elimina el dominio del proyecto
+      parameters:
+        - name: domain
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Operación realizada
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/drafts/{draftId}:
+    delete:
+      summary: Elimina el borrador
+      parameters:
+        - name: draftId
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Operación realizada
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/templates/{name}:
+    delete:
+      summary: Elimina la plantilla
+      parameters:
+        - name: name
+          in: path
+          required: true
+          schema: { type: string }
+      responses:
+        '200':
+          description: Operación realizada
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/messages/{messageId}/resolve:
+    post:
+      summary: Resuelve una entrega incierta
+      parameters:
+        - name: messageId
+          in: path
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [action]
+              properties:
+                action: { type: string, enum: [accepted, bounced, retry] }
+      responses:
+        '200':
+          description: Operación realizada
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { $ref: '#/components/responses/NotFound' }
+  /api/v1/purge:
+    post:
+      summary: Retención - borra correo finalizado y eventos anteriores a la fecha
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [before]
+              properties:
+                before: { type: string, format: date-time }
+      responses:
+        '200':
+          description: Operación realizada
+        '401': { $ref: '#/components/responses/Unauthorized' }
 components:
   securitySchemes:
     bearerAuth:
@@ -320,6 +428,12 @@ components:
       in: query
       required: false
       schema: { type: integer, minimum: 1, maximum: 100, default: 50 }
+    Before:
+      name: before
+      in: query
+      required: false
+      description: Devuelve solo elementos anteriores a este instante.
+      schema: { type: string, format: date-time }
     IdempotencyKey:
       name: Idempotency-Key
       in: header
@@ -361,7 +475,7 @@ components:
       required: [id, status, duplicate]
       properties:
         id: { type: string, format: uuid }
-        status: { type: string, enum: [queued] }
+        status: { type: string, enum: [queued, captured_local, accepted_by_smtp, partial_bounce, bounced, delivered_to_remote, delivery_uncertain, failed] }
         duplicate: { type: boolean }
     Message:
       allOf:

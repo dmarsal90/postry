@@ -2,24 +2,26 @@
 
 ## Propósito
 
-Proveer un motor de correo integrable en aplicaciones Node y utilizable como servicio REST. Debe empezar en modo local seguro, sin proveedor ni listener público implícito.
+Proveer un motor de correo integrable en aplicaciones Node, con un modo local que capture correo en SQLite y un motor SMTP propio para despliegues configurados explícitamente.
 
 ## Usuarios
 
-- Desarrollador Node que necesita capturar y luego enviar correo transaccional.
-- Operador que administra dominios y rutas propias.
-- Backend de otro lenguaje que consume REST.
+- Desarrollador Node que necesita capturar correo localmente y administrar el ciclo de entrega.
+- Operador que configura dominios, buzones y rutas propias.
+- Backend de otro lenguaje que consume REST loopback.
 
-## Alcance verificado
+## Alcance actual
 
-El motor local cubre persistencia SQLite, entidades y claves scoped, cola durable, captura y SMTP propio, envío SMTP directo, recepción de MIME, drafts, alias, templates y agrupación inicial de hilos. El SMTP local se prueba con instancias separadas. La interoperabilidad pública y la entregabilidad real están pendientes de staging externo.
+El paquete incluye SQLite predeterminado, tenants/proyectos, API keys, mailbox/alias, cola durable, SMTP entrante, transporte SMTP saliente, SPF/DKIM/DMARC, DSN, eventos/webhooks, drafts y plantillas. El modo local no entrega correo fuera de Postry. `PostgresStore` es optativo y su paridad no está verificada completamente.
 
-Los adaptadores OAuth/SMTP/IMAP solo tienen contratos locales. No se consideran integraciones con proveedores listas: faltan adaptadores completos y pruebas de scopes, tokens y sincronización con servicios de staging.
+V4 ejecuta las pruebas de producto con 34 PASS, 0 FAIL y 9 SKIP (ocho PostgreSQL sin servicio, uno de CI). V1 y V2 conservan fallas; V3 tiene skips PostgreSQL. El estado de release es `NOT_READY` hasta cerrar `audit/v4/RELEASE_VERDICT.md`.
+
+Los contratos OAuth/SMTP/IMAP no son integraciones completas de proveedor. No se afirman scopes, sincronización ni tokens con proveedores reales. SMTP público, DNS real e inbox placement dependen de staging y siguen pendientes.
 
 ## Principios
 
-Durabilidad antes de aceptar; autorización por proyecto; no exponer secretos; estados de entrega honestos; ninguna salida pública por defecto.
+Durabilidad antes de aceptar; mínimo privilegio por proyecto; no exponer secretos; estados de entrega honestos; ninguna salida pública por defecto.
 
-## Métricas por definir
+## Métricas
 
-Latencia y throughput se medirán con protocolo, configuración y hardware publicados antes de fijar SLO. Sin baseline todavía.
+No hay SLO de rendimiento verificado. Latencia, event-loop delay, memoria y throughput deben medirse con configuración/hardware publicados antes de prometer metas.

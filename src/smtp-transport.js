@@ -1,11 +1,13 @@
-import { connect as connectNet, isIP } from 'node:net';
+import { connect as connectNet, isIP, BlockList } from 'node:net';
 import { connect as connectTls } from 'node:tls';
 import { resolveMx, lookup } from 'node:dns/promises';
+import { domainToASCII } from 'node:url';
 
 function smtpError(response) {
   const error = new Error('SMTP peer rejected a command');
   error.responseCode = Number(response.slice(0, 3));
-  error.retryable = (error.responseCode >= 400 && error.responseCode < 500) || error.responseCode === 530;
+  // 530/534/535/538 are authentication configuration errors: keep the mail queued.
+  error.retryable = (error.responseCode >= 400 && error.responseCode < 500) || [530, 534, 535, 538].includes(error.responseCode);
   error.code = error.retryable ? 'SMTP_TEMPORARY_REJECTION' : 'SMTP_PERMANENT_REJECTION';
   return error;
 }
@@ -61,6 +63,7 @@ class SmtpChannel {
 
   async command(line) {
     const response = this.response();
+    response.catch(() => {}); // a failed write must not leave this rejection unhandled
     await this.write(`${line}\r\n`);
     return response;
   }
@@ -99,7 +102,10 @@ async function connectSocket(options, useTls) {
 }
 
 function dotStuff(message) {
-  const normalized = message.replace(/\r?\n/g, '\r\n').replace(/\r\n*$/, '\r\n');
+  // Bare CR or LF becomes CRLF so that no peer can see a different end of data.
+  let normalized = message.replace(/\r\n|\r|\n/g, '\r\n');
+  while (normalized.endsWith('\r\n\r\n')) normalized = normalized.slice(0, -2);
+  if (!normalized.endsWith('\r\n')) normalized += '\r\n';
   return `${normalized.replace(/(^|\r\n)\./g, '$1..')}.\r\n`;
 }
 
@@ -108,23 +114,15 @@ function encodeXtext(value) {
     ? `+${byte.toString(16).toUpperCase().padStart(2, '0')}` : String.fromCharCode(byte)).join('');
 }
 
-function blockedAddress(address) {
-  const version = isIP(address);
-  if (version === 4) {
-    const octets = address.split('.').map(Number);
-    const [a, b] = octets;
-    return a === 0 || a === 10 || a === 127 || a >= 224 || (a === 169 && b === 254) ||
-      (a === 172 && b >= 16 && b <= 31) || (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) ||
-      (a === 192 && b === 0) || (a === 198 && (b === 18 || b === 19));
-  }
-  if (version === 6) {
-    const value = address.toLowerCase();
-    return value === '::' || value === '::1' || value.startsWith('fc') || value.startsWith('fd') ||
-      value.startsWith('fe8') || value.startsWith('fe9') || value.startsWith('fea') || value.startsWith('feb') ||
-      value.startsWith('ff') || value.startsWith('::ffff:127.') || value.startsWith('::ffff:10.') || value.startsWith('::ffff:192.168.');
-  }
-  return false;
-}
+// Special-purpose ranges (IANA registries). BlockList also applies the IPv4 rules to IPv4-mapped IPv6.
+const nonPublic = new BlockList();
+for (const [network, prefix] of [['0.0.0.0', 8], ['10.0.0.0', 8], ['100.64.0.0', 10], ['127.0.0.0', 8], ['169.254.0.0', 16],
+  ['172.16.0.0', 12], ['192.0.0.0', 24], ['192.168.0.0', 16], ['198.18.0.0', 15], ['224.0.0.0', 3]]) nonPublic.addSubnet(network, prefix, 'ipv4');
+for (const [network, prefix] of [['::', 96], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['100::', 64], ['2001::', 32], ['2002::', 16],
+  ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8]]) nonPublic.addSubnet(network, prefix, 'ipv6');
+const blockedAddress = (address) => nonPublic.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4');
+const privateMxError = () => Object.assign(new Error('private or non-public MX address is blocked'), { code: 'SMTP_PRIVATE_MX_BLOCKED', retryable: false });
+const nonAscii = /[^\x00-\x7f]/;
 
 export async function sendSmtp({
   host,
@@ -140,28 +138,29 @@ export async function sendSmtp({
   ca,
   helo = 'postry.local',
   envelopeId,
+  sessionTimeoutMs = timeoutMs * 10,
+  beforeData,
 }) {
   if (typeof host !== 'string' || !host || /[\r\n]/.test(host)) throw new TypeError('SMTP host is invalid');
   if (typeof helo !== 'string' || !/^[a-z0-9.-]+$/i.test(helo)) throw new TypeError('SMTP EHLO name is invalid');
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new TypeError('SMTP port is invalid');
   if (!Number.isInteger(timeoutMs) || timeoutMs < 100 || timeoutMs > 120_000) throw new TypeError('SMTP timeoutMs is invalid');
+  if (!Number.isInteger(sessionTimeoutMs) || sessionTimeoutMs < timeoutMs || sessionTimeoutMs > 1_200_000) throw new TypeError('SMTP sessionTimeoutMs is invalid');
   if (!['starttls', 'required-starttls', 'tls'].includes(secure)) throw new TypeError('SMTP secure must be starttls, required-starttls or tls');
   if (typeof sender !== 'string' || /[\r\n<>]/.test(sender) || !Array.isArray(recipients) || !recipients.length || recipients.some((recipient) => typeof recipient !== 'string' || /[\r\n<>]/.test(recipient))) {
     throw new TypeError('SMTP envelope is invalid');
   }
   if (typeof message !== 'string' || !message || /\0/.test(message)) throw new TypeError('SMTP message must be non-empty text');
-  if (/[\u0080-\uffff]/.test(sender) || recipients.some((recipient) => /[\u0080-\uffff]/.test(recipient))) {
-    throw Object.assign(new Error('SMTPUTF8 is required for a non-ASCII envelope address'), { code: 'SMTPUTF8_REQUIRED', retryable: false });
-  }
   if (auth && (typeof auth.username !== 'string' || typeof auth.password !== 'string' || !auth.username || !auth.password)) throw new TypeError('SMTP auth is invalid');
 
   let socket = await connectSocket({ host, port, timeoutMs, rejectUnauthorized, servername, ca }, secure === 'tls');
-  const absoluteDeadline = setTimeout(() => socket.destroy(Object.assign(new Error('SMTP transaction deadline exceeded'), { code: 'ETIMEDOUT', retryable: true })), timeoutMs);
+  const absoluteDeadline = setTimeout(() => socket.destroy(Object.assign(new Error('SMTP transaction deadline exceeded'), { code: 'ETIMEDOUT', retryable: true })), sessionTimeoutMs);
   let channel = new SmtpChannel(socket);
   const finish = () => {
     channel.stop();
     if (!socket.destroyed) socket.end();
   };
+  let inSetup = true;
   try {
     expect(await channel.response(), [220]);
     let capabilities = expect(await channel.command(`EHLO ${helo}`), [250]);
@@ -187,16 +186,18 @@ export async function sendSmtp({
       const token = Buffer.from(`\0${auth.username}\0${auth.password}`).toString('base64');
       expect(await channel.command(`AUTH PLAIN ${token}`), [235]);
     }
-    if (!capabilities.some((line) => /\bSMTPUTF8\b/i.test(line)) && /[^\x00-\x7f]/.test(`${sender}${recipients.join('')}`)) {
+    const utf8 = nonAscii.test(sender) || recipients.some((recipient) => nonAscii.test(recipient));
+    if (utf8 && !capabilities.some((line) => /\bSMTPUTF8\b/i.test(line))) {
       throw Object.assign(new Error('SMTP peer does not support SMTPUTF8'), { code: 'SMTPUTF8_UNAVAILABLE', retryable: false });
     }
+    inSetup = false;
     const supportsDsn = capabilities.some((line) => /\bDSN\b/i.test(line));
     const mailParams = supportsDsn && envelopeId ? ` RET=HDRS ENVID=${encodeXtext(envelopeId)}` : '';
-    expect(await channel.command(`MAIL FROM:<${sender}>${mailParams}`), [250]);
+    expect(await channel.command(`MAIL FROM:<${sender}>${mailParams}${utf8 ? ' SMTPUTF8' : ''}`), [250]);
     const accepted = [];
     const rejected = [];
     for (const recipient of recipients) {
-      const rcptParams = supportsDsn ? ` NOTIFY=FAILURE,DELAY ORCPT=rfc822;${encodeXtext(recipient)}` : '';
+      const rcptParams = supportsDsn ? ` NOTIFY=FAILURE,DELAY${nonAscii.test(recipient) ? '' : ` ORCPT=rfc822;${encodeXtext(recipient)}`}` : '';
       try { expect(await channel.command(`RCPT TO:<${recipient}>${rcptParams}`), [250, 251]); accepted.push(recipient); }
       catch (error) { rejected.push({ recipient, code: error.responseCode ?? 451 }); }
     }
@@ -205,25 +206,38 @@ export async function sendSmtp({
       throw error;
     }
     expect(await channel.command('DATA'), [354]);
-    const dataResponse = channel.response();
-    await channel.write(dotStuff(message));
-    try { expect(await dataResponse, [250]); }
-    catch (error) {
-      error.code = 'SMTP_DELIVERY_UNCERTAIN';
-      error.deliveryUncertain = true;
+    // Lets the caller record that the message is about to leave; a failure here sends nothing.
+    if (beforeData) await beforeData(accepted);
+    try {
+      const dataResponse = channel.response();
+      dataResponse.catch(() => {});
+      await channel.write(dotStuff(message));
+      expect(await dataResponse, [250]);
+    } catch (error) {
+      if (error.responseCode >= 400 && error.responseCode < 600) {
+        error.rejected = [...rejected, ...accepted.map((recipient) => ({ recipient, code: error.responseCode }))];
+      } else {
+        // No definitive reply: the peer may or may not have the message.
+        Object.assign(error, { code: 'SMTP_DELIVERY_UNCERTAIN', deliveryUncertain: true, retryable: false });
+      }
       throw error;
     }
     try { await channel.command('QUIT'); } catch { /* delivery was accepted before QUIT */ }
     return { accepted, rejected };
+  } catch (error) {
+    // Greeting, EHLO, STARTTLS and AUTH failures say nothing about this message.
+    if (inSetup) error.retryable = true;
+    throw error;
   } finally {
     clearTimeout(absoluteDeadline);
     finish();
   }
 }
 
-export async function sendDirectSmtp({ sender, recipient, message, mxResolver = resolveMx, mxHost, ...options }) {
-  const recipientDomain = recipient.slice(recipient.lastIndexOf('@') + 1).toLowerCase();
-  if (!recipientDomain || recipientDomain === recipient.toLowerCase()) throw new TypeError('recipient domain is invalid');
+export async function sendDirectSmtp({ sender, recipient, message, mxResolver = resolveMx, mxHost, allowPrivateMx = false, ...options }) {
+  const at = recipient.lastIndexOf('@');
+  const recipientDomain = domainToASCII(recipient.slice(at + 1));
+  if (at < 0 || !recipientDomain) throw new TypeError('recipient domain is invalid');
   let mxRecords;
   try { mxRecords = mxHost ? [{ exchange: mxHost, priority: 0 }] : await mxResolver(recipientDomain); }
   catch (error) {
@@ -243,22 +257,16 @@ export async function sendDirectSmtp({ sender, recipient, message, mxResolver = 
   for (const record of ordered) {
     try {
       let host = record.exchange;
-      if (isIP(host)) {
-        const loopbackFixture = host === '127.0.0.1' && mxResolver !== resolveMx;
-        if (blockedAddress(host) && !loopbackFixture) throw Object.assign(new Error('private or non-public MX address is blocked'), { code: 'SMTP_PRIVATE_MX_BLOCKED', retryable: false });
-      } else {
-        const addresses = await lookup(host, { all: true, verbatim: true });
-        if (!addresses.length || addresses.some(({ address }) => blockedAddress(address))) {
-          throw Object.assign(new Error('private or non-public MX address is blocked'), { code: 'SMTP_PRIVATE_MX_BLOCKED', retryable: false });
-        }
-        // Pin the checked address to the socket to prevent a DNS rebinding between policy and connect.
-        host = addresses.find(({ family }) => family === 4)?.address ?? addresses[0].address;
-      }
+      const addresses = isIP(host) ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true, verbatim: true });
+      if (!addresses.length || (!allowPrivateMx && addresses.some(({ address }) => blockedAddress(address)))) throw privateMxError();
+      // Connect to the checked address so that DNS cannot change between policy and connect.
+      host = (addresses.find(({ family }) => family === 4) ?? addresses[0]).address;
       return await sendSmtp({ ...options, host, sender, recipients: [recipient], message,
         servername: options.servername ?? record.exchange });
     } catch (error) {
       lastError = error;
-      if (error.retryable === false) throw error;
+      // Another MX cannot help a permanent rejection, and after an uncertain one it could duplicate.
+      if (error.deliveryUncertain || (error.retryable === false && error.code !== 'SMTP_PRIVATE_MX_BLOCKED')) throw error;
     }
   }
   if (lastError) throw lastError;

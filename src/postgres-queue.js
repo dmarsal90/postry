@@ -22,7 +22,7 @@ export class PostgresQueue {
       tenant_id TEXT NOT NULL,
       project_id TEXT NOT NULL,
       payload JSONB NOT NULL,
-      status TEXT NOT NULL CHECK (status IN ('queued','processing','completed','failed')),
+      status TEXT NOT NULL CHECK (status IN ('queued','processing','completed','failed','delivery_uncertain')),
       created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
       available_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
       attempts INTEGER NOT NULL DEFAULT 0,
@@ -31,6 +31,13 @@ export class PostgresQueue {
       last_error_code TEXT,
       completed_at TIMESTAMPTZ
     );
+    DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='postry_jobs'::regclass AND conname='postry_jobs_status_check'
+        AND pg_get_constraintdef(oid) NOT LIKE '%delivery_uncertain%') THEN
+        ALTER TABLE postry_jobs DROP CONSTRAINT postry_jobs_status_check;
+        ALTER TABLE postry_jobs ADD CONSTRAINT postry_jobs_status_check CHECK (status IN ('queued','processing','completed','failed','delivery_uncertain'));
+      END IF;
+    END $$;
     CREATE INDEX IF NOT EXISTS postry_jobs_claim_idx ON postry_jobs(status,available_at,created_at);
     CREATE INDEX IF NOT EXISTS postry_jobs_scope_idx ON postry_jobs(tenant_id,project_id,status);`);
     return true;
@@ -46,12 +53,17 @@ export class PostgresQueue {
     return result.rows[0];
   }
 
-  async claim({ workerId = randomUUID(), leaseMs = 30_000 } = {}) {
+  async claim({ workerId = randomUUID(), leaseMs = 30_000, onExhausted } = {}) {
     if (typeof workerId !== 'string' || !workerId || workerId.length > 200) throw new TypeError('workerId is invalid');
     if (!Number.isInteger(leaseMs) || leaseMs < 100 || leaseMs > 300_000) throw new RangeError('leaseMs must be from 100 to 300000');
     const client = await this.pool.connect();
     try {
       await client.query('BEGIN');
+      // Leases that expired on the last attempt belong to jobs that keep killing their worker.
+      const exhausted = await client.query(`UPDATE postry_jobs SET status='failed',last_error_code='lease_expired',completed_at=clock_timestamp(),
+        lease_owner=NULL,lease_expires_at=NULL WHERE id IN (SELECT id FROM postry_jobs WHERE status='processing' AND lease_expires_at<=clock_timestamp()
+        AND attempts>=$1 FOR UPDATE SKIP LOCKED) RETURNING id,tenant_id,project_id,payload`, [this.maxAttempts]);
+      if (onExhausted) for (const job of exhausted.rows) await onExhausted(client, job);
       const candidate = await client.query(`SELECT id FROM postry_jobs
         WHERE (status='queued' AND available_at<=clock_timestamp())
            OR (status='processing' AND lease_expires_at<=clock_timestamp())

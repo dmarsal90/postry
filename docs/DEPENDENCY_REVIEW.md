@@ -1,6 +1,6 @@
 # Inventario de dependencias y licencias
 
-Actualizado: 2026-12-26 · fuente: `package-lock.json` exacto. Este inventario describe metadatos y avisos declarados por paquetes; no es una opinión legal. La comprobación automatizada del repositorio recorrió 111 paquetes y `npm run licenses:check` pasó.
+Actualizado: 2026-12-27 · fuente: `package-lock.json` exacto. Este inventario describe metadatos y avisos declarados por paquetes; no es una opinión legal. La comprobación automatizada del lockfile recorrió 141 paquetes y `npm run licenses:check` pasó.
 
 ## Dependencias directas
 
@@ -13,23 +13,23 @@ Actualizado: 2026-12-26 · fuente: `package-lock.json` exacto. Este inventario d
 | Desarrollo | `eslint` | 10.17.0 | MIT |
 | Desarrollo | `eslint-plugin-security` | 4.2.1 | Apache-2.0 |
 
-Las versiones son exactas y el lockfile es obligatorio. `nodemailer@11.2.0` es transitivo: `mailparser` y `smtp-server` comparten una instalación deduplicada. El propietario autorizó explícitamente Nodemailer directo o transitivo en producción, sujeto a verificación de versión, licencia y seguridad. Postry continúa usando `src/smtp-transport.js` como transporte SMTP propio; Nodemailer no es un proveedor ni un transporte obligatorio del motor.
+Las versiones directas están fijadas y el lockfile es obligatorio. Postry no declara Nodemailer directamente. `mailparser@3.15.12` y `smtp-server@3.23.2` incluyen transitivamente `nodemailer@11.2.0`; la dependencia de desarrollo `mailauth@8.2.3` incluye `nodemailer@11.0.1`. El motor no importa Nodemailer como transporte; `src/smtp-transport.js` implementa el cliente SMTP de Postry. El paquete Node instalado en producción sí recibe los transitivos de mailparser/smtp-server.
 
-`npm ls --all --depth=0` y `npm ls nodemailer --all` mostraron las dependencias anteriores y Nodemailer 11.2.0. `npm audit --audit-level=low` devolvió cero advisories.
+La inspección V4 ejecutó `npm ls nodemailer --all`: los dos caminos runtime resuelven 11.2.0 y el camino de mailauth dev resuelve 11.0.1. No se hizo una consulta npm audit fresca: solo existe evidencia offline de caché local y no se presenta como resultado actual del registry.
 
 ## Resumen del lockfile
 
-111 paquetes inventariados. Expresiones de licencia por cantidad de paquete: MIT 81; Apache-2.0 13; ISC 6; BSD-2-Clause 5; MIT-0 2; BlueOak-1.0.0 2; BSD-3-Clause 1; y `(MIT OR EUPL-1.1+)` 1. Los textos de terceros y referencias de versión están en [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
+141 paquetes inventariados por `scripts/license-audit.js`; el conteo por expresión se mantiene en `THIRD_PARTY_NOTICES.md` generado y contrastado con el lockfile. Los textos de terceros y referencias de versión están en [`THIRD_PARTY_NOTICES.md`](../THIRD_PARTY_NOTICES.md).
 
 El script revisa la lista completa contra los metadatos declarados. Las expresiones SPDX o archivos upstream no equivalen por sí solos a una conclusión legal de compatibilidad.
 
 ## Evaluación de `mailparser` y alternativa PostalMime
 
-La documentación upstream de `mailparser` lo declara en maintenance mode, con actualizaciones de seguridad y correcciones críticas, y recomienda PostalMime para proyectos nuevos ([README oficial](https://github.com/nodemailer/mailparser)). PostalMime soporta Node.js 20+, publica tipos TypeScript y declara cero dependencias ([repositorio oficial](https://github.com/postalsys/postal-mime)).
+La información comparativa upstream de `mailparser`/PostalMime citada anteriormente no se volvió a verificar durante V4. No se usa como requisito de remediación ni como conclusión actual de mantenimiento.
 
 PostalMime no se añadió en esta remediación. Una migración necesita adaptar y probar de forma explícita el shape de From/recipients, headers duplicados y plegados, referencias de threading, errores MIME, cuerpos 8-bit originales, límites de memoria y comportamiento con mensajes malformados. La suite de 37 pruebas independientes no es una suite de compatibilidad PostalMime y no se debe usar para justificar un cambio ciego.
 
-La alternativa tiene además un hallazgo de seguridad reciente: GitHub Advisory Database marca como HIGH las versiones PostalMime `>=3.0.0 <4.0.8` por consumo cuadrático al unir encoded-words y lista `4.0.8` como primera versión corregida ([GHSA-f2hq-32vh-53cc](https://github.com/advisories/GHSA-f2hq-32vh-53cc)). Toda prueba de migración debe fijar una versión corregida y auditar su lockfile. La recomendación es preparar una rama de compatibilidad controlada y comparar las regresiones antes de reemplazar `mailparser`; no se cambió la dependencia actual sin evidencia de paridad.
+No se hizo una migración a PostalMime. Una evaluación nueva debe consultar sus avisos y releases actuales, fijar versión y licencia y demostrar paridad MIME con pruebas de cuerpos 8-bit, cabeceras repetidas, referencias, contenido malformado y límites. No se cambió la dependencia actual.
 
 ## Licencia propia de Postry
 
@@ -37,7 +37,7 @@ Postry conserva `private: true` y `UNLICENSED`. El borrador propietario no es un
 
 ## Evidencia reproducible
 
-- `npm run licenses:check` → pasa con 111 paquetes y notices concordantes.
-- `npm audit --audit-level=low` → 0 vulnerabilidades reportadas.
-- `npm sbom --package-lock-only --sbom-format=cyclonedx` → CycloneDX 1.5, 111 componentes; véase [`SBOM.cdx.json`](remediation/SBOM.cdx.json).
-- Postry no empaqueta `node_modules`; el paquete mantiene allowlist explícita y excluye evidencia interna de `docs/remediation/`.
+- `npm run licenses:check` → pasa con 141 paquetes y notices concordantes.
+- `npm audit --offline --json` → sin avisos en la caché disponible; no representa advisories actuales.
+- `npm sbom --package-lock-only --sbom-format=cyclonedx` → evidencia V4 en [`audit/v4/evidence/sbom.cdx.json`](../audit/v4/evidence/sbom.cdx.json).
+- `npm pack --dry-run` V4 incluyó 57 archivos; falta instalación limpia del tarball. Postry permanece `UNLICENSED` y `private:true`.

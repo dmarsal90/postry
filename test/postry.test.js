@@ -171,10 +171,13 @@ test('address registry migration preserves global mailbox and alias uniqueness a
   const otherTenant = reopened.createTenant({ name: 'other' });
   const otherProject = reopened.createProject({ tenantId: otherTenant.id, name: 'other' });
   const otherKey = reopened.createApiKey({ tenantId: otherTenant.id, projectId: otherProject.id, name: 'other' });
-  assert.throws(() => reopened.createMailbox({ apiKey: otherKey.secret, address: 'alias@address.test' }), { statusCode: 409 });
+  // Foreign addresses answer 403 whether or not they exist; the registry itself is checked through the owner.
+  assert.throws(() => reopened.createMailbox({ apiKey: otherKey.secret, address: 'alias@address.test' }), { statusCode: 403 });
+  assert.throws(() => reopened.createMailbox({ apiKey: key.secret, address: 'alias@address.test' }), { statusCode: 409 });
   await verifyDomain(reopened, otherKey, 'other.address.test', txt);
   const otherMailbox = reopened.createMailbox({ apiKey: otherKey.secret, address: 'other@other.address.test' });
-  assert.throws(() => reopened.createAlias({ apiKey: otherKey.secret, mailboxId: otherMailbox.id, address: 'box@address.test' }), { statusCode: 409 });
+  assert.throws(() => reopened.createAlias({ apiKey: otherKey.secret, mailboxId: otherMailbox.id, address: 'box@address.test' }), { statusCode: 403 });
+  assert.throws(() => reopened.createAlias({ apiKey: key.secret, mailboxId: mailbox.id, address: 'box@address.test' }), { statusCode: 409 });
 });
 
 test('durable queue survives restart and captures idempotently', async (t) => {
@@ -327,7 +330,7 @@ test('loopback API exposes scoped mailbox, queue and message flows', async (t) =
   const otherTenant = mail.createTenant({ name: 'other' });
   const otherProject = mail.createProject({ tenantId: otherTenant.id, name: 'other' });
   const otherKey = mail.createApiKey({ tenantId: otherTenant.id, projectId: otherProject.id, name: 'other-key' });
-  assert.throws(() => mail.createMailbox({ address: 'reader@local.test', apiKey: otherKey.secret }), { statusCode: 409 });
+  assert.throws(() => mail.createMailbox({ address: 'reader@local.test', apiKey: otherKey.secret }), { statusCode: 403 });
   await verifyDomain(mail, otherKey, 'other.local.test', txt);
   const otherMailbox = mail.createMailbox({ address: 'other@other.local.test', apiKey: otherKey.secret });
   assert.notEqual(otherMailbox.tenantId, tenant.id);
@@ -441,7 +444,7 @@ test('independent Postry instances deliver through STARTTLS and persist acceptan
     return resolver.resolveTxt(name);
   } };
   const smtpTransport = {
-    direct: true, mxResolver: async () => [{ exchange: '127.0.0.1', priority: 10 }], port: listener.port,
+    direct: true, allowPrivateMx: true, mxResolver: async () => [{ exchange: '127.0.0.1', priority: 10 }], port: listener.port,
     secure: 'required-starttls', servername: 'localhost', ca: certPem, retryDelayMs: 0, dkim: dkimSigner,
   };
   let sender = await Postry.create({ dataDir: senderDir, smtpTransport, domainResolver });
@@ -487,11 +490,14 @@ test('independent Postry instances deliver through STARTTLS and persist acceptan
   assert.equal(await sender.dispatchEvents({ nowMs: Date.now() + 10_000 }), 1);
   assert.equal(eventRequests.length, 3);
   for (const request of eventRequests) {
-    const signature = createHmac('sha256', sender.webhook.secret).update(request.body).digest('hex');
+    assert.ok(Math.abs(Date.now() / 1000 - Number(request.headers['x-postry-timestamp'])) < 60);
+    const signature = createHmac('sha256', sender.webhook.secret).update(`${request.headers['x-postry-timestamp']}.${request.body}`).digest('hex');
     assert.equal(request.headers['x-postry-signature'], `sha256=${signature}`);
   }
   assert.ok(sender.listEvents({ apiKey: apiKey.secret }).every((event) => event.status === 'sent'));
 
+  const reference = Object.values(receiverFixture.mail.db.prepare('SELECT * FROM inbound_messages').get()).map(String).join('\n')
+    .match(/<([a-f0-9-]{36}\.[a-f0-9]{32})@postry\.local>/)[1];
   const bounceListener = await sender.listenSmtp({ port: 0 });
   t.after(() => bounceListener.close());
   const dsn = [
@@ -509,7 +515,7 @@ test('independent Postry instances deliver through STARTTLS and persist acceptan
     'Content-Type: message/delivery-status',
     '',
     'Reporting-MTA: dns; mx.local.test',
-    `Original-Envelope-Id: ${queued.id}`,
+    `Original-Envelope-Id: ${reference}`,
     `Final-Recipient: rfc822; ${receiverMailbox.address}`,
     'Action: failed',
     'Status: 5.1.1',
@@ -517,8 +523,8 @@ test('independent Postry instances deliver through STARTTLS and persist acceptan
     '--dsn-boundary--',
     '',
   ].join('\r\n');
-  await sendSmtp({ host: '127.0.0.1', port: bounceListener.port, sender: 'mailer-daemon@local.test', recipients: [senderMailbox.address], message: dsn });
-  await sendSmtp({ host: '127.0.0.1', port: bounceListener.port, sender: 'mailer-daemon@local.test', recipients: [senderMailbox.address], message: dsn });
+  await sendSmtp({ host: '127.0.0.1', port: bounceListener.port, sender: '', recipients: [senderMailbox.address], message: dsn });
+  await sendSmtp({ host: '127.0.0.1', port: bounceListener.port, sender: '', recipients: [senderMailbox.address], message: dsn });
   assert.equal(sender.listMessages({ apiKey: apiKey.secret }).find((item) => item.id === queued.id).status, 'bounced');
   assert.equal(sender.listEvents({ apiKey: apiKey.secret }).filter((event) => event.type === 'delivery.bounced' && event.payload.data.messageId === queued.id).length, 1);
 

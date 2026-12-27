@@ -1,21 +1,20 @@
 # Preparación de release candidate
 
-Este documento describe una verificación previa a una posible versión. No autoriza publicar el paquete, desplegar SMTP público ni enviar correo real.
+Este documento describe gates; no autoriza publicar el paquete, desplegar SMTP público ni enviar correo real.
 
-## Gates del repositorio
+## Estado V4
 
-En cada pull request, CI ejecuta Node 22, 24 y 26, instalación desde `package-lock.json`, `npm run check`, `npm test` contra PostgreSQL 17.12, `npm audit --audit-level=high`, generación y archivo de SBOM CycloneDX, y `npm pack --dry-run`.
+El candidato actual es `NOT_READY`. Resultados reproducibles: `audit/v4/TEST_RESULTS.md`, `SECURITY_EVIDENCE.md` y `RELEASE_VERDICT.md`. En Node 22 el producto reporta 34 PASS, 0 FAIL y 9 SKIP. V1 conserva 3 fallas, V2 conserva 2, y faltan pruebas PostgreSQL. `npm run check` pasa con 86 advertencias ESLint Security. `npm pack --dry-run` pasa, pero falta instalación limpia del tarball y smoke test CLI/SDK.
 
-Para repetir los gates funcionales localmente, usa una instancia PostgreSQL de prueba enlazada a loopback y define `POSTRY_TEST_POSTGRES_URL`. No reutilices una base con datos de usuario.
+## Gates pendientes
 
-## Pendientes antes de distribuir
+- Revisión individual de hallazgos históricos y cierre de POSTRY-041/042.
+- Ejecutar las pruebas PostgreSQL (cuota concurrente, webhook, cifrado, migraciones y contract tests).
+- Clasificar advertencias ESLint; ejecutar Semgrep, Gitleaks, CodeQL y análisis de duplicación.
+- Node 24/26 si forman parte de la matriz declarada y CI/CodeQL remotos.
+- Instalar tarball en proyecto Node limpio y probar quickstart real.
+- Aprobar legalmente la licencia propietaria; Postry permanece `UNLICENSED` y `private:true`.
+- Revisión humana independiente.
+- Si se pretende SMTP público: staging con IP/DNS/certificado, interoperabilidad autorizada y validación de entregabilidad en buzones propios.
 
-- Revisión independiente del código y cierre de observaciones.
-- Ejecutar y revisar el gate SAST definido en [SAST_SETUP.md](SAST_SETUP.md).
-- Aprobar legalmente la licencia propietaria en borrador: uso comercial con autorización previa y términos sobre copia, redistribución y derivados.
-- Resolver la desviación de runtime de Nodemailer y conservar avisos de dependencias; inventario técnico en [DEPENDENCY_REVIEW.md](DEPENDENCY_REVIEW.md).
-- Revisión del nombre y permisos del registro npm al momento de la publicación.
-- Instalación limpia desde el tarball y revisión del changelog, provenance y metadatos.
-- Si se pretende SMTP público: staging con IP/DNS/certificado, interoperabilidad autorizada y pruebas de entregabilidad en buzones propios. Ver [SMTP_STAGING.md](SMTP_STAGING.md).
-
-La fase funcional local puede avanzar sin staging público, pero no debe presentarse como interoperabilidad pública ni entregabilidad comprobada. La publicación npm sigue separada y requiere autorización explícita.
+La validación local puede continuar sin staging, pero no equivale a interoperabilidad pública ni entregabilidad comprobada. No publicar ni hacer merge mientras permanezcan gates obligatorios abiertos.

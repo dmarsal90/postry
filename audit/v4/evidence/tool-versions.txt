@@ -1,0 +1,8 @@
+v22.22.2
+10.9.7
+semgrep: unavailable
+gitleaks: unavailable
+codeql: unavailable
+jscpd: unavailable
+psql: unavailable
+pg_isready: unavailable

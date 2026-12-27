@@ -1,0 +1,144 @@
+TAP version 13
+# (node:9) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: domain diagnostics report MX, SPF and DMARC from injected DNS results
+ok 1 - domain diagnostics report MX, SPF and DMARC from injected DNS results
+  ---
+  duration_ms: 7.676908
+  type: 'test'
+  ...
+# Subtest: domain diagnostics distinguish missing and temporary DNS errors
+ok 2 - domain diagnostics distinguish missing and temporary DNS errors
+  ---
+  duration_ms: 0.662006
+  type: 'test'
+  ...
+# Subtest: domain diagnostics reject invalid DNS names before lookup
+ok 3 - domain diagnostics reject invalid DNS names before lookup
+  ---
+  duration_ms: 0.602668
+  type: 'test'
+  ...
+# Subtest: creates tenant, project and key; key secret is not stored in the database
+ok 4 - creates tenant, project and key; key secret is not stored in the database
+  ---
+  duration_ms: 27.557887
+  type: 'test'
+  ...
+# Subtest: domain ownership requires the project TXT challenge before mailbox or sender use
+ok 5 - domain ownership requires the project TXT challenge before mailbox or sender use
+  ---
+  duration_ms: 15.966257
+  type: 'test'
+  ...
+# Subtest: migrates the original completed-job schema without losing data
+ok 6 - migrates the original completed-job schema without losing data
+  ---
+  duration_ms: 9.221589
+  type: 'test'
+  ...
+# Subtest: address registry migration preserves global mailbox and alias uniqueness after restart
+ok 7 - address registry migration preserves global mailbox and alias uniqueness after restart
+  ---
+  duration_ms: 11.744652
+  type: 'test'
+  ...
+# Subtest: durable queue survives restart and captures idempotently
+ok 8 - durable queue survives restart and captures idempotently
+  ---
+  duration_ms: 12.119043
+  type: 'test'
+  ...
+# Subtest: SQLite backup restores a consistent snapshot with a matching checksum
+ok 9 - SQLite backup restores a consistent snapshot with a matching checksum
+  ---
+  duration_ms: 18.870552
+  type: 'test'
+  ...
+# Subtest: rejects a revoked key and rejects a key scoped to another project
+ok 10 - rejects a revoked key and rejects a key scoped to another project
+  ---
+  duration_ms: 8.336889
+  type: 'test'
+  ...
+# Subtest: validates message header injection and payload size
+ok 11 - validates message header injection and payload size
+  ---
+  duration_ms: 13.985336
+  type: 'test'
+  ...
+# Subtest: rejects deterministic header injection corpus without persisting messages
+ok 12 - rejects deterministic header injection corpus without persisting messages
+  ---
+  duration_ms: 13.806065
+  type: 'test'
+  ...
+# Subtest: drafts, templates and provider contracts are scoped to the authenticated project
+ok 13 - drafts, templates and provider contracts are scoped to the authenticated project
+  ---
+  duration_ms: 12.789705
+  type: 'test'
+  ...
+# Subtest: sending the same SQLite draft repeatedly atomically creates one message
+ok 14 - sending the same SQLite draft repeatedly atomically creates one message
+  ---
+  duration_ms: 8.873866
+  type: 'test'
+  ...
+# Subtest: loopback API exposes scoped mailbox, queue and message flows
+ok 15 - loopback API exposes scoped mailbox, queue and message flows
+  ---
+  duration_ms: 89.559835
+  type: 'test'
+  ...
+# Subtest: expired queue lease is reclaimed and stale worker cannot complete it
+ok 16 - expired queue lease is reclaimed and stale worker cannot complete it
+  ---
+  duration_ms: 11.757079
+  type: 'test'
+  ...
+# Subtest: background worker drains the persistent queue
+ok 17 - background worker drains the persistent queue
+  ---
+  duration_ms: 9.971206
+  type: 'test'
+  ...
+# Subtest: queue backpressure and bounded retry exhaustion are visible
+ok 18 - queue backpressure and bounded retry exhaustion are visible
+  ---
+  duration_ms: 14.311557
+  type: 'test'
+  ...
+# Subtest: loopback SMTP receiver rejects relay and durably stores accepted MIME before 250
+ok 19 - loopback SMTP receiver rejects relay and durably stores accepted MIME before 250
+  ---
+  duration_ms: 443.026699
+  type: 'test'
+  ...
+# Subtest: independent Postry instances deliver through STARTTLS and persist acceptance
+ok 20 - independent Postry instances deliver through STARTTLS and persist acceptance
+  ---
+  duration_ms: 743.045124
+  type: 'test'
+  ...
+# Subtest: inbound delivery stays isolated across domains and tenants
+ok 21 - inbound delivery stays isolated across domains and tenants
+  ---
+  duration_ms: 124.342574
+  type: 'test'
+  ...
+# Subtest: public SMTP requires explicit opt-in, TLS material and domain authentication
+ok 22 - public SMTP requires explicit opt-in, TLS material and domain authentication
+  ---
+  duration_ms: 6.211121
+  type: 'test'
+  ...
+1..22
+# tests 22
+# suites 0
+# pass 22
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1876.048533

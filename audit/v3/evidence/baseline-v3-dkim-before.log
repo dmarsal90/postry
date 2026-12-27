@@ -1,0 +1,754 @@
+TAP version 13
+# Subtest: postry signs, mailauth verifies: relaxed/relaxed plain
+ok 1 - postry signs, mailauth verifies: relaxed/relaxed plain
+  ---
+  duration_ms: 36.442634
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: relaxed/relaxed plain
+ok 2 - mailauth signs, postry verifies: relaxed/relaxed plain
+  ---
+  duration_ms: 14.03431
+  type: 'test'
+  ...
+# Subtest: postry signs, mailauth verifies: relaxed/relaxed indented
+not ok 3 - postry signs, mailauth verifies: relaxed/relaxed indented
+  ---
+  duration_ms: 7.928911
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:33:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'neutral' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'neutral'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:35:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: mailauth signs, postry verifies: relaxed/relaxed indented
+not ok 4 - mailauth signs, postry verifies: relaxed/relaxed indented
+  ---
+  duration_ms: 6.640391
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:37:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:40:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postry signs, mailauth verifies: relaxed/relaxed empty
+not ok 5 - postry signs, mailauth verifies: relaxed/relaxed empty
+  ---
+  duration_ms: 5.088985
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:33:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'neutral' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'neutral'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:35:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: mailauth signs, postry verifies: relaxed/relaxed empty
+not ok 6 - mailauth signs, postry verifies: relaxed/relaxed empty
+  ---
+  duration_ms: 5.455377
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:37:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:40:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postry signs, mailauth verifies: relaxed/relaxed blankTail
+ok 7 - postry signs, mailauth verifies: relaxed/relaxed blankTail
+  ---
+  duration_ms: 6.044706
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: relaxed/relaxed blankTail
+ok 8 - mailauth signs, postry verifies: relaxed/relaxed blankTail
+  ---
+  duration_ms: 4.875896
+  type: 'test'
+  ...
+# Subtest: postry signs, mailauth verifies: relaxed/relaxed noFinalCrlf
+ok 9 - postry signs, mailauth verifies: relaxed/relaxed noFinalCrlf
+  ---
+  duration_ms: 5.510623
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: relaxed/relaxed noFinalCrlf
+ok 10 - mailauth signs, postry verifies: relaxed/relaxed noFinalCrlf
+  ---
+  duration_ms: 5.118808
+  type: 'test'
+  ...
+# Subtest: postry signs, mailauth verifies: relaxed/relaxed utf8
+ok 11 - postry signs, mailauth verifies: relaxed/relaxed utf8
+  ---
+  duration_ms: 4.578578
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: relaxed/relaxed utf8
+ok 12 - mailauth signs, postry verifies: relaxed/relaxed utf8
+  ---
+  duration_ms: 4.679849
+  type: 'test'
+  ...
+# Subtest: postry signs, mailauth verifies: relaxed/simple plain
+ok 13 - postry signs, mailauth verifies: relaxed/simple plain
+  ---
+  duration_ms: 5.389027
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: relaxed/simple plain
+ok 14 - mailauth signs, postry verifies: relaxed/simple plain
+  ---
+  duration_ms: 6.476331
+  type: 'test'
+  ...
+# Subtest: postry signs, mailauth verifies: relaxed/simple indented
+ok 15 - postry signs, mailauth verifies: relaxed/simple indented
+  ---
+  duration_ms: 4.627397
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: relaxed/simple indented
+ok 16 - mailauth signs, postry verifies: relaxed/simple indented
+  ---
+  duration_ms: 5.347751
+  type: 'test'
+  ...
+# Subtest: postry signs, mailauth verifies: relaxed/simple empty
+ok 17 - postry signs, mailauth verifies: relaxed/simple empty
+  ---
+  duration_ms: 4.483593
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: relaxed/simple empty
+ok 18 - mailauth signs, postry verifies: relaxed/simple empty
+  ---
+  duration_ms: 3.929744
+  type: 'test'
+  ...
+# Subtest: postry signs, mailauth verifies: relaxed/simple blankTail
+ok 19 - postry signs, mailauth verifies: relaxed/simple blankTail
+  ---
+  duration_ms: 3.232857
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: relaxed/simple blankTail
+ok 20 - mailauth signs, postry verifies: relaxed/simple blankTail
+  ---
+  duration_ms: 3.755557
+  type: 'test'
+  ...
+# Subtest: postry signs, mailauth verifies: relaxed/simple noFinalCrlf
+ok 21 - postry signs, mailauth verifies: relaxed/simple noFinalCrlf
+  ---
+  duration_ms: 4.745432
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: relaxed/simple noFinalCrlf
+ok 22 - mailauth signs, postry verifies: relaxed/simple noFinalCrlf
+  ---
+  duration_ms: 3.982265
+  type: 'test'
+  ...
+# Subtest: postry signs, mailauth verifies: relaxed/simple utf8
+ok 23 - postry signs, mailauth verifies: relaxed/simple utf8
+  ---
+  duration_ms: 3.333571
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: relaxed/simple utf8
+ok 24 - mailauth signs, postry verifies: relaxed/simple utf8
+  ---
+  duration_ms: 5.399783
+  type: 'test'
+  ...
+# Subtest: postry signs, mailauth verifies: simple/relaxed plain
+ok 25 - postry signs, mailauth verifies: simple/relaxed plain
+  ---
+  duration_ms: 4.485478
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: simple/relaxed plain
+not ok 26 - mailauth signs, postry verifies: simple/relaxed plain
+  ---
+  duration_ms: 6.408166
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:37:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:40:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postry signs, mailauth verifies: simple/relaxed indented
+not ok 27 - postry signs, mailauth verifies: simple/relaxed indented
+  ---
+  duration_ms: 3.356548
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:33:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'neutral' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'neutral'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:35:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: mailauth signs, postry verifies: simple/relaxed indented
+not ok 28 - mailauth signs, postry verifies: simple/relaxed indented
+  ---
+  duration_ms: 4.208135
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:37:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:40:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postry signs, mailauth verifies: simple/relaxed empty
+not ok 29 - postry signs, mailauth verifies: simple/relaxed empty
+  ---
+  duration_ms: 4.153658
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:33:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'neutral' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'neutral'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:35:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: mailauth signs, postry verifies: simple/relaxed empty
+not ok 30 - mailauth signs, postry verifies: simple/relaxed empty
+  ---
+  duration_ms: 4.673284
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:37:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:40:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postry signs, mailauth verifies: simple/relaxed blankTail
+ok 31 - postry signs, mailauth verifies: simple/relaxed blankTail
+  ---
+  duration_ms: 3.757024
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: simple/relaxed blankTail
+not ok 32 - mailauth signs, postry verifies: simple/relaxed blankTail
+  ---
+  duration_ms: 4.503148
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:37:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:40:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postry signs, mailauth verifies: simple/relaxed noFinalCrlf
+ok 33 - postry signs, mailauth verifies: simple/relaxed noFinalCrlf
+  ---
+  duration_ms: 5.166091
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: simple/relaxed noFinalCrlf
+not ok 34 - mailauth signs, postry verifies: simple/relaxed noFinalCrlf
+  ---
+  duration_ms: 4.238167
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:37:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:40:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postry signs, mailauth verifies: simple/relaxed utf8
+ok 35 - postry signs, mailauth verifies: simple/relaxed utf8
+  ---
+  duration_ms: 3.617199
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: simple/relaxed utf8
+not ok 36 - mailauth signs, postry verifies: simple/relaxed utf8
+  ---
+  duration_ms: 4.023891
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:37:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:40:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postry signs, mailauth verifies: simple/simple plain
+ok 37 - postry signs, mailauth verifies: simple/simple plain
+  ---
+  duration_ms: 3.928417
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: simple/simple plain
+not ok 38 - mailauth signs, postry verifies: simple/simple plain
+  ---
+  duration_ms: 5.517467
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:37:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:40:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postry signs, mailauth verifies: simple/simple indented
+ok 39 - postry signs, mailauth verifies: simple/simple indented
+  ---
+  duration_ms: 4.3298
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: simple/simple indented
+not ok 40 - mailauth signs, postry verifies: simple/simple indented
+  ---
+  duration_ms: 3.468016
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:37:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:40:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postry signs, mailauth verifies: simple/simple empty
+ok 41 - postry signs, mailauth verifies: simple/simple empty
+  ---
+  duration_ms: 3.768478
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: simple/simple empty
+not ok 42 - mailauth signs, postry verifies: simple/simple empty
+  ---
+  duration_ms: 3.337552
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:37:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:40:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postry signs, mailauth verifies: simple/simple blankTail
+ok 43 - postry signs, mailauth verifies: simple/simple blankTail
+  ---
+  duration_ms: 3.657848
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: simple/simple blankTail
+not ok 44 - mailauth signs, postry verifies: simple/simple blankTail
+  ---
+  duration_ms: 4.738377
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:37:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:40:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postry signs, mailauth verifies: simple/simple noFinalCrlf
+ok 45 - postry signs, mailauth verifies: simple/simple noFinalCrlf
+  ---
+  duration_ms: 4.236002
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: simple/simple noFinalCrlf
+not ok 46 - mailauth signs, postry verifies: simple/simple noFinalCrlf
+  ---
+  duration_ms: 4.32533
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:37:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:40:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postry signs, mailauth verifies: simple/simple utf8
+ok 47 - postry signs, mailauth verifies: simple/simple utf8
+  ---
+  duration_ms: 4.479542
+  type: 'test'
+  ...
+# Subtest: mailauth signs, postry verifies: simple/simple utf8
+not ok 48 - mailauth signs, postry verifies: simple/simple utf8
+  ---
+  duration_ms: 5.300537
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:37:5'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:40:14)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: nodemailer signs an indented body, postry verifies
+not ok 49 - nodemailer signs an indented body, postry verifies
+  ---
+  duration_ms: 21.244753
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:45:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:49:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: an added From header invalidates a postry signature
+not ok 50 - an added From header invalidates a postry signature
+  ---
+  duration_ms: 2.096664
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:54:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'pass' !== 'fail'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'fail'
+  actual: 'pass'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:55:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: keys below 1024 bits and non-RSA keys are rejected
+not ok 51 - keys below 1024 bits and non-RSA keys are rejected
+  ---
+  duration_ms: 10.294467
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:59:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    + actual - expected
+    
+    + 'signature_mismatch'
+    - 'weak_or_unsupported_key'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'weak_or_unsupported_key'
+  actual: 'signature_mismatch'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:63:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: an expired signature (x=) does not pass
+not ok 52 - an expired signature (x=) does not pass
+  ---
+  duration_ms: 7.631452
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:66:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    'pass' !== 'fail'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'fail'
+  actual: 'pass'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:71:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: verification is linear: header value with a long space run
+not ok 53 - verification is linear: header value with a long space run
+  ---
+  duration_ms: 41038.369623
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:79:3'
+  failureType: 'testCodeFailure'
+  error: '41038 ms'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:82:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: verification is linear: body line with a long space run
+ok 54 - verification is linear: body line with a long space run
+  ---
+  duration_ms: 0.525074
+  type: 'test'
+  ...
+# Subtest: verification is linear: b= tag followed by a long space run
+ok 55 - verification is linear: b= tag followed by a long space run
+  ---
+  duration_ms: 1.485615
+  type: 'test'
+  ...
+# Subtest: many headers and a huge h= list do not stall verification
+ok 56 - many headers and a huge h= list do not stall verification
+  ---
+  duration_ms: 43.619637
+  type: 'test'
+  ...
+# Subtest: a flood of signatures causes a bounded number of DNS lookups
+not ok 57 - a flood of signatures causes a bounded number of DNS lookups
+  ---
+  duration_ms: 123.254275
+  type: 'test'
+  location: '/w/audit/v3/tests/dkim.audit.mjs:95:1'
+  failureType: 'testCodeFailure'
+  error: '200 lookups'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v3/tests/dkim.audit.mjs:100:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..57
+# tests 57
+# suites 0
+# pass 33
+# fail 24
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 41949.083457

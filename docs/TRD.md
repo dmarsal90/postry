@@ -1,17 +1,21 @@
-# TRD — diseño técnico
+# TRD — diseño técnico actual
 
 ## Componentes
 
-Paquete ESM: fachada `Postry`, persistencia SQLite `node:sqlite`, API HTTP con `node:http`, cliente fetch y CLI. `smtp-server` implementa el receptor SMTP propio; `smtp-transport.js` implementa el cliente SMTP directo con resolución MX y STARTTLS; `mailparser` parsea RFC 822. DKIM usa `node:crypto`; SPF/DMARC usan `node:dns`. No se usa un servicio relay externo. Versiones de dependencias directas fijadas en `package.json` y lockfile. La base usa migraciones versionadas y directorio local de datos.
+Paquete ESM JavaScript nativo para Node `>=22.13.0`. `Postry` usa `node:sqlite` como predeterminado. `PostgresStore` usa `pg` y requiere un PostgreSQL configurado; no es requisito del modo SQLite. API HTTP usa `node:http`; cliente usa fetch; la CLI vive en `bin/postry.js`. `smtp-server` implementa recepción y `smtp-transport.js` implementa el transporte SMTP de Postry. `mailparser` analiza MIME. Nodemailer no es proveedor de transporte obligatorio.
 
-## Límites
+## Seguridad y modos
 
-El primer runtime requiere Node >=22.13.0. HTTP solo inicia en loopback. SMTP también inicia en loopback por defecto; una instancia explícitamente autorizada puede enlazar SMTP público con TLS y validación SPF/DMARC. Las pruebas de interoperabilidad pública y entregabilidad real siguen pendientes. API key se guarda como SHA-256 de digest; el secreto solo se devuelve al crearla. Este hash no sustituye un gestor de secretos/cifrado de producción.
+Los listeners no arrancan al importar. API y SMTP quedan en loopback por defecto; bind SMTP público exige opt-in, TLS y controles de autenticación. El modo local solo captura y no necesita DNS público. La entrega real y el SMTP público no están verificados.
 
-## Errores
+Las API keys se almacenan como digest SHA-256 y el secreto solo se revela al crear/rotar. El cifrado opcional usa AES-256-GCM `pe2`, con AAD derivado de tenant, proyecto, tabla, fila y campo. `pe1` se lee y `reencrypt()` migra. Subject, direcciones y metadatos no se cifran.
 
-La API devuelve JSON estructurado y status HTTP 4xx/5xx. No registrar cuerpos ni claves. Idempotencia compara payload canónico del mensaje por tenant/proyecto y clave. El job se reclama en transacción inmediata con lease y se recupera después de vencer. Backpressure limita jobs pendientes por proyecto. La captura local y el estado terminado se confirman juntos en SQLite.
+## Errores y persistencia
 
-## Persistencia
+La API devuelve errores JSON y valida tamaño de cuerpo. Los datos se filtran por tenant/proyecto autenticado. SQLite usa transacciones y cola persistente; mensajes SMTP entrantes se escriben antes del `250`. La cola conserva intentos/leases; el resultado SMTP incierto se registra sin prometer exactly-once.
 
-SQLite local, claves foráneas y transacciones. El archivo no debe compartirse entre hosts. El listener SMTP acepta solo mailbox addresses configuradas; el MIME se persiste en SQLite antes de responder 250. La cola de salida conserva estado por destinatario y recupera reintentos tras reinicio. El backup consistente, cifrado y restauración siguen pendientes.
+El dispatcher PostgreSQL ahora hace claim corto con lease y espera HTTP fuera de la transacción; su prueba está pendiente de servicio. La cuota PostgreSQL tiene una regresión concurrente preparada, también pendiente de ejecución. No se afirma paridad SQLite/PostgreSQL.
+
+## Gates actuales
+
+Ver `audit/v4/TEST_RESULTS.md`, `audit/v4/SECURITY_EVIDENCE.md` y `audit/v4/RELEASE_VERDICT.md`. Las advertencias SAST, PostgreSQL, Node 24/26, instalación limpia del tarball, revisión humana y staging permanecen abiertos.

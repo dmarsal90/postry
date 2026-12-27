@@ -5,22 +5,21 @@ const CRLF = Buffer.from('\r\n');
 
 function splitMessage(raw) {
   const bytes = Buffer.isBuffer(raw) ? raw : Buffer.from(raw);
-  let separator = bytes.indexOf(Buffer.from('\r\n\r\n'));
+  let separator = bytes.indexOf('\r\n\r\n');
   let delimiterLength = 4;
-  if (separator < 0) { separator = bytes.indexOf(Buffer.from('\n\n')); delimiterLength = 2; }
-  if (separator < 0) throw new TypeError('MIME message has no header/body separator');
-  const headerBytes = bytes.subarray(0, separator);
-  const physical = headerBytes.toString('latin1').split(/\r?\n/);
+  if (separator < 0) { separator = bytes.indexOf('\n\n'); delimiterLength = 2; }
+  if (separator < 0) { separator = bytes.length; delimiterLength = 0; }
+  const physical = bytes.subarray(0, separator).toString('latin1').split(/\r?\n/);
   const headers = [];
   for (const line of physical) {
     if (/^[ \t]/.test(line) && headers.length) {
       headers.at(-1).raw += `\r\n${line}`;
-      headers.at(-1).value += ` ${line.trimStart()}`;
+      headers.at(-1).value += ` ${line.trim()}`;
+      continue;
     }
-    else {
-      const colon = line.indexOf(':');
-      if (colon > 0) headers.push({ name: line.slice(0, colon), raw: line, value: line.slice(colon + 1).replace(/^(?:[ \t])*/, '').replace(/(?:[ \t])*$/, '') });
-    }
+    const colon = line.indexOf(':');
+    // trim() is linear; an end-anchored whitespace regex is quadratic on hostile input.
+    if (colon > 0) headers.push({ name: line.slice(0, colon).trim(), raw: line, value: line.slice(colon + 1).trim() });
   }
   return { headers, body: bytes.subarray(separator + delimiterLength) };
 }
@@ -36,15 +35,11 @@ function canonicalBody(body, mode = 'relaxed') {
     const end = i > lineStart && input[i - 1] === 13 ? i - 1 : i;
     let line = input.subarray(lineStart, end);
     if (mode === 'relaxed') {
-      let first = 0; let last = line.length;
-      while (first < last && (line[first] === 32 || line[first] === 9)) first += 1;
-      while (last > first && (line[last - 1] === 32 || line[last - 1] === 9)) last -= 1;
-      const compact = Buffer.allocUnsafe(last - first);
+      const compact = Buffer.allocUnsafe(line.length);
       let out = 0; let pendingSpace = false;
-      for (let j = first; j < last; j += 1) {
-        const byte = line[j];
+      for (const byte of line) {
         if (byte === 32 || byte === 9) { pendingSpace = true; continue; }
-        if (pendingSpace && out) compact[out++] = 32;
+        if (pendingSpace) compact[out++] = 32;
         compact[out++] = byte; pendingSpace = false;
       }
       line = compact.subarray(0, out);
@@ -54,50 +49,43 @@ function canonicalBody(body, mode = 'relaxed') {
   }
   if (lineStart < input.length) lines.push(input.subarray(lineStart));
   while (lines.length && lines.at(-1).length === 0) lines.pop();
-  if (!lines.length) return CRLF;
+  if (!lines.length) return mode === 'relaxed' ? Buffer.alloc(0) : CRLF;
   return Buffer.concat(lines.flatMap((line) => [line, CRLF]));
 }
 
-function canonicalHeader(header, mode = 'relaxed', signature = false) {
+// Empties the b= value and leaves every other byte, including folding, untouched.
+function withoutSignatureValue(value) {
+  return value.split(';').map((part) => (/^\s*b\s*=/.test(part) ? part.slice(0, part.indexOf('=') + 1) : part)).join(';');
+}
+
+// RFC 6376 3.7: DKIM-Signature is canonicalized with b= emptied and without a terminating CRLF.
+function canonicalHeader(header, mode, signature = false) {
+  const colon = header.raw.indexOf(':');
   if (mode === 'simple') {
-    let bytes = Buffer.from(header.raw, 'latin1');
-    // RFC 6376 §3.7: the DKIM-Signature field is canonicalized with b= emptied,
-    // and its canonicalized value has no terminating CRLF.
-    if (signature) {
-      const text = bytes.toString('latin1');
-      const colon = text.indexOf(':');
-      const value = text.slice(colon + 1).replace(/\r\n[ \t]+/g, ' ');
-      const empty = value.replace(/(\bb\s*=)[^;]*/i, '$1');
-      bytes = Buffer.from(`${text.slice(0, colon + 1)}${empty}`, 'latin1');
-    }
-    return signature ? bytes : Buffer.concat([bytes, CRLF]);
+    const text = signature ? `${header.raw.slice(0, colon + 1)}${withoutSignatureValue(header.raw.slice(colon + 1))}` : header.raw;
+    return Buffer.from(signature ? text : `${text}\r\n`, 'latin1');
   }
-  if (mode !== 'relaxed') throw new TypeError('unsupported DKIM header canonicalization');
-  let value = header.raw.slice(header.raw.indexOf(':') + 1).replace(/\r\n[ \t]+/g, ' ');
-  if (signature) value = value.replace(/(\bb\s*=)[^;]*/i, '$1');
-  // Trim and compress WSP with a linear scan, including WSP around the colon.
-  let start = 0; let end = value.length;
-  while (start < end && /[ \t]/.test(value[start])) start += 1;
-  while (end > start && /[ \t]/.test(value[end - 1])) end -= 1;
+  let value = header.raw.slice(colon + 1).replace(/\r\n(?=[ \t])/g, '');
+  if (signature) value = withoutSignatureValue(value);
   let compact = ''; let pending = false;
-  for (let i = start; i < end; i += 1) {
-    const c = value[i];
+  for (const c of value) {
     if (c === ' ' || c === '\t') { pending = true; continue; }
     if (pending && compact) compact += ' ';
     compact += c; pending = false;
   }
-  const result = `${header.name.toLowerCase()}:${compact}`;
-  return Buffer.from(signature ? result : `${result}\r\n`, 'latin1');
+  return Buffer.from(`${header.name.toLowerCase()}:${compact}${signature ? '' : '\r\n'}`, 'latin1');
 }
 
-function selectHeaders(headers, names) {
-  const used = new Set(); const selected = [];
-  for (const name of names) {
-    const index = headers.findLastIndex((header, candidate) => header.name.toLowerCase() === name && !used.has(candidate));
-    if (index < 0) continue;
-    used.add(index); selected.push(headers[index]);
+// Each name takes the next unused instance from the bottom; linear in headers plus names.
+function selectHeaders(headers, names, excluded) {
+  const byName = new Map();
+  for (const header of headers) {
+    if (header === excluded) continue;
+    const key = header.name.toLowerCase();
+    if (!byName.has(key)) byName.set(key, []);
+    byName.get(key).push(header);
   }
-  return selected;
+  return names.map((name) => byName.get(name)?.pop()).filter(Boolean);
 }
 
 function tagsOf(value) {
@@ -121,9 +109,11 @@ export function createDkimSigner({ domain, selector, privateKey, headers = ['fro
   return { sign(raw) {
     const parsed = splitMessage(raw);
     if (!signedHeaders.includes('from')) throw new TypeError('DKIM signatures must cover From');
-    const selected = selectHeaders(parsed.headers, signedHeaders);
+    // Oversign From so that adding another one invalidates the signature.
+    const names = [...signedHeaders, 'from'];
+    const selected = selectHeaders(parsed.headers, names);
     const bodyHash = createHash('sha256').update(canonicalBody(parsed.body, bodyMode)).digest('base64');
-    const tagValue = `v=1; a=rsa-sha256; c=${canonicalization}; d=${domain.toLowerCase()}; s=${selector}; h=${signedHeaders.join(':')}; bh=${bodyHash}; b=`;
+    const tagValue = `v=1; a=rsa-sha256; c=${canonicalization}; d=${domain.toLowerCase()}; s=${selector}; h=${names.join(':')}; bh=${bodyHash}; b=`;
     const signatureHeader = { name: 'DKIM-Signature', raw: `DKIM-Signature: ${tagValue}`, value: tagValue };
     const signer = createSign('RSA-SHA256');
     signer.update(Buffer.concat([...selected.map((header) => canonicalHeader(header, headerMode)), canonicalHeader(signatureHeader, headerMode, true)]));
@@ -132,42 +122,51 @@ export function createDkimSigner({ domain, selector, privateKey, headers = ['fro
   } };
 }
 
+const MAX_SIGNATURES = 5;
+
 export async function verifyDkim(raw, { resolveTxt = dnsResolveTxt } = {}) {
   const { headers, body } = splitMessage(raw);
   const signatures = headers.filter((header) => header.name.toLowerCase() === 'dkim-signature');
   if (!signatures.length) return { status: 'none' };
+  if (headers.filter((header) => header.name.toLowerCase() === 'from').length !== 1) return { status: 'fail', reason: 'invalid_from_header_count' };
+  const bodyHashes = new Map();
+  const bodyHash = (mode) => {
+    if (!bodyHashes.has(mode)) bodyHashes.set(mode, createHash('sha256').update(canonicalBody(body, mode)).digest('base64'));
+    return bodyHashes.get(mode);
+  };
   let last = { status: 'fail', reason: 'unsupported_signature' };
-  for (const signature of signatures) {
+  for (const signature of signatures.slice(0, MAX_SIGNATURES)) {
     const tags = tagsOf(signature.value);
     const fail = (reason) => ({ status: 'fail', reason, domain: tags?.d, selector: tags?.s });
-    if (!tags || tags.v !== '1' || tags.a !== 'rsa-sha256' || !tags.d || !tags.s || !tags.h || !tags.bh || !tags.b || !tags.h.toLowerCase().split(':').some((name) => name.trim() === 'from')) { last = fail('unsupported_signature'); continue; }
-    const canonicalization = (tags.c ?? 'simple/simple').toLowerCase();
-    const [headerMode, bodyMode] = canonicalization.split('/');
+    const headerNames = tags?.h?.toLowerCase().split(':').map((name) => name.trim()).filter(Boolean) ?? [];
+    if (!tags || tags.v !== '1' || tags.a !== 'rsa-sha256' || !tags.d || !tags.s || !tags.bh || !tags.b || !headerNames.includes('from')) { last = fail('unsupported_signature'); continue; }
+    const [headerMode, bodyMode = 'simple'] = (tags.c ?? 'simple/simple').toLowerCase().split('/');
     if (!['simple', 'relaxed'].includes(headerMode) || !['simple', 'relaxed'].includes(bodyMode)) { last = fail('unsupported_signature'); continue; }
-    if (createHash('sha256').update(canonicalBody(body, bodyMode)).digest('base64') !== tags.bh.replace(/[ \t]/g, '')) { last = fail('body_hash_mismatch'); continue; }
+    if (tags.x !== undefined && !(/^\d{1,12}$/.test(tags.x) && Number(tags.x) * 1000 > Date.now())) { last = fail('signature_expired'); continue; }
+    if (tags.i !== undefined) {
+      const identity = tags.i.slice(tags.i.lastIndexOf('@') + 1).toLowerCase();
+      if (identity !== tags.d.toLowerCase() && !identity.endsWith(`.${tags.d.toLowerCase()}`)) { last = fail('identity_outside_domain'); continue; }
+    }
+    if (bodyHash(bodyMode) !== tags.bh.replace(/\s/g, '')) { last = fail('body_hash_mismatch'); continue; }
     let txt;
     try { txt = await resolveTxt(`${tags.s}._domainkey.${tags.d}`); }
-    catch (error) { return { status: 'temperror', reason: error.code ?? 'DNS_LOOKUP_FAILED', domain: tags.d, selector: tags.s }; }
-    const records = txt.map((parts) => Array.isArray(parts) ? parts.join('') : String(parts)).filter((value) => /^v=DKIM1(?:\s|;|$)/i.test(value));
+    catch (error) {
+      last = { status: 'temperror', reason: error.code ?? 'DNS_LOOKUP_FAILED', domain: tags.d, selector: tags.s };
+      continue;
+    }
+    const records = txt.map((parts) => Array.isArray(parts) ? parts.join('') : String(parts)).filter((value) => /^(?:v=DKIM1\s*(?:;|$)|(?![\s\S]*\bv=)[\s\S]*\bp=)/i.test(value));
     if (records.length !== 1) { last = fail(records.length ? 'multiple_key_records' : 'key_not_found'); continue; }
     const keyTags = tagsOf(records[0]);
     if (!keyTags?.p) { last = fail('key_revoked_or_missing'); continue; }
+    if ((keyTags.k ?? 'rsa').toLowerCase() !== 'rsa' || (keyTags.h && !keyTags.h.toLowerCase().split(':').map((name) => name.trim()).includes('sha256'))) { last = fail('weak_or_unsupported_key'); continue; }
     try {
       const key = createPublicKey({ key: Buffer.from(keyTags.p, 'base64'), format: 'der', type: 'spki' });
-      const headerNames = tags.h.toLowerCase().split(':').map((name) => name.trim()).filter(Boolean);
-      const selected = selectHeaders(headers.filter((header) => header !== signature), headerNames);
-      const emptySignature = { name: signature.name, raw: signature.raw, value: signature.value };
-      const signedHeaders = Buffer.concat([...selected.map((header) => canonicalHeader(header, headerMode)), canonicalHeader(emptySignature, headerMode, true)]);
-      const signatureBytes = tags.b.replace(/[ \t]/g, '');
-      const verify = (signed) => {
-        const verifier = createVerify('RSA-SHA256');
-        verifier.update(signed);
-        return verifier.verify(key, signatureBytes, 'base64');
-      };
-      // Accept the widespread legacy variant that signs the terminating CRLF
-      // on DKIM-Signature; RFC 6376 §3.7 remains the signer behavior.
-      const valid = verify(signedHeaders) || verify(Buffer.concat([signedHeaders, CRLF]));
-      if (valid) return { status: 'pass', reason: null, domain: tags.d, selector: tags.s };
+      // RFC 8301: verifiers must not accept RSA keys below 1024 bits.
+      if (key.asymmetricKeyType !== 'rsa' || key.asymmetricKeyDetails.modulusLength < 1024) { last = fail('weak_or_unsupported_key'); continue; }
+      const selected = selectHeaders(headers, headerNames, signature);
+      const verifier = createVerify('RSA-SHA256');
+      verifier.update(Buffer.concat([...selected.map((header) => canonicalHeader(header, headerMode)), canonicalHeader(signature, headerMode, true)]));
+      if (verifier.verify(key, tags.b.replace(/\s/g, ''), 'base64')) return { status: 'pass', reason: null, domain: tags.d, selector: tags.s };
       last = fail('signature_mismatch');
     } catch { last = fail('invalid_key_or_signature'); }
   }

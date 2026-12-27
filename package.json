@@ -7,6 +7,7 @@
     "node": ">=22.13.0"
   },
   "exports": {
+    "./webhook": "./src/webhook.js",
     ".": "./src/index.js",
     "./client": "./src/client.js",
     "./dkim": "./src/dkim.js",
@@ -35,7 +36,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "check": "node --check src/index.js && node --check src/client.js && node --check src/provider-adapters.js && node --check src/postgres-queue.js && node --check src/postgres-store.js && node --check src/s3-object-store.js && node --check src/domain-diagnostics.js && node --check src/domain-auth.js && node --check src/dkim.js && node --check src/dsn.js && node --check src/mime.js && node --check src/smtp-transport.js && node --check bin/postry.js && node --check bench/postgres-queue.js && node --check dashboard/dashboard.js && node --check examples/local-mailbox.mjs && node --check test/postgres-queue.test.js && node --check test/s3-object-store.test.js && node --check test/postry.test.js && node --check scripts/license-audit.js && npm run lint:security && npm run licenses:check",
+    "check": "node --check src/index.js && node --check src/client.js && node --check src/provider-adapters.js && node --check src/postgres-queue.js && node --check src/postgres-store.js && node --check src/s3-object-store.js && node --check src/domain-diagnostics.js && node --check src/domain-auth.js && node --check src/dkim.js && node --check src/dsn.js && node --check src/mime.js && node --check src/smtp-transport.js && node --check src/delivery.js && node --check src/access.js && node --check src/vault.js && node --check src/webhook.js && node --check bin/postry.js && node --check bench/postgres-queue.js && node --check dashboard/dashboard.js && node --check examples/local-mailbox.mjs && node --check test/postgres-queue.test.js && node --check test/s3-object-store.test.js && node --check test/postry.test.js && node --check test/vault.test.js && node --check scripts/license-audit.js && npm run lint:security && npm run licenses:check",
     "lint:security": "eslint .",
     "licenses:check": "node scripts/license-audit.js --check",
     "licenses:generate": "node scripts/license-audit.js --write",

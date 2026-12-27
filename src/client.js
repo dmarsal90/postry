@@ -1,3 +1,5 @@
+const page = (limit, before) => new URLSearchParams({ limit, ...(before ? { before } : {}) });
+
 export class PostryClient {
   constructor({ baseUrl = 'http://127.0.0.1:3000', apiKey, fetchImpl = fetch, timeoutMs = 10_000 } = {}) {
     if (typeof apiKey !== 'string' || !apiKey) throw new TypeError('apiKey is required');
@@ -49,8 +51,8 @@ export class PostryClient {
     return this.#request('/api/v1/domains');
   }
 
-  listMessages({ limit = 50 } = {}) {
-    return this.#request(`/api/v1/messages?limit=${encodeURIComponent(limit)}`);
+  listMessages({ limit = 50, before } = {}) {
+    return this.#request(`/api/v1/messages?${page(limit, before)}`);
   }
 
   createMailbox(address) {
@@ -61,8 +63,8 @@ export class PostryClient {
     });
   }
 
-  listMailboxes({ limit = 50 } = {}) {
-    return this.#request(`/api/v1/mailboxes?limit=${encodeURIComponent(limit)}`);
+  listMailboxes({ limit = 50, before } = {}) {
+    return this.#request(`/api/v1/mailboxes?${page(limit, before)}`);
   }
 
   createMailboxAlias(mailboxId, address) {
@@ -71,8 +73,8 @@ export class PostryClient {
     });
   }
 
-  listMailboxMessages(mailboxId, { limit = 50 } = {}) {
-    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?limit=${encodeURIComponent(limit)}`);
+  listMailboxMessages(mailboxId, { limit = 50, before } = {}) {
+    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?${page(limit, before)}`);
   }
 
   listThreads(mailboxId, { limit = 50 } = {}) {
@@ -83,8 +85,8 @@ export class PostryClient {
     return this.#request('/api/v1/drafts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(draft) });
   }
 
-  listDrafts({ limit = 50 } = {}) {
-    return this.#request(`/api/v1/drafts?limit=${encodeURIComponent(limit)}`);
+  listDrafts({ limit = 50, before } = {}) {
+    return this.#request(`/api/v1/drafts?${page(limit, before)}`);
   }
 
   sendDraft(id, { idempotencyKey } = {}) {
@@ -107,7 +109,31 @@ export class PostryClient {
     return this.#request('/api/v1/queue');
   }
 
-  listEvents({ limit = 50 } = {}) {
-    return this.#request(`/api/v1/events?limit=${encodeURIComponent(limit)}`);
+  listEvents({ limit = 50, before } = {}) {
+    return this.#request(`/api/v1/events?${page(limit, before)}`);
+  }
+
+  #delete(kind, id) {
+    return this.#request(`/api/v1/${kind}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  deleteMailbox(id) { return this.#delete('mailboxes', id); }
+
+  deleteAlias(id) { return this.#delete('aliases', id); }
+
+  deleteDomain(domain) { return this.#delete('domains', domain); }
+
+  deleteDraft(id) { return this.#delete('drafts', id); }
+
+  deleteTemplate(name) { return this.#delete('templates', name); }
+
+  purge(before) {
+    return this.#request('/api/v1/purge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ before }) });
+  }
+
+  resolveDelivery(id, action) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/resolve`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }),
+    });
   }
 }

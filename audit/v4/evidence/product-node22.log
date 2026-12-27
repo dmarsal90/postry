@@ -1,0 +1,52 @@
+TAP version 13
+# Subtest: test/ci-environment.test.js
+ok 1 - test/ci-environment.test.js
+  ---
+  duration_ms: 63.234667
+  type: 'test'
+  ...
+# Subtest: test/postgres-queue.test.js
+ok 2 - test/postgres-queue.test.js
+  ---
+  duration_ms: 330.447662
+  type: 'test'
+  ...
+# Subtest: test/postry.test.js
+not ok 3 - test/postry.test.js
+  ---
+  duration_ms: 598.448061
+  type: 'test'
+  location: '/mnt/datos/Proyectos/Postry/test/postry.test.js:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: test/s3-object-store.test.js
+not ok 4 - test/s3-object-store.test.js
+  ---
+  duration_ms: 98.294739
+  type: 'test'
+  location: '/mnt/datos/Proyectos/Postry/test/s3-object-store.test.js:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: test/security-remediation-v2.test.js
+ok 5 - test/security-remediation-v2.test.js
+  ---
+  duration_ms: 525.621992
+  type: 'test'
+  ...
+1..5
+# tests 5
+# suites 0
+# pass 3
+# fail 2
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 615.545783

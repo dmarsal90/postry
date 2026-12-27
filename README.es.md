@@ -2,6 +2,8 @@
 
 Postry es un motor de correo para Node.js con almacenamiento SQLite local o adaptador PostgreSQL, cola persistente, API HTTP autenticada y servidor SMTP propio. Los listeners de este paquete se limitan a loopback por defecto. La interoperabilidad pública y la entregabilidad real siguen pendientes de staging.
 
+El candidato de seguridad actual sigue `NOT_READY`: 34 pruebas de producto pasan y 9 se omiten (PostgreSQL/CI); las auditorías históricas V1/V2 conservan fallas y V4 mantiene pendientes de arquitectura, SAST y validación PostgreSQL. Consulta [`docs/STATUS.md`](docs/STATUS.md) antes de evaluar su uso.
+
 ## Requisitos
 
 - Node.js 22.13 o posterior. Node 22 muestra una advertencia porque `node:sqlite` sigue siendo experimental en esa línea.
@@ -25,7 +27,7 @@ verificationTxt.set(domain.verificationRecord.name, domain.verificationRecord.va
 await mail.verifyDomain({ apiKey: key.secret, domain: domain.domain });
 mail.createMailbox({ apiKey: key.secret, address: 'inbox@local.test' });
 const message = mail.send({
-  tenantId: 'local', projectId: project.id, apiKey: key.secret,
+  apiKey: key.secret,
   from: 'hello@local.test', to: ['inbox@local.test'], subject: 'Primera captura', text: 'Guardado localmente.'
 });
 const capture = mail.processNext();
@@ -42,6 +44,20 @@ Abre `http://127.0.0.1:3000/dashboard` para usar el dashboard local opcional. La
 `postry domain-check ejemplo.com --dkim-selector mail` consulta MX, SPF, DMARC y los selectores DKIM indicados cuando se ejecuta de forma explícita. La recepción SMTP puede validar SPF, DKIM y DMARC; el envío SMTP directo firma con DKIM cuando se configura.
 
 Consulta los criterios separados de aceptación en [el plan de implementación](docs/IMPLEMENTATION_PLAN.md) y la [guía de staging SMTP](docs/SMTP_STAGING.md).
+
+Los permisos de claves, límites, borrado y retención, cifrado en reposo, entregas inciertas y verificación de webhooks están en [API.md](docs/API.md).
+
+## Capacidades
+
+| Capacidad | Estado |
+|---|---|
+| SMTP entrante/saliente, STARTTLS, DKIM, SPF, DMARC, DSN | Implementado; sin validar contra proveedores públicos |
+| Buzones, alias, hilos, drafts, plantillas, retención | Implementado (SQLite y PostgreSQL) |
+| Cifrado de cuerpos en reposo, claves con permisos, webhooks (loopback) | Implementado |
+| Adjuntos en la API, IMAP, envío autenticado (submission), ARC | No implementado |
+| Sincronización Gmail / Microsoft Graph / OAuth, Redis | No implementado (`provider-adapters` solo comprueba nombres de métodos) |
+| S3/R2 | `S3ObjectStore` independiente, no integrado en el motor |
+| Lista de supresión, anti-spam/anti-phishing | No implementado |
 
 ## Desarrollo
 

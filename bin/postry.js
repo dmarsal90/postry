@@ -48,6 +48,20 @@ try {
         next: 'Create the suggested mailbox and use local capture. .test domains stay inside this SQLite instance and need no DNS.',
         warning: 'Save this API key now; it is shown only once.' }, null, 2));
     } finally { await mail.close(); }
+  } else if (command === 'key') {
+    const [action] = args;
+    const scope = { tenantId: option('--tenant', 'local'), projectId: option('--project') };
+    const usage = 'Usage: postry key <create|rotate|revoke> --project ID [--tenant ID] [--key-id ID] [--name NAME] [--scopes read,send,manage] [--expires-at ISO]';
+    if (!['create', 'rotate', 'revoke'].includes(action) || !scope.projectId || (action !== 'create' && !option('--key-id'))) throw new Error(usage);
+    const mail = await createEngine();
+    try {
+      const result = action === 'create'
+        ? await mail.createApiKey({ ...scope, name: option('--name', 'cli'), scopes: option('--scopes')?.split(','), expiresAt: option('--expires-at') })
+        : action === 'rotate'
+          ? await mail.rotateApiKey({ ...scope, keyId: option('--key-id') })
+          : { revoked: await mail.revokeApiKey({ ...scope, keyId: option('--key-id') }) };
+      console.log(JSON.stringify(result, null, 2));
+    } finally { await mail.close(); }
   } else if (command === 'start') {
     const mail = await createEngine();
     let address;
@@ -67,7 +81,7 @@ try {
     process.once('SIGINT', shutdown);
     process.once('SIGTERM', shutdown);
   } else {
-    console.log('Usage: postry <init|doctor|domain-check|start|version> [domain] [--backend sqlite|postgres] [--data-dir PATH] [--port PORT] [--smtp-port PORT]');
+    console.log('Usage: postry <init|key|doctor|domain-check|start|version> [domain] [--backend sqlite|postgres] [--data-dir PATH] [--port PORT] [--smtp-port PORT]');
   }
 } catch (error) {
   console.error(error.message);
