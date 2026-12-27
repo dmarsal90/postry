@@ -1,0 +1,5 @@
+
+> postry@0.1.0 licenses:check
+> node scripts/license-audit.js --check
+
+License audit passed for 144 locked packages; notices match package-lock.json.

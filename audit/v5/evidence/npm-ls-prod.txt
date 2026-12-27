@@ -1,0 +1,40 @@
+postry@0.1.0 /mnt/datos/Proyectos/Postry
+├─┬ mailparser@3.15.12
+│ ├─┬ @zone-eu/mailsplit@5.4.33
+│ │ ├── libbase64@1.4.1
+│ │ ├── libmime@5.6.5 deduped
+│ │ └── libqp@3.0.2
+│ ├── he@1.2.0
+│ ├─┬ libmime@5.6.5
+│ │ ├── encoding-japanese@2.5.0
+│ │ ├─┬ iconv-lite@0.7.3
+│ │ │ └── safer-buffer@2.1.2
+│ │ ├── libbase64@1.4.1 deduped
+│ │ └── libqp@3.0.2 deduped
+│ ├─┬ linkify-it@6.1.2
+│ │ └── uc.micro@3.0.0
+│ ├── nodemailer@11.2.0
+│ ├── punycode.js@2.3.1
+│ └── tlds@1.261.0
+├─┬ pg@8.23.1
+│ ├── pg-cloudflare@1.4.1
+│ ├── pg-connection-string@2.14.1
+│ ├── UNMET OPTIONAL DEPENDENCY pg-native@>=3.0.1
+│ ├─┬ pg-pool@3.14.0
+│ │ └── pg@8.23.1 deduped
+│ ├── pg-protocol@1.16.1
+│ ├─┬ pg-types@2.2.0
+│ │ ├── pg-int8@1.0.1
+│ │ ├── postgres-array@2.0.0
+│ │ ├── postgres-bytea@1.0.1
+│ │ ├── postgres-date@1.0.7
+│ │ └─┬ postgres-interval@1.2.0
+│ │   └── xtend@4.0.2
+│ └─┬ pgpass@1.0.5
+│   └── split2@4.2.0
+├─┬ smtp-server@3.23.2
+│ ├── nodemailer@11.2.0 deduped
+│ └── punycode.js@2.3.1 deduped
+└─┬ tldts@7.6.10
+  └── tldts-core@7.6.10
+

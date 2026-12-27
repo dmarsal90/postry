@@ -1,0 +1,62 @@
+Clone found (javascript):
+ - src/postgres-store.js [444:19 - 450:199] (6 lines, 94 tokens)
+   src/postgres-store.js [381:22 - 386:221]
+
+Clone found (javascript):
+ - src/postgres-store.js [681:19 - 686:199] (5 lines, 94 tokens)
+   src/postgres-store.js [381:22 - 386:221]
+
+Clone found (javascript):
+ - src/postgres-store.js [739:21 - 744:220] (5 lines, 94 tokens)
+   src/postgres-store.js [381:22 - 386:221]
+
+Clone found (javascript):
+ - src/index.js [5:43 - 12:25] (7 lines, 150 tokens)
+   src/postgres-store.js [3:26 - 10:23]
+
+Clone found (javascript):
+ - src/index.js [168:205 - 176:9] (8 lines, 86 tokens)
+   src/postgres-store.js [281:113 - 289:10]
+
+Clone found (javascript):
+ - src/index.js [175:97 - 180:10] (5 lines, 80 tokens)
+   src/index.js [154:33 - 159:7]
+
+Clone found (javascript):
+ - src/index.js [256:17 - 265:4] (9 lines, 143 tokens)
+   src/postgres-store.js [117:64 - 126:8]
+
+Clone found (javascript):
+ - src/index.js [375:143 - 382:78] (7 lines, 126 tokens)
+   src/postgres-store.js [249:72 - 256:81]
+
+Clone found (javascript):
+ - src/index.js [447:80 - 452:70] (5 lines, 79 tokens)
+   src/index.js [408:153 - 413:78]
+
+Clone found (javascript):
+ - src/index.js [963:13 - 970:63] (7 lines, 124 tokens)
+   src/index.js [422:16 - 428:167]
+
+Clone found (javascript):
+ - src/index.js [1028:42 - 1034:10] (6 lines, 112 tokens)
+   src/index.js [422:25 - 428:11]
+
+Clone found (javascript):
+ - src/index.js [1048:15 - 1054:166] (6 lines, 124 tokens)
+   src/index.js [422:16 - 428:167]
+
+┌────────────┬────────────────┬─────────────┬──────────────┬──────────────┬──────────────────┬───────────────────┐
+│ Format     │ Files analyzed │ Total lines │ Total tokens │ Clones found │ Duplicated lines │ Duplicated tokens │
+├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤
+│ javascript │ 23             │ 4500        │ 71352        │ 12           │ 76 (1.69%)       │ 1306 (1.83%)      │
+├────────────┼────────────────┼─────────────┼──────────────┼──────────────┼──────────────────┼───────────────────┤
+│ Total:     │ 23             │ 4500        │ 71352        │ 12           │ 76 (1.69%)       │ 1306 (1.83%)      │
+└────────────┴────────────────┴─────────────┴──────────────┴──────────────┴──────────────────┴───────────────────┘
+Found 12 clones.
+JSON report saved to /tmp/claude-1000/s/503941984873/scratchpad/v5/jscpd/jscpd-report.json
+time: 702.237ms
+
+💡 Auto-refactor with AI: npx skills add kucherenko/jscpd
+🎩 New: Gangsta Agents — discipline your AI coding → gangsta.page
+💖 Support jscpd project → https://opencollective.com/jscpd
