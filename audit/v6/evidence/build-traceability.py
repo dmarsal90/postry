@@ -21,7 +21,7 @@ M10|Dashboard opcional|P|buzones y cola de solo lectura
 M11|Modo local/sandbox|V|suite y clean-install
 M12|Modo native (MX directo y recepción pública)|P|existe vía `smtpTransport`/`allowPublicSmtp`; sin `mode`; sin infraestructura real
 M13|Modo connected (Gmail, Graph, SMTP/IMAP)|N|`Postry.create` rechaza otro modo
-M14|SMTP saliente por relé externo autenticado|V|V6 verification.audit (nueva prueba)
+M14|SMTP saliente por relé externo autenticado|V|v6 verification.audit
 M15|Modo hybrid con políticas de enrutamiento|N|transporte único por proceso
 M16|Configuración `mode/database/queue/storage` con esquema validado|N|opciones sueltas; sin drivers
 M17|`.env.example` y precedencia documentada|N|no existe
@@ -34,7 +34,7 @@ M23|S3/R2/MinIO opcional|P|S3ObjectStore suelto, no conectado; solo fixture
 ''')
 section('§4 Arquitectura y datos', '''
 A01|Hexagonal/DDD: dominio independiente|P|rules/access puros; fachadas mezclan aplicación y SQL
-A02|TypeScript estricto|N|JavaScript con JSDoc, strict false
+A02|TypeScript estricto|P|7 módulos en strict (ADR 0002); el resto en JavaScript con checkJs
 A03|Repositorios/puertos para ambos motores|P|solo puerto MailStore de grano grueso
 A04|Contratos MailTransport, MailReceiver, MailboxSync, *Repository, JobQueue, BlobStorage, SecretStore, AuditSink|N|-
 A05|Framework HTTP (Hono) y esquemas (Zod) o equivalente|P|node:http y validación manual

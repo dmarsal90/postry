@@ -1,0 +1,10 @@
+tarball sha256 9f2cfbf1d81c10386fc09290a64b06b5fbfb4d5f7d3cb454eafa113f70bcb3b8
+v22.24.0
+ok - every export resolves from the installed package
+ok - README quickstart, verbatim
+ok - CLI version, doctor and init
+ok - CLI start, dashboard and packaged SDK example
+ok - SMTP receive into a mailbox
+ok - SMTP send to a local peer through the worker
+clean install: all checks passed
+exit 0

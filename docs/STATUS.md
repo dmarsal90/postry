@@ -6,6 +6,12 @@ Actualizado: 2026-12-27
 
 `NOT_READY`. Remediación interna V5 en la rama `fix/internal-remediation-v5`, sin merge, push, despliegue ni publicación. Pendiente: licencia, revisión humana independiente, CI remoto con CodeQL, SMTP público, entregabilidad y proveedores. Detalle en [`audit/v5/RELEASE_VERDICT.md`](../audit/v5/RELEASE_VERDICT.md).
 
+## V6 en curso (rama `feat/postry-product-completion-v6`)
+
+Plan aprobado: [`audit/v6/PLAN.md`](../audit/v6/PLAN.md). Fase A cerrada (V6-001). Fase B empezada: `access`, `domain-verification`, `dsn`, `mime`, `rules`, `vault` y `webhook` en TypeScript estricto. Fases C–G sin empezar.
+
+Gate en este punto (Node 22 y 24 con PostgreSQL 17.12): producto 43/0, V1 34/3, V2 49/2, V3 163/0, V5 49/0, V6 14/0; `npm run check` correcto; instalación limpia del tarball correcta. Los 5 fallos son los históricos.
+
 ## Gate V5 ejecutado
 
 | Comando | Resultado |
