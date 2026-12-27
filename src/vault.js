@@ -4,6 +4,9 @@ import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:
 
 const PREFIX = '\u0001pe1:';
 const CONTEXT_PREFIX = '\u0001pe2:';
+// Without a key, content that looks sealed (anyone can mail us those bytes) is stored behind this marker.
+const LITERAL_PREFIX = '\u0001p00:';
+const looksStored = (text) => [PREFIX, CONTEXT_PREFIX, LITERAL_PREFIX].some((prefix) => text.startsWith(prefix));
 
 export function createVault(encryption) {
   let config = null;
@@ -47,13 +50,24 @@ export function createVault(encryption) {
   return {
     use,
     get enabled() { return config !== null; },
-    seal: (text, context) => (config ? encrypt(Buffer.from(text, 'utf8'), context) : text),
-    sealBytes: (bytes, context) => (config ? Buffer.from(encrypt(bytes, context), 'latin1') : bytes),
-    open: (value, context) => (typeof value === 'string' && (value.startsWith(PREFIX) || value.startsWith(CONTEXT_PREFIX)) ? decrypt(value, context).toString('utf8') : value),
+    seal: (text, context) => {
+      if (config) return encrypt(Buffer.from(text, 'utf8'), context);
+      return looksStored(text) ? `${LITERAL_PREFIX}${text}` : text;
+    },
+    sealBytes: (bytes, context) => {
+      if (config) return Buffer.from(encrypt(bytes, context), 'latin1');
+      return looksStored(bytes.subarray(0, 8).toString('latin1')) ? Buffer.concat([Buffer.from(LITERAL_PREFIX, 'latin1'), bytes]) : bytes;
+    },
+    open: (value, context) => {
+      if (typeof value !== 'string') return value;
+      if (value.startsWith(LITERAL_PREFIX)) return value.slice(LITERAL_PREFIX.length);
+      return value.startsWith(PREFIX) || value.startsWith(CONTEXT_PREFIX) ? decrypt(value, context).toString('utf8') : value;
+    },
     openBytes: (value, context) => {
       const bytes = Buffer.from(value);
-      const sealed = bytes.toString('latin1');
-      return sealed.startsWith(PREFIX) || sealed.startsWith(CONTEXT_PREFIX) ? decrypt(sealed, context) : bytes;
+      const stored = bytes.toString('latin1');
+      if (stored.startsWith(LITERAL_PREFIX)) return bytes.subarray(LITERAL_PREFIX.length);
+      return stored.startsWith(PREFIX) || stored.startsWith(CONTEXT_PREFIX) ? decrypt(stored, context) : bytes;
     },
     // True when a stored value must be rewritten to use the active key.
     stale: (value) => {

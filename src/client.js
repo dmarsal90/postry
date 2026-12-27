@@ -1,4 +1,4 @@
-const page = (limit, before) => new URLSearchParams({ limit, ...(before ? { before } : {}) });
+const page = (limit, before, beforeId) => new URLSearchParams({ limit, ...(before ? { before } : {}), ...(beforeId ? { beforeId } : {}) });
 
 export class PostryClient {
   constructor({ baseUrl = 'http://127.0.0.1:3000', apiKey, fetchImpl = fetch, timeoutMs = 10_000 } = {}) {
@@ -51,8 +51,8 @@ export class PostryClient {
     return this.#request('/api/v1/domains');
   }
 
-  listMessages({ limit = 50, before } = {}) {
-    return this.#request(`/api/v1/messages?${page(limit, before)}`);
+  listMessages({ limit = 50, before, beforeId } = {}) {
+    return this.#request(`/api/v1/messages?${page(limit, before, beforeId)}`);
   }
 
   createMailbox(address) {
@@ -63,8 +63,8 @@ export class PostryClient {
     });
   }
 
-  listMailboxes({ limit = 50, before } = {}) {
-    return this.#request(`/api/v1/mailboxes?${page(limit, before)}`);
+  listMailboxes({ limit = 50, before, beforeId } = {}) {
+    return this.#request(`/api/v1/mailboxes?${page(limit, before, beforeId)}`);
   }
 
   createMailboxAlias(mailboxId, address) {
@@ -73,8 +73,8 @@ export class PostryClient {
     });
   }
 
-  listMailboxMessages(mailboxId, { limit = 50, before } = {}) {
-    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?${page(limit, before)}`);
+  listMailboxMessages(mailboxId, { limit = 50, before, beforeId } = {}) {
+    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?${page(limit, before, beforeId)}`);
   }
 
   listThreads(mailboxId, { limit = 50 } = {}) {
@@ -85,8 +85,8 @@ export class PostryClient {
     return this.#request('/api/v1/drafts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(draft) });
   }
 
-  listDrafts({ limit = 50, before } = {}) {
-    return this.#request(`/api/v1/drafts?${page(limit, before)}`);
+  listDrafts({ limit = 50, before, beforeId } = {}) {
+    return this.#request(`/api/v1/drafts?${page(limit, before, beforeId)}`);
   }
 
   sendDraft(id, { idempotencyKey } = {}) {
@@ -109,8 +109,8 @@ export class PostryClient {
     return this.#request('/api/v1/queue');
   }
 
-  listEvents({ limit = 50, before } = {}) {
-    return this.#request(`/api/v1/events?${page(limit, before)}`);
+  listEvents({ limit = 50, before, beforeId } = {}) {
+    return this.#request(`/api/v1/events?${page(limit, before, beforeId)}`);
   }
 
   #delete(kind, id) {

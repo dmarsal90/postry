@@ -38,6 +38,25 @@ export function finalStatus({ accepted, bounced, uncertain }) {
   return 'accepted_by_smtp';
 }
 
+export const DSN_OUTCOMES = {
+  failed: { event: 'delivery.bounced', recipient: 'bounced' },
+  delayed: { event: 'delivery.delayed', recipient: null },
+  delivered: { event: 'delivery.confirmed_by_dsn', recipient: 'delivered_to_remote' },
+};
+
+export function recipientCounts(rows) {
+  const by = Object.fromEntries(rows.map((row) => [row.status, Number(row.count)]));
+  return { queued: by.queued ?? 0, accepted: (by.accepted ?? 0) + (by.delivered_to_remote ?? 0), bounced: by.bounced ?? 0,
+    uncertain: by.delivery_uncertain ?? 0, sending: by.sending ?? 0 };
+}
+
+// Message status after a delivery report changed one recipient; null keeps the current one.
+export function statusAfterReport(action, rows) {
+  if (action === 'failed') return recipientCounts(rows).accepted ? 'partial_bounce' : 'bounced';
+  if (action === 'delivered' && rows.every((row) => ['delivered_to_remote', 'bounced'].includes(row.status))) return 'delivered_to_remote';
+  return null;
+}
+
 // markSending runs just before the bytes leave; markAccepted as soon as a peer confirms.
 export async function attemptDelivery({ transport, message, messageId, reference, recipients, markSending, markAccepted }) {
   const accepted = [];
