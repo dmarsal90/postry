@@ -8,9 +8,11 @@ Actualizado: 2026-12-27
 
 ## V6 en curso (rama `feat/postry-product-completion-v6`)
 
-Plan aprobado: [`audit/v6/PLAN.md`](../audit/v6/PLAN.md). Fase A cerrada (V6-001). Fase B empezada: `access`, `domain-verification`, `dsn`, `mime`, `rules`, `vault` y `webhook` en TypeScript estricto. Fases C–G sin empezar.
+Plan aprobado: [`audit/v6/PLAN.md`](../audit/v6/PLAN.md). Fase A cerrada (V6-001). Fase B empezada: `access`, `domain-verification`, `dsn`, `mime`, `rules`, `vault`, `webhook`, `smtp-transport` y `delivery` en TypeScript estricto. Fases C–G sin empezar.
 
 Gate en este punto (Node 22 y 24 con PostgreSQL 17.12): producto 43/0, V1 34/3, V2 49/2, V3 163/0, V5 49/0, V6 14/0; `npm run check` correcto; instalación limpia del tarball correcta. Los 5 fallos son los históricos.
+
+Mutaciones tras convertir el transporte: 47 de V5 detectadas, 1 superviviente equivalente (`smtp-uncertain-to-next-mx`); las 4 que ya no encajan con el JavaScript generado se repiten en `audit/v6/evidence/mutate-generated.mjs`, todas detectadas.
 
 ## Gate V5 ejecutado
 

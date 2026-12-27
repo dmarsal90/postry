@@ -1,9 +1,10 @@
 # Avisos ESLint nuevos en V6
 
-Base: los 96 clasificados en `audit/v5/ESLINT_SECURITY_REVIEW.md`. Salida completa: `evidence/eslint.json` (105 avisos, 0 errores).
+Base: los 96 clasificados en `audit/v5/ESLINT_SECURITY_REVIEW.md`. Salida completa: `evidence/eslint.json` (108 avisos, 0 errores).
 
 | Ubicación | Avisos | Clasificación | Evidencia |
 |---|---|---|---|
+| `src/vault.js` `encrypt` (desde la migración a TypeScript) | 1 × object-injection | FALSE_POSITIVE_WITH_EVIDENCE | `activeKey` se valida con `Object.hasOwn(keys, activeKey)` al configurar el cifrado |
 | `src/vault.js` `markLookalikes` | 6 × object-injection | FALSE_POSITIVE_WITH_EVIDENCE | `column` sale de la constante `SEALED_COLUMNS`; los valores de la fila solo se comparan, no se usan como clave |
 | `audit/v6/tests/verification.audit.mjs` | 2 × non-literal-fs-filename | FALSE_POSITIVE_WITH_EVIDENCE | Certificado y clave en un directorio temporal creado por la prueba |
-| `audit/v6/tests/build.audit.mjs` | 1 × non-literal-fs-filename | FALSE_POSITIVE_WITH_EVIDENCE | Nombres devueltos por `readdirSync` sobre `src/` y un directorio temporal propio |
+| `audit/v6/tests/build.audit.mjs` | 3 × non-literal-fs-filename | FALSE_POSITIVE_WITH_EVIDENCE | Nombres devueltos por `readdirSync` sobre `src/` y un directorio temporal propio |
