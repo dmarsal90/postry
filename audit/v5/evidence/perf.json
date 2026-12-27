@@ -1,0 +1,14 @@
+{
+  "messages": 1000,
+  "node": "v22.24.0",
+  "cpu": "AMD Ryzen 5 5500U with Radeon Graphics",
+  "cores": 12,
+  "sqlite": {
+    "sendPerSecond": 1903,
+    "processPerSecond": 1478
+  },
+  "postgres": {
+    "sendPerSecond": 312,
+    "processPerSecond": 185
+  }
+}
