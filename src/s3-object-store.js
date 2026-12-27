@@ -22,14 +22,19 @@ function signingKey(secret, date, region) {
   return hmac(serviceKey, 'aws4_request');
 }
 
+function parseEndpoint(endpoint) {
+  let url;
+  try { url = new URL(endpoint); } catch { throw new TypeError('endpoint must be a valid URL'); }
+  const loopback = ['127.0.0.1', '::1', 'localhost'].includes(url.hostname);
+  if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) throw new TypeError('S3 endpoint must use HTTPS except for loopback tests');
+  if (url.username || url.password || url.search || url.hash) throw new TypeError('endpoint must not contain credentials, query, or fragment');
+  return url;
+}
+
 export class S3ObjectStore {
   /** @param {{ endpoint?: string, region?: string, bucket?: string, accessKeyId?: string, secretAccessKey?: string, fetchImpl?: typeof fetch, clock?: () => Date }} [options] */
   constructor({ endpoint, region = 'us-east-1', bucket, accessKeyId, secretAccessKey, fetchImpl = fetch, clock = () => new Date() } = {}) {
-    let url;
-    try { url = new URL(endpoint); } catch { throw new TypeError('endpoint must be a valid URL'); }
-    const loopback = ['127.0.0.1', '::1', 'localhost'].includes(url.hostname);
-    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && loopback)) throw new TypeError('S3 endpoint must use HTTPS except for loopback tests');
-    if (url.username || url.password || url.search || url.hash) throw new TypeError('endpoint must not contain credentials, query, or fragment');
+    const url = parseEndpoint(endpoint);
     if (typeof region !== 'string' || !/^[a-z0-9-]{1,40}$/.test(region)) throw new TypeError('region is invalid');
     if (typeof bucket !== 'string' || !/^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$/.test(bucket)) throw new TypeError('bucket is invalid');
     if (typeof accessKeyId !== 'string' || !accessKeyId || typeof secretAccessKey !== 'string' || !secretAccessKey) throw new TypeError('S3 credentials are required');

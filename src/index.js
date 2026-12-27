@@ -629,6 +629,21 @@ export class Postry {
     return { id, status: 'queued', duplicate: false };
   }
 
+  // Leases that expired on the last attempt belong to jobs that keep killing their worker. Runs inside the caller's transaction.
+  #failDeadLeases(current) {
+    const maxAttempts = this.smtpTransport?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
+    for (const dead of this.db.prepare("SELECT id,tenant_id,project_id,message_id FROM jobs WHERE status='processing' AND lease_expires_at<=? AND attempts>=?").all(current, maxAttempts)) {
+      this.db.prepare("UPDATE jobs SET status='failed',last_error_code='lease_expired',lease_owner=NULL,lease_expires_at=NULL,completed_at=? WHERE id=?").run(current, dead.id);
+      // Anything that was mid-transmission may have been delivered.
+      this.db.prepare(`UPDATE messages SET status=CASE WHEN EXISTS (SELECT 1 FROM delivery_recipients r WHERE r.message_id=messages.id
+        AND r.status IN ('sending','delivery_uncertain')) THEN 'delivery_uncertain' ELSE 'failed' END WHERE id=?`).run(dead.message_id);
+      this.db.prepare("UPDATE delivery_recipients SET status='delivery_uncertain' WHERE message_id=? AND status='sending'").run(dead.message_id);
+      const { status } = this.db.prepare('SELECT status FROM messages WHERE id=?').get(dead.message_id);
+      this.#recordEvent({ tenantId: dead.tenant_id, projectId: dead.project_id, messageId: dead.message_id,
+        type: `message.${status}`, data: { messageId: dead.message_id, status, code: 'lease_expired' } });
+    }
+  }
+
   claimJob({ workerId = randomUUID(), leaseMs = 30_000 } = {}) {
     this.#assertOpen();
     if (typeof workerId !== 'string' || !workerId || workerId.length > 200) throw badRequest('workerId is invalid');
@@ -637,18 +652,7 @@ export class Postry {
     const expiresAt = new Date(Date.now() + leaseMs).toISOString();
     this.db.exec('BEGIN IMMEDIATE');
     try {
-      // Leases that expired on the last attempt belong to jobs that keep killing their worker.
-      const maxAttempts = this.smtpTransport?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
-      for (const dead of this.db.prepare("SELECT id,tenant_id,project_id,message_id FROM jobs WHERE status='processing' AND lease_expires_at<=? AND attempts>=?").all(current, maxAttempts)) {
-        this.db.prepare("UPDATE jobs SET status='failed',last_error_code='lease_expired',lease_owner=NULL,lease_expires_at=NULL,completed_at=? WHERE id=?").run(current, dead.id);
-        // Anything that was mid-transmission may have been delivered.
-        this.db.prepare(`UPDATE messages SET status=CASE WHEN EXISTS (SELECT 1 FROM delivery_recipients r WHERE r.message_id=messages.id
-          AND r.status IN ('sending','delivery_uncertain')) THEN 'delivery_uncertain' ELSE 'failed' END WHERE id=?`).run(dead.message_id);
-        this.db.prepare("UPDATE delivery_recipients SET status='delivery_uncertain' WHERE message_id=? AND status='sending'").run(dead.message_id);
-        const { status } = this.db.prepare('SELECT status FROM messages WHERE id=?').get(dead.message_id);
-        this.#recordEvent({ tenantId: dead.tenant_id, projectId: dead.project_id, messageId: dead.message_id,
-          type: `message.${status}`, data: { messageId: dead.message_id, status, code: 'lease_expired' } });
-      }
+      this.#failDeadLeases(current);
       const queued = this.db.prepare(`SELECT id,tenant_id,project_id,message_id,attempts,created_at FROM jobs
         WHERE status='queued' AND available_at<=? ORDER BY created_at,id LIMIT 1`).get(current);
       const expired = this.db.prepare(`SELECT id,tenant_id,project_id,message_id,attempts,created_at FROM jobs

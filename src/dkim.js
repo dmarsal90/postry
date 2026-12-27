@@ -124,6 +124,52 @@ export function createDkimSigner({ domain, selector, privateKey, headers = ['fro
 
 const MAX_SIGNATURES = 5;
 
+const canonicalizationOf = (tags) => {
+  const [headerMode, bodyMode = 'simple'] = (tags.c ?? 'simple/simple').toLowerCase().split('/');
+  return [headerMode, bodyMode];
+};
+
+// Everything that can be decided from the signature header alone.
+function tagRejection(tags, headerNames) {
+  if (!tags || tags.v !== '1' || tags.a !== 'rsa-sha256' || !tags.d || !tags.s || !tags.bh || !tags.b || !headerNames.includes('from')) return 'unsupported_signature';
+  const [headerMode, bodyMode] = canonicalizationOf(tags);
+  if (!['simple', 'relaxed'].includes(headerMode) || !['simple', 'relaxed'].includes(bodyMode)) return 'unsupported_signature';
+  if (tags.x !== undefined && !(/^\d{1,12}$/.test(tags.x) && Number(tags.x) * 1000 > Date.now())) return 'signature_expired';
+  if (tags.i !== undefined) {
+    const identity = tags.i.slice(tags.i.lastIndexOf('@') + 1).toLowerCase();
+    if (identity !== tags.d.toLowerCase() && !identity.endsWith(`.${tags.d.toLowerCase()}`)) return 'identity_outside_domain';
+  }
+  return null;
+}
+
+async function checkSignature(signature, { headers, bodyHash, resolveTxt }) {
+  const tags = tagsOf(signature.value);
+  const fail = (reason) => ({ status: 'fail', reason, domain: tags?.d, selector: tags?.s });
+  const headerNames = tags?.h?.toLowerCase().split(':').map((name) => name.trim()).filter(Boolean) ?? [];
+  const rejection = tagRejection(tags, headerNames);
+  if (rejection) return fail(rejection);
+  const [headerMode, bodyMode] = canonicalizationOf(tags);
+  if (bodyHash(bodyMode) !== tags.bh.replace(/\s/g, '')) return fail('body_hash_mismatch');
+  let txt;
+  try { txt = await resolveTxt(`${tags.s}._domainkey.${tags.d}`); }
+  catch (error) { return { status: 'temperror', reason: error.code ?? 'DNS_LOOKUP_FAILED', domain: tags.d, selector: tags.s }; }
+  const records = txt.map((parts) => Array.isArray(parts) ? parts.join('') : String(parts)).filter((value) => /^(?:v=DKIM1\s*(?:;|$)|(?![\s\S]*\bv=)[\s\S]*\bp=)/i.test(value));
+  if (records.length !== 1) return fail(records.length ? 'multiple_key_records' : 'key_not_found');
+  const keyTags = tagsOf(records[0]);
+  if (!keyTags?.p) return fail('key_revoked_or_missing');
+  if ((keyTags.k ?? 'rsa').toLowerCase() !== 'rsa' || (keyTags.h && !keyTags.h.toLowerCase().split(':').map((name) => name.trim()).includes('sha256'))) return fail('weak_or_unsupported_key');
+  try {
+    const key = createPublicKey({ key: Buffer.from(keyTags.p, 'base64'), format: 'der', type: 'spki' });
+    // RFC 8301: verifiers must not accept RSA keys below 1024 bits.
+    if (key.asymmetricKeyType !== 'rsa' || key.asymmetricKeyDetails.modulusLength < 1024) return fail('weak_or_unsupported_key');
+    const selected = selectHeaders(headers, headerNames, signature);
+    const verifier = createVerify('RSA-SHA256');
+    verifier.update(Buffer.concat([...selected.map((header) => canonicalHeader(header, headerMode)), canonicalHeader(signature, headerMode, true)]));
+    if (verifier.verify(key, tags.b.replace(/\s/g, ''), 'base64')) return { status: 'pass', reason: null, domain: tags.d, selector: tags.s };
+    return fail('signature_mismatch');
+  } catch { return fail('invalid_key_or_signature'); }
+}
+
 export async function verifyDkim(raw, { resolveTxt = dnsResolveTxt } = {}) {
   const { headers, body } = splitMessage(raw);
   const signatures = headers.filter((header) => header.name.toLowerCase() === 'dkim-signature');
@@ -136,39 +182,8 @@ export async function verifyDkim(raw, { resolveTxt = dnsResolveTxt } = {}) {
   };
   let last = { status: 'fail', reason: 'unsupported_signature' };
   for (const signature of signatures.slice(0, MAX_SIGNATURES)) {
-    const tags = tagsOf(signature.value);
-    const fail = (reason) => ({ status: 'fail', reason, domain: tags?.d, selector: tags?.s });
-    const headerNames = tags?.h?.toLowerCase().split(':').map((name) => name.trim()).filter(Boolean) ?? [];
-    if (!tags || tags.v !== '1' || tags.a !== 'rsa-sha256' || !tags.d || !tags.s || !tags.bh || !tags.b || !headerNames.includes('from')) { last = fail('unsupported_signature'); continue; }
-    const [headerMode, bodyMode = 'simple'] = (tags.c ?? 'simple/simple').toLowerCase().split('/');
-    if (!['simple', 'relaxed'].includes(headerMode) || !['simple', 'relaxed'].includes(bodyMode)) { last = fail('unsupported_signature'); continue; }
-    if (tags.x !== undefined && !(/^\d{1,12}$/.test(tags.x) && Number(tags.x) * 1000 > Date.now())) { last = fail('signature_expired'); continue; }
-    if (tags.i !== undefined) {
-      const identity = tags.i.slice(tags.i.lastIndexOf('@') + 1).toLowerCase();
-      if (identity !== tags.d.toLowerCase() && !identity.endsWith(`.${tags.d.toLowerCase()}`)) { last = fail('identity_outside_domain'); continue; }
-    }
-    if (bodyHash(bodyMode) !== tags.bh.replace(/\s/g, '')) { last = fail('body_hash_mismatch'); continue; }
-    let txt;
-    try { txt = await resolveTxt(`${tags.s}._domainkey.${tags.d}`); }
-    catch (error) {
-      last = { status: 'temperror', reason: error.code ?? 'DNS_LOOKUP_FAILED', domain: tags.d, selector: tags.s };
-      continue;
-    }
-    const records = txt.map((parts) => Array.isArray(parts) ? parts.join('') : String(parts)).filter((value) => /^(?:v=DKIM1\s*(?:;|$)|(?![\s\S]*\bv=)[\s\S]*\bp=)/i.test(value));
-    if (records.length !== 1) { last = fail(records.length ? 'multiple_key_records' : 'key_not_found'); continue; }
-    const keyTags = tagsOf(records[0]);
-    if (!keyTags?.p) { last = fail('key_revoked_or_missing'); continue; }
-    if ((keyTags.k ?? 'rsa').toLowerCase() !== 'rsa' || (keyTags.h && !keyTags.h.toLowerCase().split(':').map((name) => name.trim()).includes('sha256'))) { last = fail('weak_or_unsupported_key'); continue; }
-    try {
-      const key = createPublicKey({ key: Buffer.from(keyTags.p, 'base64'), format: 'der', type: 'spki' });
-      // RFC 8301: verifiers must not accept RSA keys below 1024 bits.
-      if (key.asymmetricKeyType !== 'rsa' || key.asymmetricKeyDetails.modulusLength < 1024) { last = fail('weak_or_unsupported_key'); continue; }
-      const selected = selectHeaders(headers, headerNames, signature);
-      const verifier = createVerify('RSA-SHA256');
-      verifier.update(Buffer.concat([...selected.map((header) => canonicalHeader(header, headerMode)), canonicalHeader(signature, headerMode, true)]));
-      if (verifier.verify(key, tags.b.replace(/\s/g, ''), 'base64')) return { status: 'pass', reason: null, domain: tags.d, selector: tags.s };
-      last = fail('signature_mismatch');
-    } catch { last = fail('invalid_key_or_signature'); }
+    last = await checkSignature(signature, { headers, bodyHash, resolveTxt });
+    if (last.status === 'pass') break;
   }
   return last;
 }

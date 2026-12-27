@@ -17,6 +17,10 @@ const timestamp = () => new Date().toISOString();
 const keyDigest = (secret) => createHash('sha256').update(secret).digest('hex');
 // Raised whenever migrate() changes the schema.
 const SCHEMA_VERSION = 7;
+function assertInteger(name, value, min, max) {
+  if (!Number.isInteger(value) || value < min || value > max) throw new RangeError(`${name} must be from ${min} to ${max}`);
+}
+
 export class PostgresStore {
   /** @type {Buffer | undefined} */
   dsnSecret;
@@ -24,9 +28,9 @@ export class PostgresStore {
   /** @param {import('../types/postgres-store.js').PostgresStoreOptions} [options] */
   constructor({ connectionString, pool, maxPendingJobs = 1000, maxAttempts = DEFAULT_MAX_ATTEMPTS, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = DEFAULT_RETRY_WINDOW_MS, limits, encryption, webhook = null } = {}) {
     if (!pool && (typeof connectionString !== 'string' || !connectionString)) throw new TypeError('connectionString or pool is required');
-    if (!Number.isInteger(maxPendingJobs) || maxPendingJobs < 1 || maxPendingJobs > 100_000) throw new RangeError('maxPendingJobs must be from 1 to 100000');
-    if (!Number.isInteger(maxAttempts) || maxAttempts < 1 || maxAttempts > 100) throw new RangeError('maxAttempts must be from 1 to 100');
-    if (!Number.isInteger(retryWindowMs) || retryWindowMs < 60_000 || retryWindowMs > 30 * 24 * 60 * 60 * 1000) throw new RangeError('retryWindowMs must be from 60000 to 2592000000');
+    assertInteger('maxPendingJobs', maxPendingJobs, 1, 100_000);
+    assertInteger('maxAttempts', maxAttempts, 1, 100);
+    assertInteger('retryWindowMs', retryWindowMs, 60_000, 30 * 24 * 60 * 60 * 1000);
     this.pool = pool ?? new Pool({ connectionString, max: 10, application_name: 'postry-store' });
     this.ownsPool = !pool;
     this.onPoolError = () => {};
@@ -538,34 +542,29 @@ export class PostgresStore {
   }
 
   /** @param {any} input */
-  async storeInbound({ tenantId, projectId, mailboxId, envelopeFrom = null, subject = '', text = '', html = '', rawMime, status = 'accepted', authResults = {}, messageId = null, inReplyTo = null, references = [], recipient, _client = null }) {
-    if (typeof tenantId !== 'string' || !tenantId || typeof projectId !== 'string' || !projectId) throw httpError('tenantId and projectId are required');
-    if (!Buffer.isBuffer(rawMime)) throw httpError('rawMime must be a Buffer');
+  async storeInbound({ _client = null, ...input }) {
+    if (typeof input.tenantId !== 'string' || !input.tenantId || typeof input.projectId !== 'string' || !input.projectId) throw httpError('tenantId and projectId are required');
+    if (!Buffer.isBuffer(input.rawMime)) throw httpError('rawMime must be a Buffer');
+    return _client ? this.#insertInbound(_client, input) : this.#transaction((client) => this.#insertInbound(client, input));
+  }
+
+  async #insertInbound(client, { tenantId, projectId, mailboxId, envelopeFrom = null, subject = '', text = '', html = '', rawMime, status = 'accepted', authResults = {}, messageId = null, inReplyTo = null, references = [], recipient }) {
     const id = randomUUID();
     const eventId = randomUUID();
-    const ownsClient = !_client;
-    const client = _client ?? await this.pool.connect();
-    try {
-      if (ownsClient) await client.query('BEGIN');
-      const inserted = await client.query(`INSERT INTO postry_inbound_messages(id,tenant_id,project_id,mailbox_id,envelope_from,subject,text_body,html_body,
-        raw_mime,status,auth_results,message_id_header,in_reply_to,references_json)
-        SELECT $1,$2,$3,id,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13::jsonb FROM postry_mailboxes
-        WHERE id=$14 AND tenant_id=$2 AND project_id=$3 RETURNING id`,
-      [id, tenantId, projectId, envelopeFrom, subject,
-        this.vault.seal(text, encryptionContext('inbound_messages', id, 'text_body', tenantId, projectId)),
-        this.vault.seal(html, encryptionContext('inbound_messages', id, 'html_body', tenantId, projectId)),
-        this.vault.sealBytes(rawMime, encryptionContext('inbound_messages', id, 'raw_mime', tenantId, projectId)), status, JSON.stringify(authResults), messageId, inReplyTo,
-        JSON.stringify(references), mailboxId]);
-      if (!inserted.rowCount) throw httpError('mailbox not found', 404);
-      const payload = { id: eventId, type: 'inbound.received', createdAt: timestamp(), data: { mailboxId, status, ...(recipient ? { recipient, authResults } : {}) } };
-      await client.query('INSERT INTO postry_events(id,tenant_id,project_id,event_type,payload) VALUES($1,$2,$3,$4,$5::jsonb)',
-        [eventId, tenantId, projectId, 'inbound.received', JSON.stringify(payload)]);
-      if (ownsClient) await client.query('COMMIT');
-      return { id, mailboxId, status };
-    } catch (error) {
-      if (ownsClient) await client.query('ROLLBACK');
-      throw error;
-    } finally { if (ownsClient) client.release(); }
+    const inserted = await client.query(`INSERT INTO postry_inbound_messages(id,tenant_id,project_id,mailbox_id,envelope_from,subject,text_body,html_body,
+      raw_mime,status,auth_results,message_id_header,in_reply_to,references_json)
+      SELECT $1,$2,$3,id,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13::jsonb FROM postry_mailboxes
+      WHERE id=$14 AND tenant_id=$2 AND project_id=$3 RETURNING id`,
+    [id, tenantId, projectId, envelopeFrom, subject,
+      this.vault.seal(text, encryptionContext('inbound_messages', id, 'text_body', tenantId, projectId)),
+      this.vault.seal(html, encryptionContext('inbound_messages', id, 'html_body', tenantId, projectId)),
+      this.vault.sealBytes(rawMime, encryptionContext('inbound_messages', id, 'raw_mime', tenantId, projectId)), status, JSON.stringify(authResults), messageId, inReplyTo,
+      JSON.stringify(references), mailboxId]);
+    if (!inserted.rowCount) throw httpError('mailbox not found', 404);
+    const payload = { id: eventId, type: 'inbound.received', createdAt: timestamp(), data: { mailboxId, status, ...(recipient ? { recipient, authResults } : {}) } };
+    await client.query('INSERT INTO postry_events(id,tenant_id,project_id,event_type,payload) VALUES($1,$2,$3,$4,$5::jsonb)',
+      [eventId, tenantId, projectId, 'inbound.received', JSON.stringify(payload)]);
+    return { id, mailboxId, status };
   }
 
   /** @param {Partial<import('../types/common.js').SmtpListenOptions>} input */
