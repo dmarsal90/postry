@@ -83,10 +83,13 @@ function expect(lines, accepted) {
   return lines;
 }
 
+// SNI must be a host name, never an address literal.
+const defaultServername = (host) => (isIP(host) ? undefined : host);
+
 async function connectSocket(options, useTls) {
   const { host, port, timeoutMs, rejectUnauthorized, servername, ca } = options;
   const socket = useTls
-    ? connectTls({ host, port, timeout: timeoutMs, rejectUnauthorized, servername: servername ?? (host.includes(':') || /^\d+(?:\.\d+){3}$/.test(host) ? undefined : host), ca })
+    ? connectTls({ host, port, timeout: timeoutMs, rejectUnauthorized, servername: servername ?? defaultServername(host), ca })
     : connectNet({ host, port, timeout: timeoutMs });
   socket.setTimeout(timeoutMs, () => socket.destroy(Object.assign(new Error('SMTP connection timed out'), { code: 'ETIMEDOUT', retryable: true })));
   await new Promise((resolve, reject) => {
@@ -148,9 +151,8 @@ const offers = (capabilities, pattern) => capabilities.some((line) => pattern.te
 const smtpFailure = (message, code, details = {}) => Object.assign(new Error(message), { code, ...details });
 
 function upgradeToTls(socket, { host, timeoutMs, rejectUnauthorized, servername, ca }) {
-  const fallbackName = host.includes(':') || /^\d+(?:\.\d+){3}$/.test(host) ? undefined : host;
   return new Promise((resolve, reject) => {
-    const tlsSocket = connectTls({ socket, timeout: timeoutMs, rejectUnauthorized, servername: servername ?? fallbackName, ca });
+    const tlsSocket = connectTls({ socket, timeout: timeoutMs, rejectUnauthorized, servername: servername ?? defaultServername(host), ca });
     tlsSocket.once('secureConnect', () => resolve(tlsSocket));
     tlsSocket.once('error', reject);
   });

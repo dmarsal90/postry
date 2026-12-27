@@ -30,3 +30,10 @@ test('SPF reports permerror whichever mechanism exceeds the DNS lookup limit', a
   assert.equal(await spf(`v=spf1 ${'a '.repeat(11)}-all`, '198.51.100.1'), 'permerror');
   assert.equal(await spf(`v=spf1 ${'mx '.repeat(6)}-all`, '198.51.100.1'), 'permerror');
 });
+
+test('provider adapter kinds inherited from Object.prototype are unsupported', async () => {
+  const { assertProviderAdapter } = await import('../../../src/provider-adapters.js');
+  for (const kind of ['constructor', 'toString', '__proto__']) {
+    assert.throws(() => assertProviderAdapter(kind, {}), /unsupported provider adapter kind/);
+  }
+});
