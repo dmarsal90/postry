@@ -1,7 +1,7 @@
 # Guía de trabajo de Postry
 
 - Documentación para usuarios y arquitectura en español; código y mensajes técnicos en inglés.
-- TypeScript está previsto para el motor completo, pero el paquete actual usa JavaScript ESM nativo. SQLite/API usan Node built-ins; SMTP/MIME usan `smtp-server` y `mailparser`; `nodemailer` solo es dependencia de desarrollo para pruebas loopback. Versiones exactas y lockfile obligatorios. No ampliar APIs sin tests.
+- TypeScript está previsto para el motor completo, pero el paquete actual usa JavaScript ESM nativo. SQLite/API usan Node built-ins; SMTP/MIME usan `smtp-server` y `mailparser`; `nodemailer` entra en runtime solo como transitiva de esas dos: el código de `src/`, `bin/` y `scripts/` no la importa (lo comprueba `audit/v5/tests/architecture.audit.mjs`). La API pública se tipa en `types/` y `npm run check` exige `typecheck`. Versiones exactas y lockfile obligatorios. No ampliar APIs sin tests.
 - No habilitar listeners públicos ni enviar correo real. El modo local solo captura mensajes.
 - No guardar cuerpos, secretos ni credenciales en logs. No afirmar entregabilidad, certificación o cumplimiento sin evidencia.
 - Cambios de persistencia requieren migración y prueba de reinicio. Acceso a datos debe quedar dentro de tenant/proyecto autenticado.

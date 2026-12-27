@@ -148,3 +148,26 @@ both(test, 'the HTTP API answers identically', async (t, start, backend) => {
   assert.equal((await request('GET', '/api/v1/unknown'))[0], 404);
   assert.equal((await request('PUT', '/api/v1/messages'))[0], 404);
 });
+
+both(test, 'bodies are never stored in clear when encryption is configured', async (t, start, backend) => {
+  const { store, key, query, worker } = await start({ encryption: { activeKey: 'k1', keys: { k1: Buffer.alloc(32, 7) } } });
+  const secret = 'PLAINTEXT-CANARY';
+  await store.createMailbox({ apiKey: key, address: 'in@a.test' });
+  const draft = await store.saveDraft({ apiKey: key, from: 'x@a.test', to: ['in@a.test'], subject: 's', text: secret, html: secret });
+  await store.saveTemplate({ apiKey: key, name: 'n', subject: 's', text: secret });
+  await store.sendDraft({ apiKey: key, id: draft.id });
+  await store.saveDraft({ apiKey: key, from: 'x@a.test', subject: 's', text: secret, html: secret });
+  await store.send({ apiKey: key, from: 'x@a.test', to: ['in@a.test'], subject: 's', text: secret });
+  await worker();
+  await worker();
+  const prefix = backend === 'postgres' ? 'postry_' : '';
+  for (const table of ['messages', 'drafts', 'templates', 'inbound_messages']) {
+    const rows = await query(`SELECT * FROM ${prefix}${table}`);
+    assert.ok(rows.length, `${table} has rows`);
+    for (const row of rows) {
+      for (const value of Object.values(row)) {
+        assert.ok(!(Buffer.isBuffer(value) || value instanceof Uint8Array ? Buffer.from(value).toString('latin1') : String(value)).includes(secret), `${table} stores clear text`);
+      }
+    }
+  }
+});

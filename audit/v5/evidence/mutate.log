@@ -1,0 +1,57 @@
+# pass 24
+# fail 0
+# skipped 0
+KILLED	dkim-leading-wsp	audit/v3/tests/dkim.audit.mjs	postry signs, mailauth verifies: relaxed/relaxed indented | mailauth signs, postry verifies: relaxed/relaxed indented | postry signs, mailauth verifies: simple/relaxed indented
+KILLED	dkim-relaxed-empty-body	audit/v3/tests/dkim.audit.mjs	postry signs, mailauth verifies: relaxed/relaxed empty | mailauth signs, postry verifies: relaxed/relaxed empty | postry signs, mailauth verifies: simple/relaxed empty
+KILLED	dkim-quadratic-trim	audit/v3/tests/dkim.audit.mjs	verification is linear: header value with a long space run
+KILLED	dkim-trailing-crlf	audit/v3/tests/dkim.audit.mjs	postry signs, mailauth verifies: relaxed/relaxed plain | mailauth signs, postry verifies: relaxed/relaxed plain | postry signs, mailauth verifies: relaxed/relaxed indented
+KILLED	dkim-no-oversign	audit/v3/tests/dkim.audit.mjs	oversigning: an independent verifier also rejects an added From
+KILLED	dkim-two-from	audit/v3/tests/dkim.audit.mjs	a second From is rejected even when the signer did not oversign
+KILLED	dkim-weak-key	audit/v3/tests/dkim.audit.mjs	keys below 1024 bits and non-RSA keys are rejected
+KILLED	dkim-no-expiry	audit/v3/tests/dkim.audit.mjs	an expired signature (x=) does not pass
+KILLED	dkim-unbounded-signatures	audit/v3/tests/dkim.audit.mjs	a flood of signatures causes a bounded number of DNS lookups
+KILLED	smtp-blocklist-multicast	audit/v3/tests/transport.audit.mjs	every multicast and reserved IPv4 block is refused
+KILLED	smtp-private-default	audit/v3/tests/transport.audit.mjs	direct delivery blocks 127.0.0.1 even with an injected resolver | direct delivery blocks 10.1.2.3 even with an injected resolver | direct delivery blocks 169.254.169.254 even with an injected resolver
+SURVIVED	smtp-uncertain-to-next-mx	audit/v3/tests/transport.audit.mjs	
+KILLED	smtp-auth-permanent	audit/v3/tests/transport.audit.mjs	a relay that demands authentication keeps the mail queued
+KILLED	smtp-no-smtputf8	audit/v3/tests/transport.audit.mjs	SMTPUTF8 is used when the peer offers it and refused when it does not
+KILLED	smtp-no-session-deadline	audit/v3/tests/transport.audit.mjs	audit/v3/tests/transport.audit.mjs
+KILLED	delivery-retry-window-before-attempt	audit/v3/tests/delivery.audit.mjs	sqlite: an uncertain delivery can be resolved as retry | postgres: an uncertain delivery can be resolved as retry
+KILLED	delivery-uncertain-as-retry	audit/v3/tests/delivery.audit.mjs	sqlite relay: a lost reply after DATA is held, never resent | sqlite direct: a lost reply after DATA is held, never resent | sqlite: an uncertain delivery can be resolved as accepted
+KILLED	delivery-status-ignores-uncertain	audit/v3/tests/delivery.audit.mjs	sqlite relay: a lost reply after DATA is held, never resent | sqlite direct: a lost reply after DATA is held, never resent | sqlite: an uncertain delivery can be resolved as accepted
+KILLED	delivery-accepted-not-persisted	audit/v3/tests/delivery.audit.mjs	sqlite: a partly accepted message that exhausts its retries ends as partial_bounce | postgres: a partly accepted message that exhausts its retries ends as partial_bounce
+KILLED	dsn-unauthenticated	audit/v3/tests/delivery.audit.mjs	a DSN is applied only when it carries the token of that message
+KILLED	access-expiry-string	audit/v3/tests/access.audit.mjs	sqlite: an expiry given with a timezone offset or another format is honoured
+KILLED	access-no-scopes	audit/v3/tests/access.audit.mjs	sqlite: scopes restrict what a key can do | sqlite: rotating a key keeps its scopes and retires the old secret
+KILLED	access-no-limits	audit/v3/tests/access.audit.mjs	sqlite: resource limits stop unbounded growth
+KILLED	access-test-bypass-with-transport	audit/v3/tests/access.audit.mjs	.test addresses skip DNS only while nothing can leave the machine
+KILLED	access-existence-oracle	audit/v3/tests/access.audit.mjs	a foreign address answers the same whether or not it exists
+KILLED	access-no-ip-cap	audit/v3/tests/access.audit.mjs	one source cannot hold more than its share of SMTP connections
+KILLED	access-no-quota	audit/v3/tests/access.audit.mjs	a full project stops accepting inbound mail
+KILLED	access-body-before-auth	audit/v3/tests/access.audit.mjs	the API authenticates before reading a body and never reports internal errors as 400
+KILLED	access-typeerror-400	audit/v3/tests/access.audit.mjs	the API authenticates before reading a body and never reports internal errors as 400
+KILLED	access-no-revocation	audit/v3/tests/access.audit.mjs	a domain whose TXT record disappears is eventually unverified
+KILLED	access-plaintext-at-rest	audit/v3/tests/access.audit.mjs	sqlite: bodies are encrypted at rest, readable through the API and re-keyed on rotation | postgres: bodies are encrypted at rest, readable through the API and re-keyed on rotation
+KILLED	poison-job-reclaimed	audit/v3/tests/gaps.audit.mjs	sqlite: a job that keeps killing its worker is eventually failed
+KILLED	restore-stale-wal	audit/v3/tests/gaps.audit.mjs	restore rejects a wrong checksum and leftover journal files
+KILLED	pg-scopes	audit/v3/tests/access.audit.mjs	postgres: scopes restrict what a key can do | postgres: rotating a key keeps its scopes and retires the old secret
+KILLED	pg-limits	audit/v3/tests/access.audit.mjs	postgres: resource limits stop unbounded growth
+KILLED	pg-poison-job	audit/v3/tests/gaps.audit.mjs	postgres: a job that keeps killing its worker is eventually failed
+KILLED	pg-plaintext-send	audit/v5/tests/contract.audit.mjs	postgres: bodies are never stored in clear when encryption is configured
+KILLED	dsn-quadratic-content-type	audit/v3/tests/fuzz.audit.mjs	audit/v3/tests/fuzz.audit.mjs
+KILLED	capture-not-delivered	audit/v3/tests/capture.audit.mjs	sqlite: a captured message appears in the recipient mailbox, by address or alias, once
+KILLED	pg-capture-not-delivered	audit/v3/tests/capture.audit.mjs	postgres: a captured message appears in the recipient mailbox
+KILLED	webhook-replay-accepted	audit/v3/tests/gaps.audit.mjs	sqlite: webhooks are signed with a timestamp and a stale signature is rejected | postgres: webhooks are signed with a timestamp and a stale signature is rejected
+KILLED	pg-dsn-ignored	audit/v3/tests/gaps.audit.mjs	postgres: an authenticated DSN updates the message and a forged one does not
+KILLED	pg-dsn-unauthenticated	audit/v3/tests/gaps.audit.mjs	postgres: webhooks are signed with a timestamp and a stale signature is rejected | postgres: an authenticated DSN updates the message and a forged one does not
+KILLED	vault-literal-prefix	audit/v5/tests/contract.audit.mjs	sqlite: a mailbox stays readable after mail that imitates a sealed value | postgres: a mailbox stays readable after mail that imitates a sealed value
+KILLED	lease-no-event	audit/v5/tests/contract.audit.mjs	sqlite: a job whose lease keeps expiring fails once and says so
+KILLED	pg-dispatch-rows	test/postgres-queue.test.js	PostgreSQL webhook dispatch releases database locks while the endpoint is slow | test/postgres-queue.test.js
+KILLED	spf-ip6-prefix	audit/v5/tests/protocol.audit.mjs	SPF honours IPv6 prefix lengths (RFC 7208 5.6)
+KILLED	spf-limit-temperror	audit/v5/tests/protocol.audit.mjs	SPF reports permerror whichever mechanism exceeds the DNS lookup limit
+KILLED	smtp-dmarc-reject	audit/v5/tests/contract.audit.mjs	sqlite: the receiver enforces rate limits and DMARC reject | postgres: the receiver enforces rate limits and DMARC reject
+KILLED	smtp-rate-limit	audit/v5/tests/contract.audit.mjs	sqlite: the receiver enforces rate limits and DMARC reject | postgres: the receiver enforces rate limits and DMARC reject
+KILLED	dsn-status-after-report	audit/v5/tests/contract.audit.mjs	sqlite: delivery reports: delivered then failed gives partial_bounce | sqlite: delivery reports: failed then failed gives bounced
+KILLED	page-cursor-timestamp-only	audit/v5/tests/contract.audit.mjs	sqlite: pagination neither skips nor repeats rows that share a timestamp | postgres: pagination neither skips nor repeats rows that share a timestamp
+restored tree: exit=0 # pass 198 # fail 0
+survivors: 1
