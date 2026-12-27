@@ -61,13 +61,14 @@
   },
   "scripts": {
     "test": "node --test 'test/*.test.js'",
-    "check": "node scripts/syntax-check.js && npm run typecheck && npm run lint:security && npm run licenses:check",
+    "check": "npm run build && node scripts/syntax-check.js && npm run typecheck && npm run lint:security && npm run licenses:check",
     "lint:security": "eslint .",
     "licenses:check": "node scripts/license-audit.js --check",
     "licenses:generate": "node scripts/license-audit.js --write",
     "bench:postgres": "node bench/postgres-queue.js",
     "pack:check": "npm pack --dry-run",
-    "typecheck": "tsc -p . && tsc -p test/types"
+    "typecheck": "tsc -p . && tsc -p test/types",
+    "build": "tsc -p tsconfig.build.json"
   },
   "license": "UNLICENSED",
   "private": true,
