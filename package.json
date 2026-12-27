@@ -60,7 +60,7 @@
     "postry": "./bin/postry.js"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test 'test/*.test.js'",
     "check": "node scripts/syntax-check.js && npm run typecheck && npm run lint:security && npm run licenses:check",
     "lint:security": "eslint .",
     "licenses:check": "node scripts/license-audit.js --check",

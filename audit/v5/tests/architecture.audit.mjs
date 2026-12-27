@@ -63,3 +63,8 @@ test('the pnpm lockfile matches the declared dependencies', () => {
     assert.match(lock, new RegExp(`'?${name.replace(/[/@]/g, '\\$&')}'?:\\n\\s+specifier: ${version.replaceAll('.', '\\.')}\\n`), `${name}@${version}`);
   }
 });
+
+test('npm test runs only the test files, not the type fixtures beside them', async () => {
+  const { scripts } = JSON.parse(read('package.json'));
+  assert.equal(scripts.test, "node --test 'test/*.test.js'");
+});
