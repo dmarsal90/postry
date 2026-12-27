@@ -138,3 +138,13 @@ test('postgres: an event stamped within the current millisecond is already due f
     VALUES($1,$2,$3,'t','{}',$4::timestamptz + interval '999 microseconds')`, [randomUUID(), owner.tenantId, owner.projectId, new Date(nowMs).toISOString()]);
   assert.equal(await store.dispatchEvents({ nowMs }), 1);
 });
+
+test('sqlite: per-project counts and listings are answered through an index', async (t) => {
+  const { mail } = await fixture(t);
+  for (const sql of ['SELECT count(*) FROM drafts WHERE tenant_id=? AND project_id=?',
+    'SELECT coalesce(sum(length(raw_mime)),0) FROM inbound_messages WHERE tenant_id=? AND project_id=?',
+    'SELECT id FROM drafts WHERE tenant_id=? AND project_id=? ORDER BY updated_at DESC LIMIT 5']) {
+    const plan = mail.db.prepare(`EXPLAIN QUERY PLAN ${sql}`).all().map((row) => row.detail);
+    assert.ok(plan.every((line) => !line.startsWith('SCAN')), `${sql}: ${plan}`);
+  }
+});

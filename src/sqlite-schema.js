@@ -104,7 +104,9 @@ export function migrateSqlite(db) {
   db.exec(`CREATE INDEX IF NOT EXISTS jobs_queue_ready_idx ON jobs(status,created_at,id,available_at,lease_expires_at);
     CREATE INDEX IF NOT EXISTS inbound_mailbox_listing_idx ON inbound_messages(mailbox_id,tenant_id,project_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS messages_scope_listing_idx ON messages(tenant_id,project_id,created_at DESC);
-    CREATE INDEX IF NOT EXISTS delivery_events_scope_listing_idx ON delivery_events(tenant_id,project_id,created_at DESC);`);
+    CREATE INDEX IF NOT EXISTS delivery_events_scope_listing_idx ON delivery_events(tenant_id,project_id,created_at DESC);
+    CREATE INDEX IF NOT EXISTS drafts_scope_listing_idx ON drafts(tenant_id,project_id,updated_at DESC);
+    CREATE INDEX IF NOT EXISTS inbound_scope_idx ON inbound_messages(tenant_id,project_id);`);
   db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (7, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
   db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (8, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
   if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=9').get()) {
