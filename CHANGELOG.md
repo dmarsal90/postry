@@ -2,7 +2,8 @@
 
 ## Sin publicar (V6)
 
-- Autorización de cuentas Google y Microsoft con OAuth2 y PKCE: tokens cifrados, renovación y revocación, por proyecto. Todavía sin envío ni sincronización.
+- Autorización de cuentas Google y Microsoft con OAuth2 y PKCE: tokens cifrados, renovación y revocación, por proyecto. Todavía sin sincronización.
+- Envío opcional (`providerSending`) por Gmail API o Microsoft Graph para mensajes cuyo remitente es una cuenta conectada.
 - Configuración `mode`/`database`/`queue`/`storage` validada antes de crear nada; `restore` valida antes de copiar. `dataDir` o `databaseFile` vacíos ahora son un error.
 - Todo `src/` en TypeScript estricto.
 - Adjuntos en el envío y lectura de adjuntos enviados y recibidos, fuera de la base de datos. `backup` copia además `<destino>.attachments`.

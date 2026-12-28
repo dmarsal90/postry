@@ -25,7 +25,7 @@ import * as suppressionsOps from './sqlite/suppressions.js';
 import * as templatesOps from './sqlite/templates.js';
 import * as attachmentsOps from './sqlite/attachments.js';
 import * as connectionOps from './connections.js';
-import { connectionRepository } from './sqlite/connections.js';
+import { environment } from './sqlite/connections.js';
 import { validateOAuthClients } from './oauth.js';
 import * as messagesOps from './sqlite/messages.js';
 import * as queueOps from './sqlite/queue.js';
@@ -50,7 +50,7 @@ export class Postry {
       try { if (existsSync(file)) chmodSync(file, 0o600); } catch { /* platform may not support POSIX modes */ }
     }
     return new Postry(rows, dataDir, databasePath, { maxPendingJobs: config.maxPendingJobs, smtpTransport: options.smtpTransport ?? null,
-      webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch });
+      webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch, providerSending: options.providerSending === true });
   }
   static async restore({ backupPath, dataDir, sha256, ...options }: PostryOptions & { backupPath?: string; sha256?: string } = {}): Promise<Postry> {
     if (typeof backupPath !== 'string' || !backupPath || typeof dataDir !== 'string' || !dataDir) throw new TypeError('backupPath and dataDir are required');
@@ -85,6 +85,7 @@ export class Postry {
   dsnSecret: Buffer;
   oauthClients: OAuthClients;
   providerFetch: typeof fetch;
+  providerSending: boolean;
   maxPendingJobs: number;
   retryWindowMs: number;
   smtpTransport: SmtpTransport | null;
@@ -95,7 +96,7 @@ export class Postry {
   closed: boolean;
   listeners: Set<Closer>;
   workers: Set<Worker>;
-  constructor(db: Sqlite, dataDir: string, databasePath: string, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch }: Settings) {
+  constructor(db: Sqlite, dataDir: string, databasePath: string, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch, providerSending }: Settings) {
     this.limits = normalizeLimits(limits);
     this.vault = createVault(encryption);
     this.revalidatedAt = 0;
@@ -117,6 +118,7 @@ export class Postry {
     this.domainResolver = domainResolver;
     this.oauthClients = oauthClients;
     this.providerFetch = providerFetch;
+    this.providerSending = providerSending;
     this.closed = false;
     this.listeners = new Set();
     this.workers = new Set();
@@ -190,8 +192,4 @@ export class Postry {
     this.listeners.clear();
     this.db.close();
   }
-}
-
-function environment(store: Postry) {
-  return { repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch } };
 }

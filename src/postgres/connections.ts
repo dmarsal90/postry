@@ -26,3 +26,5 @@ export function connectionRepository(store: PostgresStore): ConnectionRepository
     removeExpired: (owner, instant) => run("DELETE FROM postry_provider_connections WHERE tenant_id=$1 AND project_id=$2 AND status IN ('pending','completing') AND expires_at<=$3", at(owner, instant)),
   };
 }
+
+export const environment = (store: PostgresStore) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending });

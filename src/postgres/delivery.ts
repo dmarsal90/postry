@@ -3,22 +3,29 @@ import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient, Queryable } from 'pg';
 import { attemptDelivery, deliveryRetryDelay, retriesExhausted, finalStatus, validateResolution, recipientCounts, statusAfterReport, messageReference, matchesReference, DSN_OUTCOMES } from '../delivery.js';
 import { recipientsOf, httpError } from '../rules.js';
-import type { ClaimOptions, ResolveInput } from '../../types/common.js';
+import type { Awaitable, ClaimOptions, ResolveInput } from '../../types/common.js';
 import type { DeliveryOutcome, StatusRow } from '../delivery.js';
 import type { DeliveryStatusReport } from '../dsn.js';
 import type { ClaimedJob } from './context.js';
 import { timestamp, requireOwner, recordEvent } from './context.js';
+import { sendThroughConnection } from '../connections.js';
+import { environment } from './connections.js';
 import { suppress, suppressedAmong } from './suppressions.js';
 import type { PostgresStore } from '../postgres-store.js';
 
 export async function deliverNext(store: PostgresStore, options: ClaimOptions = {}) {
-  if (!store.smtpTransport) throw new Error('smtpTransport must be configured to deliver PostgreSQL jobs');
+  if (!store.smtpTransport && !store.providerSending) throw new Error('smtpTransport or providerSending must be configured to deliver PostgreSQL jobs');
   const job = await store.claimMessage(options);
   if (!job) return null;
   return store.deliverClaimed(job);
 }
 
 export async function deliverClaimed(store: PostgresStore, job: ClaimedJob) {
+  // Without SMTP, only mail for a connected account leaves; the rest is captured as usual.
+  if (!job.message.via && !store.smtpTransport) {
+    const done = await store.completeMessage({ tenantId: job.tenant_id, projectId: job.project_id, jobId: job.id, workerId: job.workerId });
+    return { id: job.payload.messageId, status: done ? 'captured_local' : 'lease_lost' };
+  }
   let heartbeatError: Error | null = null;
   const leaseMs = job.leaseMs ?? 30_000;
   const heartbeat = setInterval(() => {
@@ -84,7 +91,8 @@ export async function deliverClaimedWithLease(store: PostgresStore, job: Claimed
   for (const recipient of suppressed) { await setRecipient(recipient, 'bounced', null, 0); await event('delivery.suppressed', { recipient }); }
   const recipients = pending.rows.map((row) => row.recipient).filter((recipient) => !suppressed.has(recipient));
   const outcome = await attemptDelivery({
-    transport: store.smtpTransport!, message: job.message, messageId, reference: messageReference(await dsnKey(store), messageId), recipients,
+    transport: store.smtpTransport, message: job.message,
+    ...(job.message.via ? { provider: (raw: string, beforeSend: () => Awaitable<unknown>) => sendThroughConnection(environment(store), { tenantId, projectId }, job.message.via!, raw, beforeSend) } : {}), messageId, reference: messageReference(await dsnKey(store), messageId), recipients,
     markSending: async (list) => {
       if (job.leaseHeartbeatError?.()) throw Object.assign(new Error('SMTP delivery lease could not be renewed'), { code: 'LEASE_RENEWAL_FAILED' });
       for (const recipient of list) await setRecipient(recipient, 'sending', null, 0);
@@ -108,7 +116,7 @@ export async function recipientRows(store: PostgresStore, client: Queryable, sco
   return rows;
 }
 
-export async function settleDelivery(store: PostgresStore, job: ClaimedJob, scope: [string, string, string], { accepted, rejected, errorCode }: DeliveryOutcome) {
+export async function settleDelivery(store: PostgresStore, job: ClaimedJob, scope: [string, string, string], { accepted, rejected, errorCode, retryAfterMs = 0 }: DeliveryOutcome) {
   const [tenantId, projectId, messageId] = scope;
   const result = (status: string) => ({ id: messageId, status, accepted, rejected, ...(errorCode ? { errorCode } : {}) });
   const client = await store.pool.connect();
@@ -120,10 +128,10 @@ export async function settleDelivery(store: PostgresStore, job: ClaimedJob, scop
     let counts = recipientCounts(await recipientRows(store, client, scope));
     if (counts.queued) {
       const exhausted = retriesExhausted({ attempts: job.attempts, createdAt: owned.rows[0].createdAt,
-        maxAttempts: store.smtpTransport!.maxAttempts ?? store.maxAttempts, retryWindowMs: store.retryWindowMs });
+        maxAttempts: store.smtpTransport?.maxAttempts ?? store.maxAttempts, retryWindowMs: store.retryWindowMs });
       if (!exhausted) {
         await client.query(`UPDATE postry_jobs SET status='queued',available_at=clock_timestamp()+($2 * interval '1 millisecond'),
-          lease_owner=NULL,lease_expires_at=NULL,last_error_code='smtp_delivery_failure' WHERE id=$1`, [job.id, deliveryRetryDelay(store.smtpTransport!, job.attempts)]);
+          lease_owner=NULL,lease_expires_at=NULL,last_error_code='smtp_delivery_failure' WHERE id=$1`, [job.id, Math.round(Math.max(retryAfterMs, deliveryRetryDelay(store.smtpTransport ?? {}, job.attempts)))]);
         await client.query("UPDATE postry_messages SET status='queued' WHERE tenant_id=$1 AND project_id=$2 AND id=$3", scope);
         await client.query('COMMIT');
         return result('queued');

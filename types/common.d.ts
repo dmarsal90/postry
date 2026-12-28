@@ -69,7 +69,9 @@ export interface Suppression { address: string; reason: string; createdAt: strin
 export interface ResolveInput extends ById { action: 'accepted' | 'bounced' | 'retry' }
 export interface SendResult { id: string; status: string; duplicate: boolean }
 
-export interface Message extends Envelope { id: string; from: string; to: string[]; subject: string; text?: string; html?: string; status: string; createdAt: string | Date }
+export interface Message extends Envelope {
+  // Present when the message goes through a connected account.
+  via?: { provider: ProviderName; account: string }; id: string; from: string; to: string[]; subject: string; text?: string; html?: string; status: string; createdAt: string | Date }
 export interface InboundMessage {
   id: string; from: string | null; subject: string; text: string; html: string; status: string;
   messageId: string | null; inReplyTo: string | null; references: string[]; authResults: Record<string, unknown>; createdAt: string | Date;

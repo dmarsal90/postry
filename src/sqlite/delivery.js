@@ -3,14 +3,20 @@ import { recipientsOf } from '../rules.js';
 import { createHash } from 'node:crypto';
 import { attemptDelivery, deliveryRetryDelay, retriesExhausted, finalStatus, validateResolution, recipientCounts, statusAfterReport, messageReference, matchesReference, DSN_OUTCOMES, DEFAULT_MAX_ATTEMPTS } from '../delivery.js';
 import { now, json, assertOpen, recordEvent, authenticate } from './context.js';
+import { sendThroughConnection } from '../connections.js';
+import { environment } from './connections.js';
 import { suppress, suppressedAmong } from './suppressions.js';
 export async function deliverNext(store, options = {}) {
     assertOpen(store);
-    if (!store.smtpTransport)
-        throw new Error('smtpTransport must be configured to deliver messages');
+    if (!store.smtpTransport && !store.providerSending)
+        throw new Error('smtpTransport or providerSending must be configured to deliver messages');
     const job = store.claimJob(options);
     if (!job)
         return null;
+    const via = job.message.via;
+    // Without SMTP, only mail for a connected account leaves; the rest is captured as usual.
+    if (!via && !store.smtpTransport)
+        return { id: job.messageId, status: store.completeJob({ jobId: job.id, workerId: job.workerId }) ? 'captured_local' : 'lease_lost' };
     const leaseMs = options.leaseMs ?? 30_000;
     const leaseHeartbeat = setInterval(() => {
         try {
@@ -45,7 +51,8 @@ export async function deliverNext(store, options = {}) {
         }
         const recipients = queued.filter((recipient) => !suppressed.has(recipient));
         const outcome = await attemptDelivery({
-            transport: store.smtpTransport, message: job.message, messageId: job.messageId, reference: messageReference(store.dsnSecret, job.messageId), recipients,
+            transport: store.smtpTransport, message: job.message,
+            ...(via ? { provider: (raw, beforeSend) => sendThroughConnection(environment(store), job, via, raw, beforeSend) } : {}), messageId: job.messageId, reference: messageReference(store.dsnSecret, job.messageId), recipients,
             markSending: (list) => { for (const recipient of list)
                 setRecipient(recipient, 'sending', null, 0); },
             markAccepted: (recipient) => { setRecipient(recipient, 'accepted', 250); event('delivery.accepted', { recipient, responseCode: 250 }); },
@@ -69,7 +76,7 @@ export async function deliverNext(store, options = {}) {
 export function recipientRows(store, scope) {
     return store.db.prepare('SELECT status,count(*) AS count FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND message_id=? GROUP BY status').all(...scope);
 }
-export function settleDelivery(store, job, { accepted, rejected, errorCode }) {
+export function settleDelivery(store, job, { accepted, rejected, errorCode, retryAfterMs = 0 }) {
     const scope = [job.tenantId, job.projectId, job.messageId];
     const result = (status) => ({ id: job.messageId, status, accepted, rejected, ...(errorCode ? { errorCode } : {}) });
     const current = now();
@@ -79,10 +86,10 @@ export function settleDelivery(store, job, { accepted, rejected, errorCode }) {
     let counts = recipientCounts(recipientRows(store, scope));
     if (counts.queued) {
         const exhausted = retriesExhausted({ attempts: job.attempts, createdAt: created.created_at,
-            maxAttempts: store.smtpTransport.maxAttempts ?? DEFAULT_MAX_ATTEMPTS, retryWindowMs: store.retryWindowMs });
+            maxAttempts: store.smtpTransport?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS, retryWindowMs: store.retryWindowMs });
         if (!exhausted) {
             store.db.prepare("UPDATE jobs SET status='queued',available_at=?,lease_owner=NULL,lease_expires_at=NULL,last_error_code=? WHERE id=? AND lease_owner=?")
-                .run(new Date(Date.now() + deliveryRetryDelay(store.smtpTransport, job.attempts)).toISOString(), 'smtp_delivery_failure', job.id, job.workerId);
+                .run(new Date(Date.now() + Math.max(retryAfterMs, deliveryRetryDelay(store.smtpTransport ?? {}, job.attempts))).toISOString(), 'smtp_delivery_failure', job.id, job.workerId);
             store.db.prepare("UPDATE messages SET status='queued' WHERE id=? AND tenant_id=? AND project_id=?").run(job.messageId, job.tenantId, job.projectId);
             return result('queued');
         }

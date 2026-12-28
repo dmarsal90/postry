@@ -1,15 +1,18 @@
 // Delivery logic shared by the SQLite and PostgreSQL backends; each backend only persists the outcome.
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createMimeMessage, type MimeInput } from './mime.js';
+import type { SendResult } from './provider-send.js';
 import { sendDirectSmtp, sendSmtp, type SmtpError } from './smtp-transport.js';
 import type { Awaitable, SmtpTransport } from '../types/common.js';
 import type { DeliveryStatusReport } from './dsn.js';
 
 export interface StatusRow { status: string; count?: number | string }
 export interface Rejection { recipient: string; code: number; permanent: boolean }
-export interface DeliveryOutcome { accepted: string[]; rejected: Rejection[]; uncertain: string[]; errorCode: string | null; hardBounces: string[] }
+export interface DeliveryOutcome { accepted: string[]; rejected: Rejection[]; uncertain: string[]; errorCode: string | null; hardBounces: string[]; retryAfterMs?: number }
 export interface DeliveryAttempt {
-  transport: SmtpTransport; message: MimeInput; messageId: string; reference?: string; recipients: string[];
+  transport: SmtpTransport | null; message: MimeInput;
+  // Set for a message that goes through a connected account instead of SMTP.
+  provider?: (raw: string, beforeSend: () => Awaitable<unknown>) => Promise<SendResult>; messageId: string; reference?: string; recipients: string[];
   markSending: (recipients: string[]) => Awaitable<unknown>; markAccepted: (recipient: string) => Awaitable<unknown>;
 }
 
@@ -73,8 +76,30 @@ function addressRefused(error: SmtpError, recipient: string): boolean {
   return atRcpt?.some((item) => item.recipient === recipient) ?? false;
 }
 
+function encode({ transport, provider, message, reference }: Pick<DeliveryAttempt, 'transport' | 'provider' | 'message' | 'reference'>): { raw: string } | { failure: string } {
+  // A provider signs with its own keys.
+  try { return { raw: createMimeMessage(message, { messageId: reference, dkim: provider ? undefined : transport!.dkim }) }; }
+  catch (error) { return { failure: (error as SmtpError).code ?? 'MIME_ENCODING_FAILED' }; }
+}
+
+const unsendable = (recipients: string[], errorCode: string): DeliveryOutcome =>
+  ({ accepted: [], rejected: recipients.map((recipient) => ({ recipient, code: 550, permanent: true })), uncertain: [], hardBounces: [], errorCode });
+
+// One request for all recipients, so they share its outcome. A refusal here says nothing about an address.
+async function deliverThroughProvider(provider: NonNullable<DeliveryAttempt['provider']>, raw: string,
+  { recipients, markSending, markAccepted }: Pick<DeliveryAttempt, 'recipients' | 'markSending' | 'markAccepted'>): Promise<DeliveryOutcome> {
+  const result = await provider(raw, () => markSending(recipients));
+  const outcome: DeliveryOutcome = { accepted: [], rejected: [], uncertain: [], hardBounces: [], errorCode: result.reason ?? null, retryAfterMs: result.retryAfterMs };
+  for (const recipient of recipients) {
+    if (result.kind === 'accepted') { await markAccepted(recipient); outcome.accepted.push(recipient); }
+    else if (result.kind === 'uncertain') outcome.uncertain.push(recipient);
+    else outcome.rejected.push({ recipient, code: result.kind === 'rejected' ? 550 : 451, permanent: result.kind === 'rejected' });
+  }
+  return outcome;
+}
+
 // markSending runs just before the bytes leave; markAccepted as soon as a peer confirms.
-export async function attemptDelivery({ transport, message, messageId, reference, recipients, markSending, markAccepted }: DeliveryAttempt): Promise<DeliveryOutcome> {
+export async function attemptDelivery({ transport, provider, message, messageId, reference, recipients, markSending, markAccepted }: DeliveryAttempt): Promise<DeliveryOutcome> {
   const accepted: string[] = [];
   const rejected: Rejection[] = [];
   const uncertain: string[] = [];
@@ -86,20 +111,18 @@ export async function attemptDelivery({ transport, message, messageId, reference
     if (aboutAddress && [550, 551, 553].includes(code)) hardBounces.push(recipient);
     reject(recipient, code, code >= 500);
   };
-  let raw;
-  try { raw = createMimeMessage(message, { messageId: reference, dkim: transport.dkim }); }
-  catch (error) {
-    for (const recipient of recipients) reject(recipient, null, true);
-    return { accepted, rejected, uncertain, hardBounces, errorCode: (error as SmtpError).code ?? 'MIME_ENCODING_FAILED' };
-  }
-  const groups = transport.direct ? recipients.map((recipient) => [recipient]) : [recipients];
+  const encoded = encode({ transport, provider, message, reference });
+  if ('failure' in encoded) return unsendable(recipients, encoded.failure);
+  const { raw } = encoded;
+  if (provider) return deliverThroughProvider(provider, raw, { recipients, markSending, markAccepted });
+  const groups = transport!.direct ? recipients.map((recipient) => [recipient]) : [recipients];
   for (const group of groups) {
     if (!group.length) continue;
     let transmitting: string[] = [];
-    const options = { ...transport, sender: message.from, message: raw, envelopeId: reference ?? messageId,
+    const options = { ...transport!, sender: message.from, message: raw, envelopeId: reference ?? messageId,
       beforeData: async (list: string[]) => { await markSending(list); transmitting = list; } };
     try {
-      const result = transport.direct
+      const result = transport!.direct
         ? await sendDirectSmtp({ ...options, recipient: group[0]! })
         : await sendSmtp({ ...options, recipients: group });
       for (const recipient of result.accepted) { await markAccepted(recipient); accepted.push(recipient); }

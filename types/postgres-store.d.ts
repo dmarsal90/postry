@@ -12,6 +12,8 @@ export interface PostgresStoreOptions {
   domainResolver?: TxtResolver;
   oauth?: OAuthClients;
   providerFetch?: typeof fetch;
+  // Lets messages from a connected account leave through Gmail or Graph. Off by default.
+  providerSending?: boolean;
   retryWindowMs?: number;
   limits?: Limits;
   encryption?: Encryption | null;
