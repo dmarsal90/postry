@@ -57,6 +57,75 @@ paths:
                 properties:
                   status: { const: ok }
                   mode: { type: string, enum: [local, postgres] }
+  /api/v1/messages/{messageId}/cancel:
+    post:
+      summary: Cancela un mensaje que todavía no se ha empezado a entregar
+      parameters:
+        - { name: messageId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Mensaje cancelado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No existe en el proyecto }
+        '409': { description: Ya se está entregando o ha terminado }
+  /api/v1/messages/{messageId}/replay:
+    post:
+      summary: Vuelve a encolar un mensaje fallido o rebotado
+      parameters:
+        - { name: messageId, in: path, required: true, schema: { type: string } }
+      responses:
+        '202': { description: Encolado de nuevo }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No existe en el proyecto }
+        '409': { description: El mensaje no está fallido ni rebotado }
+  /api/v1/suppressions:
+    get:
+      summary: Lista las direcciones suprimidas del proyecto (paginación con limit y after)
+      responses:
+        '200': { description: Lista de direcciones }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      summary: Suprime una dirección (reason manual o complaint)
+      responses:
+        '201': { description: Dirección suprimida }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/suppressions/{address}:
+    delete:
+      summary: Quita una dirección de la lista
+      parameters:
+        - { name: address, in: path, required: true, schema: { type: string, format: email } }
+      responses:
+        '200': { description: Quitada }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No estaba en la lista }
+  /api/v1/templates/{name}/versions:
+    get:
+      summary: Versiones de una plantilla, la más reciente primero
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Lista de versiones }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No existe en el proyecto }
+  /api/v1/messages/{messageId}/attachments:
+    get:
+      summary: Lista los adjuntos de un mensaje enviado o recibido
+      parameters:
+        - { name: messageId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Nombre, tipo, tamaño y SHA-256 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No existe en el proyecto }
+  /api/v1/messages/{messageId}/attachments/{index}:
+    get:
+      summary: Devuelve un adjunto con su contenido en base64
+      parameters:
+        - { name: messageId, in: path, required: true, schema: { type: string } }
+        - { name: index, in: path, required: true, schema: { type: integer, minimum: 0 } }
+      responses:
+        '200': { description: Adjunto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No existe }
+        '410': { description: El fichero falta o no coincide con su checksum }
   /api/v1/messages:
     get:
       summary: Lista mensajes salientes del proyecto autenticado
@@ -482,6 +551,27 @@ components:
         text: { type: string, maxLength: 1048576 }
         html: { type: string, maxLength: 1048576 }
         idempotencyKey: { type: string, minLength: 1, maxLength: 200 }
+        cc: { type: array, items: { type: string, format: email } }
+        bcc: { type: array, items: { type: string, format: email }, description: 'to, cc y bcc suman como máximo 100 direcciones; bcc nunca aparece en las cabeceras' }
+        replyTo: { type: string, format: email }
+        headers:
+          type: object
+          maxProperties: 20
+          description: 'Solo X-* (salvo X-Postry-*), List-Id, List-Unsubscribe, List-Unsubscribe-Post, In-Reply-To y References; ASCII imprimible'
+          additionalProperties: { type: string, maxLength: 900 }
+        sendAt: { type: string, format: date-time }
+        attachments:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [filename, content]
+            properties:
+              filename: { type: string, maxLength: 100 }
+              contentType: { type: string, maxLength: 100 }
+              content: { type: string, contentEncoding: base64 }
+        tags: { type: array, maxItems: 10, items: { type: string, maxLength: 50 } }
+        metadata: { type: object, maxProperties: 20, additionalProperties: { type: string, maxLength: 500 } }
     QueuedMessage:
       type: object
       required: [id, status, duplicate]

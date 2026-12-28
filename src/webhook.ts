@@ -1,5 +1,5 @@
 // Loopback webhooks shared by both backends: configuration, signing and verification.
-import { createHmac,timingSafeEqual } from 'node:crypto';
+import { createHmac, timingSafeEqual } from 'node:crypto';
 import type { Webhook } from '../types/common.js';
 
 export function validateWebhook(webhook: Webhook | null): Webhook | null {

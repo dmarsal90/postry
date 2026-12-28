@@ -231,6 +231,7 @@ async function sendData(channel, message, { accepted, rejected }) {
         const code = error.responseCode ?? 0;
         if (code >= 400 && code < 600) {
             error.rejected = [...rejected, ...accepted.map((recipient) => ({ recipient, code }))];
+            error.atRcpt = rejected;
         }
         else {
             // No definitive reply: the peer may or may not have the message.

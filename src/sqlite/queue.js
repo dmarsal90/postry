@@ -1,10 +1,12 @@
 // SQLite: jobs, leases and the worker loop.
+import { recipientsOf } from '../rules.js';
 import { randomUUID } from 'node:crypto';
 import { DEFAULT_MAX_ATTEMPTS } from '../delivery.js';
 import { safeCode } from '../inbound-smtp.js';
 import { createMimeMessage } from '../mime.js';
 import { encryptionContext } from '../vault.js';
 import { now, badRequest, assertOpen, recordEvent, authenticate } from './context.js';
+import { loadAttachments } from './attachments.js';
 import { insertInbound } from './inbound.js';
 // Leases that expired on the last attempt belong to jobs that keep killing their worker. Runs inside the caller's transaction.
 export function failDeadLeases(store, current) {
@@ -38,7 +40,7 @@ export function claimJob(store, { workerId = randomUUID(), leaseMs = 30_000 } = 
         const candidate = !queued ? expired : !expired ? queued :
             (queued.created_at < expired.created_at || (queued.created_at === expired.created_at && queued.id < expired.id) ? queued : expired);
         const job = candidate && store.db.prepare(`SELECT ? AS id,? AS tenant_id,? AS project_id,? AS message_id,? AS attempts,
-      m.from_address,m.to_json,m.subject,m.text_body,m.html_body
+      m.from_address,m.to_json,m.extra_json,m.subject,m.text_body,m.html_body
       FROM messages m WHERE m.id=? AND m.tenant_id=? AND m.project_id=?`).get(candidate.id, candidate.tenant_id, candidate.project_id, candidate.message_id, candidate.attempts, candidate.message_id, candidate.tenant_id, candidate.project_id);
         if (!job) {
             store.db.exec('COMMIT');
@@ -56,7 +58,7 @@ export function claimJob(store, { workerId = randomUUID(), leaseMs = 30_000 } = 
             projectId: job.project_id,
             messageId: job.message_id,
             attempts: job.attempts + 1,
-            message: { from: job.from_address, to: JSON.parse(job.to_json), subject: job.subject,
+            message: { ...JSON.parse(job.extra_json), attachments: loadAttachments(store, { tenantId: job.tenant_id, projectId: job.project_id }, job.message_id), from: job.from_address, to: JSON.parse(job.to_json), subject: job.subject,
                 text: store.vault.open(job.text_body, encryptionContext('messages', job.message_id, 'text_body', job.tenant_id, job.project_id)),
                 html: store.vault.open(job.html_body, encryptionContext('messages', job.message_id, 'html_body', job.tenant_id, job.project_id)) },
             workerId,
@@ -76,7 +78,7 @@ export function completeJob(store, { jobId, workerId, deliveryStatus = 'captured
     store.db.exec('BEGIN IMMEDIATE');
     try {
         const job = store.db.prepare(`SELECT jobs.id AS job_id,jobs.tenant_id,jobs.project_id,jobs.message_id,messages.to_json,
-      messages.from_address,messages.subject,messages.text_body,messages.html_body FROM jobs
+      messages.from_address,messages.extra_json,messages.subject,messages.text_body,messages.html_body FROM jobs
       JOIN messages ON messages.id=jobs.message_id AND messages.tenant_id=jobs.tenant_id AND messages.project_id=jobs.project_id
       WHERE jobs.id=? AND jobs.status='processing' AND jobs.lease_owner=? AND jobs.lease_expires_at>?`).get(jobId, workerId, current);
         if (!job) {
@@ -140,12 +142,12 @@ export function failJob(store, { jobId, workerId, errorCode = 'local_capture_fai
 // Local capture reaches the recipients that are mailboxes of the sending project; it never crosses projects.
 export function deliverToLocalMailboxes(store, job, current) {
     const to = JSON.parse(job.to_json);
-    const message = { from: job.from_address, to, subject: job.subject,
+    const message = { ...JSON.parse(job.extra_json), attachments: loadAttachments(store, { tenantId: job.tenant_id, projectId: job.project_id }, job.message_id), from: job.from_address, to, subject: job.subject,
         text: store.vault.open(job.text_body, encryptionContext('messages', job.message_id, 'text_body', job.tenant_id, job.project_id)),
         html: store.vault.open(job.html_body, encryptionContext('messages', job.message_id, 'html_body', job.tenant_id, job.project_id)) };
     const raw = Buffer.from(createMimeMessage(message, { messageId: job.message_id }));
     const boxes = new Set();
-    for (const recipient of to) {
+    for (const recipient of recipientsOf(message)) {
         const scope = [job.tenant_id, job.project_id, recipient.toLowerCase()];
         const box = store.db.prepare(`SELECT id FROM mailboxes WHERE tenant_id=? AND project_id=? AND lower(address)=?`).get(...scope)
             ?? store.db.prepare(`SELECT mailbox_id AS id FROM mailbox_aliases WHERE tenant_id=? AND project_id=? AND lower(address)=?`).get(...scope);

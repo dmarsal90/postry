@@ -2,16 +2,16 @@ import { resolveTxt } from 'node:dns/promises';
 import { Pool } from 'pg';
 import type { PoolClient } from 'pg';
 import { normalizeLimits } from './access.js';
-import { DEFAULT_MAX_ATTEMPTS,DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
-import { createApiServer,listenServer } from './http-api.js';
+import { DEFAULT_MAX_ATTEMPTS, DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
+import { createApiServer, listenServer } from './http-api.js';
 import { PostgresQueue } from './postgres-queue.js';
 import { createVault } from './vault.js';
 import { assertKnownOptions } from './rules.js';
 import { validateWebhook } from './webhook.js';
-import type { Limits,ListenOptions,SmtpTransport,TxtResolver,Webhook,Worker } from '../types/common.js';
+import type { Limits, ListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, BlobStore } from '../types/common.js';
 import type { PostgresStoreOptions } from '../types/postgres-store.js';
 import type { Closer } from './http-api.js';
-import { assertInteger,authenticate } from './postgres/context.js';
+import { assertInteger, authenticate } from './postgres/context.js';
 import * as maintenanceOps from './postgres/maintenance.js';
 import * as accountsOps from './postgres/accounts.js';
 import * as mailboxesOps from './postgres/mailboxes.js';
@@ -20,6 +20,9 @@ import * as contentOps from './postgres/content.js';
 import * as inboundOps from './postgres/inbound.js';
 import * as queueOps from './postgres/queue.js';
 import * as eventsOps from './postgres/events.js';
+import * as suppressionsOps from './postgres/suppressions.js';
+import * as templatesOps from './postgres/templates.js';
+import * as attachmentsOps from './postgres/attachments.js';
 import * as messagesOps from './postgres/messages.js';
 import * as deliveryOps from './postgres/delivery.js';
 
@@ -43,8 +46,9 @@ export class PostgresStore {
   vault: ReturnType<typeof createVault>;
   revalidatedAt: number;
   webhook: Webhook | null;
+  blobs: BlobStore | null;
   constructor(options: PostgresStoreOptions = {}) {
-    assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook'], 'PostgresStore');
+    assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore'], 'PostgresStore');
     const { connectionString, pool, maxPendingJobs = 1000, maxAttempts = DEFAULT_MAX_ATTEMPTS, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = DEFAULT_RETRY_WINDOW_MS, limits, encryption, webhook = null } = options;
     if (!pool && (typeof connectionString !== 'string' || !connectionString)) throw new TypeError('connectionString or pool is required');
     assertInteger('maxPendingJobs', maxPendingJobs, 1, 100_000);
@@ -68,6 +72,7 @@ export class PostgresStore {
     this.domainResolver = domainResolver;
     this.limits = normalizeLimits(limits);
     this.vault = createVault(encryption);
+    this.blobs = options.attachmentStore ?? null;
     this.revalidatedAt = 0;
     this.webhook = validateWebhook(webhook);
   }
@@ -80,7 +85,7 @@ export class PostgresStore {
   deleteAlias(...args: Args<typeof mailboxesOps.deleteAlias>) { return mailboxesOps.deleteAlias(this, ...args); }
   deleteDomain(...args: Args<typeof domainsOps.deleteDomain>) { return domainsOps.deleteDomain(this, ...args); }
   deleteDraft(...args: Args<typeof contentOps.deleteDraft>) { return contentOps.deleteDraft(this, ...args); }
-  deleteTemplate(...args: Args<typeof contentOps.deleteTemplate>) { return contentOps.deleteTemplate(this, ...args); }
+  deleteTemplate(...args: Args<typeof templatesOps.deleteTemplate>) { return templatesOps.deleteTemplate(this, ...args); }
   purge(...args: Args<typeof maintenanceOps.purge>) { return maintenanceOps.purge(this, ...args); }
   reencrypt(...args: Args<typeof maintenanceOps.reencrypt>) { return maintenanceOps.reencrypt(this, ...args); }
   revalidateDomains(...args: Args<typeof domainsOps.revalidateDomains>) { return domainsOps.revalidateDomains(this, ...args); }
@@ -95,8 +100,9 @@ export class PostgresStore {
   getDraft(...args: Args<typeof contentOps.getDraft>) { return contentOps.getDraft(this, ...args); }
   listDrafts(...args: Args<typeof contentOps.listDrafts>) { return contentOps.listDrafts(this, ...args); }
   sendDraft(...args: Args<typeof contentOps.sendDraft>) { return contentOps.sendDraft(this, ...args); }
-  saveTemplate(...args: Args<typeof contentOps.saveTemplate>) { return contentOps.saveTemplate(this, ...args); }
-  renderTemplate(...args: Args<typeof contentOps.renderTemplate>) { return contentOps.renderTemplate(this, ...args); }
+  saveTemplate(...args: Args<typeof templatesOps.saveTemplate>) { return templatesOps.saveTemplate(this, ...args); }
+  listTemplateVersions(...args: Args<typeof templatesOps.listTemplateVersions>) { return templatesOps.listTemplateVersions(this, ...args); }
+  renderTemplate(...args: Args<typeof templatesOps.renderTemplate>) { return templatesOps.renderTemplate(this, ...args); }
   storeInbound(...args: Args<typeof inboundOps.storeInbound>) { return inboundOps.storeInbound(this, ...args); }
   listenSmtp(...args: Args<typeof inboundOps.listenSmtp>) { return inboundOps.listenSmtp(this, ...args); }
   startWorker(...args: Args<typeof queueOps.startWorker>) { return queueOps.startWorker(this, ...args); }
@@ -109,6 +115,13 @@ export class PostgresStore {
   claimMessage(...args: Args<typeof queueOps.claimMessage>) { return queueOps.claimMessage(this, ...args); }
   deliverNext(...args: Args<typeof deliveryOps.deliverNext>) { return deliveryOps.deliverNext(this, ...args); }
   deliverClaimed(...args: Args<typeof deliveryOps.deliverClaimed>) { return deliveryOps.deliverClaimed(this, ...args); }
+  replay(...args: Args<typeof messagesOps.replay>) { return messagesOps.replay(this, ...args); }
+  addSuppression(...args: Args<typeof suppressionsOps.addSuppression>) { return suppressionsOps.addSuppression(this, ...args); }
+  listSuppressions(...args: Args<typeof suppressionsOps.listSuppressions>) { return suppressionsOps.listSuppressions(this, ...args); }
+  removeSuppression(...args: Args<typeof suppressionsOps.removeSuppression>) { return suppressionsOps.removeSuppression(this, ...args); }
+  listAttachments(...args: Args<typeof attachmentsOps.listAttachments>) { return attachmentsOps.listAttachments(this, ...args); }
+  getAttachment(...args: Args<typeof attachmentsOps.getAttachment>) { return attachmentsOps.getAttachment(this, ...args); }
+  cancel(...args: Args<typeof messagesOps.cancel>) { return messagesOps.cancel(this, ...args); }
   resolveDelivery(...args: Args<typeof deliveryOps.resolveDelivery>) { return deliveryOps.resolveDelivery(this, ...args); }
   completeMessage(...args: Args<typeof queueOps.completeMessage>) { return queueOps.completeMessage(this, ...args); }
   failMessage(...args: Args<typeof queueOps.failMessage>) { return queueOps.failMessage(this, ...args); }

@@ -6,10 +6,10 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 
 | Estado | Requisitos |
 |---|---|
-| IMPLEMENTED_VERIFIED | 36 |
+| IMPLEMENTED_VERIFIED | 41 |
 | IMPLEMENTED_NOT_VERIFIED | 2 |
-| PARTIAL | 31 |
-| NOT_IMPLEMENTED | 41 |
+| PARTIAL | 33 |
+| NOT_IMPLEMENTED | 34 |
 | Total | 110 |
 
 ## §3 Modos y distribución
@@ -35,7 +35,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | M17 | `.env.example` y precedencia documentada | NOT_IMPLEMENTED | no existe |
 | M18 | SQLite por defecto, WAL, foreign keys, busy timeout, migraciones | IMPLEMENTED_VERIFIED | sqlite-schema.js; upgrade-history |
 | M19 | Cola persistente con leases, backpressure y recuperación | IMPLEMENTED_VERIFIED | resilience.audit |
-| M20 | Ficheros binarios fuera de la base con checksum y GC | NOT_IMPLEMENTED | MIME en la base |
+| M20 | Ficheros binarios fuera de la base con checksum y GC | PARTIAL | adjuntos de salida fuera de la base con SHA-256, borrados en `purge` (`messaging.audit.mjs`); sin barrido de huérfanos; el MIME entrante sigue en la base |
 | M21 | PostgreSQL opcional | IMPLEMENTED_VERIFIED | contract.audit |
 | M22 | Redis/BullMQ opcional | NOT_IMPLEMENTED | - |
 | M23 | S3/R2/MinIO opcional | PARTIAL | S3ObjectStore suelto, no conectado; solo fixture |
@@ -62,11 +62,11 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | C02 | Buzones y alias | IMPLEMENTED_VERIFIED | contract.audit |
 | C03 | Reglas de recepción | NOT_IMPLEMENTED | - |
 | C04 | Envío from, to, asunto, texto, HTML, idempotency key | IMPLEMENTED_VERIFIED | contract.audit |
-| C05 | cc, bcc, replyTo, headers permitidos | NOT_IMPLEMENTED | replyTo solo se usa al responder hilos entrantes |
-| C06 | Adjuntos en envío y lectura | NOT_IMPLEMENTED | MIME entrante se guarda; sin API |
-| C07 | Envío programado, metadata/tags | NOT_IMPLEMENTED | - |
+| C05 | cc, bcc, replyTo, headers permitidos | IMPLEMENTED_VERIFIED | `messaging.audit.mjs`, ambos backends |
+| C06 | Adjuntos en envío y lectura | IMPLEMENTED_VERIFIED | envío y lectura (enviados y recibidos), `messaging.audit.mjs`; drafts sin adjuntos |
+| C07 | Envío programado, metadata/tags | IMPLEMENTED_VERIFIED | `sendAt`, `tags`, `metadata`, `messaging.audit.mjs` |
 | C08 | Plantillas con escape e interpolación validada | IMPLEMENTED_VERIFIED | suite producto |
-| C09 | Plantillas versionadas y preview | PARTIAL | render; sin versiones |
+| C09 | Plantillas versionadas y preview | IMPLEMENTED_VERIFIED | versiones y previsualización, `messaging.audit.mjs` |
 | C10 | MX múltiple, 4xx/5xx, null MX, timeouts, límites | IMPLEMENTED_VERIFIED | v3 transport.audit |
 | C11 | STARTTLS y TLS obligatorio configurable | IMPLEMENTED_VERIFIED | test/postry.test.js |
 | C12 | MTA-STS / DANE | NOT_IMPLEMENTED | - |
@@ -74,11 +74,11 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | C14 | Rotación de claves DKIM por selector | PARTIAL | selector configurable; sin gestión |
 | C15 | ARC | NOT_IMPLEMENTED | - |
 | C16 | DSN/rebotes autenticados | IMPLEMENTED_VERIFIED | delivery.audit |
-| C17 | Complaints y lista de supresión | NOT_IMPLEMENTED | - |
+| C17 | Complaints y lista de supresión | PARTIAL | lista de supresión y alta por rechazo `RCPT`/DSN 5.1.x; quejas solo a mano, sin ARF |
 | C18 | Estados queued, processing, accepted_by_remote, deferred, bounced, failed, delivery_uncertain | IMPLEMENTED_VERIFIED | delivery.audit |
-| C19 | Estados scheduled y cancelled; cancelación | NOT_IMPLEMENTED | - |
+| C19 | Estados scheduled y cancelled; cancelación | IMPLEMENTED_VERIFIED | `scheduled`, `cancelled` y `cancel`, `messaging.audit.mjs` |
 | C20 | Reintentos con backoff, jitter, ventana máxima | IMPLEMENTED_VERIFIED | delivery.js; delivery.audit |
-| C21 | DLQ y replay auditado | PARTIAL | estado failed y `resolve` para inciertos; sin replay ni auditoría |
+| C21 | DLQ y replay auditado | PARTIAL | `replay` con evento; no registra quién lo pidió |
 | C22 | Cuotas por proyecto, tamaño, destinatarios y tasa | PARTIAL | sin cuota por cuenta/dominio ni concurrencia saliente |
 | C23 | Receptor sin relay, 250 tras persistir, límites | IMPLEMENTED_VERIFIED | suite y v3 audit |
 | C24 | Submission autenticado 587/465 | NOT_IMPLEMENTED | AUTH deshabilitado en el receptor |
@@ -130,7 +130,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | G08 | Fuerza bruta y abuso por cuenta/IP en API | NOT_IMPLEMENTED | solo tasa SMTP por IP |
 | G09 | Validación, SQL parametrizado, CRLF, smuggling, CSP | IMPLEMENTED_VERIFIED | v1-v3 audit |
 | G10 | SSRF con IP fijada y excepción administrativa | IMPLEMENTED_VERIFIED | v3 transport.audit |
-| G11 | Adjuntos: límites, nombres, scanner, content-disposition | NOT_IMPLEMENTED | no hay adjuntos |
+| G11 | Adjuntos: límites, nombres, scanner, content-disposition | PARTIAL | límites, nombre validado y `Content-Disposition: attachment`; sin scanner |
 | G12 | Puertos Scanner/SpamClassifier con estado not_scanned | NOT_IMPLEMENTED | - |
 | G13 | Auditoría de uso y administración | NOT_IMPLEMENTED | solo eventos de entrega |
 | G14 | Exportación, borrado y retención por tenant | PARTIAL | purge manual; sin exportación |

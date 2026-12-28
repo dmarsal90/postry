@@ -2,12 +2,13 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { PoolClient, Queryable } from 'pg';
 import { attemptDelivery, deliveryRetryDelay, retriesExhausted, finalStatus, validateResolution, recipientCounts, statusAfterReport, messageReference, matchesReference, DSN_OUTCOMES } from '../delivery.js';
-import { httpError } from '../rules.js';
+import { recipientsOf, httpError } from '../rules.js';
 import type { ClaimOptions, ResolveInput } from '../../types/common.js';
 import type { DeliveryOutcome, StatusRow } from '../delivery.js';
 import type { DeliveryStatusReport } from '../dsn.js';
 import type { ClaimedJob } from './context.js';
 import { timestamp, requireOwner, recordEvent } from './context.js';
+import { suppress, suppressedAmong } from './suppressions.js';
 import type { PostgresStore } from '../postgres-store.js';
 
 export async function deliverNext(store: PostgresStore, options: ClaimOptions = {}) {
@@ -47,6 +48,7 @@ export async function applyDsn(store: PostgresStore, client: PoolClient, report:
     VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`,
   [createHash('sha256').update(JSON.stringify([tenantId, projectId, report])).digest('hex'), ...scope, report.recipient, report.action]);
   if (!inserted.rowCount) return;
+  if (report.action === 'failed' && report.status?.startsWith('5.1.')) await suppress(client, { tenantId, projectId }, report.recipient, 'hard_bounce');
   if (outcome.recipient) {
     await client.query(`UPDATE postry_delivery_recipients SET status=$5,response_code=$6,updated_at=clock_timestamp()
       WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND lower(recipient)=$4`, [...scope, report.recipient, outcome.recipient, report.responseCode]);
@@ -61,7 +63,7 @@ export async function applyDsn(store: PostgresStore, client: PoolClient, report:
 
 export async function deliverClaimedWithLease(store: PostgresStore, job: ClaimedJob & { leaseHeartbeatError: () => Error | null }) {
   const { tenant_id: tenantId, project_id: projectId, messageId } = { ...job, messageId: job.payload.messageId };
-  for (const recipient of job.message.to) {
+  for (const recipient of recipientsOf(job.message)) {
     await store.pool.query(`INSERT INTO postry_delivery_recipients(tenant_id,project_id,message_id,recipient,status)
       VALUES($1,$2,$3,$4,'queued') ON CONFLICT(tenant_id,project_id,message_id,recipient) DO NOTHING`,
     [tenantId, projectId, messageId, recipient]);
@@ -77,8 +79,12 @@ export async function deliverClaimedWithLease(store: PostgresStore, job: Claimed
   if (interrupted.rowCount) await event('delivery.uncertain', { reason: 'worker_interrupted' });
   const pending = await store.pool.query(`SELECT recipient FROM postry_delivery_recipients
     WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND status='queued' ORDER BY recipient`, scope);
+  // Suppressed after the message was submitted: never contacted.
+  const suppressed = new Set(await suppressedAmong(store.pool, { tenantId, projectId }, pending.rows.map((row) => row.recipient)));
+  for (const recipient of suppressed) { await setRecipient(recipient, 'bounced', null, 0); await event('delivery.suppressed', { recipient }); }
+  const recipients = pending.rows.map((row) => row.recipient).filter((recipient) => !suppressed.has(recipient));
   const outcome = await attemptDelivery({
-    transport: store.smtpTransport!, message: job.message, messageId, reference: messageReference(await dsnKey(store), messageId), recipients: pending.rows.map((row) => row.recipient),
+    transport: store.smtpTransport!, message: job.message, messageId, reference: messageReference(await dsnKey(store), messageId), recipients,
     markSending: async (list) => {
       if (job.leaseHeartbeatError?.()) throw Object.assign(new Error('SMTP delivery lease could not be renewed'), { code: 'LEASE_RENEWAL_FAILED' });
       for (const recipient of list) await setRecipient(recipient, 'sending', null, 0);
@@ -93,6 +99,7 @@ export async function deliverClaimedWithLease(store: PostgresStore, job: Claimed
     await setRecipient(recipient, 'delivery_uncertain');
     await event('delivery.uncertain', { recipient });
   }
+  for (const recipient of outcome.hardBounces) await suppress(store.pool, { tenantId, projectId }, recipient, 'hard_bounce');
   return settleDelivery(store, job, scope, outcome);
 }
 

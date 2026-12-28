@@ -140,6 +140,40 @@ export class PostryClient {
     return this.#request('/api/v1/purge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ before }) });
   }
 
+  replayMessage(id) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/replay`, { method: 'POST' });
+  }
+
+  listSuppressions() {
+    return this.#request('/api/v1/suppressions');
+  }
+
+  addSuppression(address, reason) {
+    return this.#request('/api/v1/suppressions', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address, reason }),
+    });
+  }
+
+  removeSuppression(address) {
+    return this.#request(`/api/v1/suppressions/${encodeURIComponent(address)}`, { method: 'DELETE' });
+  }
+
+  listTemplateVersions(name) {
+    return this.#request(`/api/v1/templates/${encodeURIComponent(name)}/versions`);
+  }
+
+  listAttachments(id) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/attachments`);
+  }
+
+  getAttachment(id, index) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(index)}`);
+  }
+
+  cancelMessage(id) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+  }
+
   resolveDelivery(id, action) {
     return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/resolve`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }),

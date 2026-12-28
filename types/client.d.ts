@@ -17,6 +17,14 @@ export declare class PostryClient {
   renderTemplate(name: string, variables?: Record<string, unknown>): Promise<any>;
   listEvents(options?: Page): Promise<any>;
   queueStats(): Promise<any>;
+  replayMessage(id: string): Promise<any>;
+  listSuppressions(): Promise<any>;
+  addSuppression(address: string, reason?: 'manual' | 'complaint'): Promise<any>;
+  removeSuppression(address: string): Promise<any>;
+  listTemplateVersions(name: string): Promise<any>;
+  listAttachments(id: string): Promise<any>;
+  getAttachment(id: string, index: number): Promise<any>;
+  cancelMessage(id: string): Promise<any>;
   resolveDelivery(id: string, action: 'accepted' | 'bounced' | 'retry'): Promise<any>;
   purge(before: string): Promise<any>;
   deleteMailbox(id: string): Promise<any>;

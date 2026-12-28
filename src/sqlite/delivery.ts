@@ -1,4 +1,5 @@
 // SQLite: SMTP delivery, its outcome and delivery reports.
+import { recipientsOf } from '../rules.js';
 import { createHash } from 'node:crypto';
 import { attemptDelivery, deliveryRetryDelay, retriesExhausted, finalStatus, validateResolution, recipientCounts, statusAfterReport, messageReference, matchesReference, DSN_OUTCOMES, DEFAULT_MAX_ATTEMPTS } from '../delivery.js';
 import type { ClaimOptions, ResolveInput } from '../../types/common.js';
@@ -6,6 +7,7 @@ import type { DeliveryOutcome, StatusRow } from '../delivery.js';
 import type { DeliveryStatusReport } from '../dsn.js';
 import type { Job } from './context.js';
 import { now, json, assertOpen, recordEvent, authenticate } from './context.js';
+import { suppress, suppressedAmong } from './suppressions.js';
 import type { Postry } from '../index.js';
 
 export async function deliverNext(store: Postry, options: ClaimOptions = {}) {
@@ -27,7 +29,7 @@ export async function deliverNext(store: Postry, options: ClaimOptions = {}) {
   const setRecipient = (recipient: string, status: string, code: number | null = null, attempted = 1) => store.db.prepare(`UPDATE delivery_recipients SET status=?,response_code=?,attempts=attempts+?,updated_at=?
     WHERE tenant_id=? AND project_id=? AND message_id=? AND recipient=?`).run(status, code, attempted, now(), ...scope, recipient);
   try {
-    for (const recipient of job.message.to) {
+    for (const recipient of recipientsOf(job.message)) {
       store.db.prepare(`INSERT OR IGNORE INTO delivery_recipients(tenant_id,project_id,message_id,recipient,status,response_code,attempts,updated_at)
         VALUES(?,?,?,?,'queued',NULL,0,?)`).run(...scope, recipient, now());
     }
@@ -35,8 +37,12 @@ export async function deliverNext(store: Postry, options: ClaimOptions = {}) {
     const interrupted = store.db.prepare("UPDATE delivery_recipients SET status='delivery_uncertain',updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND status='sending'")
       .run(now(), ...scope);
     if (interrupted.changes) event('delivery.uncertain', { reason: 'worker_interrupted' });
-    const recipients = store.db.prepare("SELECT recipient FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND message_id=? AND status='queued' ORDER BY recipient")
+    const queued = store.db.prepare("SELECT recipient FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND message_id=? AND status='queued' ORDER BY recipient")
       .all(...scope).map((row) => row.recipient);
+    // Suppressed after the message was submitted: never contacted.
+    const suppressed = new Set(suppressedAmong(store, job, queued));
+    for (const recipient of suppressed) { setRecipient(recipient, 'bounced', null, 0); event('delivery.suppressed', { recipient }); }
+    const recipients = queued.filter((recipient) => !suppressed.has(recipient));
     const outcome = await attemptDelivery({
       transport: store.smtpTransport, message: job.message, messageId: job.messageId, reference: messageReference(store.dsnSecret, job.messageId), recipients,
       markSending: (list) => { for (const recipient of list) setRecipient(recipient, 'sending', null, 0); },
@@ -50,6 +56,7 @@ export async function deliverNext(store: Postry, options: ClaimOptions = {}) {
       setRecipient(recipient, 'delivery_uncertain');
       event('delivery.uncertain', { recipient });
     }
+    for (const recipient of outcome.hardBounces) suppress(store, job, recipient, 'hard_bounce');
     return settleDelivery(store, job, outcome);
   } finally {
     clearInterval(leaseHeartbeat);
@@ -133,6 +140,7 @@ export function applyDsn(store: Postry, report: DeliveryStatusReport | null, ten
   const inserted = store.db.prepare('INSERT OR IGNORE INTO dsn_reports(report_hash,tenant_id,project_id,message_id,recipient,action,created_at) VALUES(?,?,?,?,?,?,?)')
     .run(createHash('sha256').update(json([tenantId, projectId, report])).digest('hex'), ...scope, report.recipient, report.action, now());
   if (inserted.changes !== 1) return;
+  if (report.action === 'failed' && report.status?.startsWith('5.1.')) suppress(store, { tenantId, projectId }, report.recipient, 'hard_bounce');
   if (outcome.recipient) {
     store.db.prepare('UPDATE delivery_recipients SET status=?,response_code=?,updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND lower(recipient)=?')
       .run(outcome.recipient, report.responseCode, now(), ...scope, report.recipient);

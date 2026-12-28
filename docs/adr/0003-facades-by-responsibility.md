@@ -20,3 +20,5 @@ No hay capa de aplicación común con puertos de repositorio: `Postry` es síncr
 
 - Las operaciones nuevas se añaden en el módulo de su responsabilidad, en los dos almacenamientos.
 - Las funciones de los módulos reciben la fachada entera; reducir esa dependencia a interfaces pequeñas es un paso posterior.
+
+La fase C añadió `templates`, `suppressions` y `attachments` en cada backend.

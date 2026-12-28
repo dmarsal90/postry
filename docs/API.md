@@ -33,6 +33,30 @@ Solo se escucha en loopback y no usa TLS local. La clave se envía como `Authori
 
 Los listados aceptan `before=<ISO>` y `beforeId=<id>` para paginar hacia atrás: usa el `createdAt` (en drafts, `updatedAt`) y el `id` del último elemento. Sin `beforeId`, los elementos con la misma marca de tiempo se omiten.
 
+## Destinatarios y cabeceras
+
+`send` y los drafts aceptan `cc`, `bcc`, `replyTo` y `headers`. `bcc` se entrega pero nunca se escribe en el mensaje. `to` necesita al menos una dirección y `to`+`cc`+`bcc` suman como máximo 100. En `headers` solo se admiten `X-*` (salvo `X-Postry-*`), `List-Id`, `List-Unsubscribe`, `List-Unsubscribe-Post`, `In-Reply-To` y `References`, en ASCII imprimible.
+
+## Envío programado y cancelación
+
+`sendAt` (ISO 8601, hasta un año) deja el mensaje en `scheduled` hasta esa hora; una hora pasada se envía ya. `cancel({ apiKey, id })` o `POST /api/v1/messages/{id}/cancel` lo pasa a `cancelled` solo si ningún worker ha empezado a entregarlo (409 en caso contrario). `tags` (hasta 10) y `metadata` (hasta 20 claves de texto) se guardan y se devuelven, pero no viajan en el correo.
+
+## Supresiones y replay
+
+Cada proyecto tiene una lista de direcciones a las que no se envía: `addSuppression`/`listSuppressions`/`removeSuppression` o `/api/v1/suppressions`. Enviar a una dirección suprimida devuelve 422; si se suprime después de encolar, no se contacta. Se añaden solas cuando el servidor rechaza el destinatario en `RCPT` (550, 551, 553) o llega un DSN autenticado `5.1.x`. Las quejas (`complaint`) se registran a mano: no se procesan informes ARF.
+
+`replay({ apiKey, id })` o `POST /api/v1/messages/{id}/replay` vuelve a encolar un mensaje `failed`, `bounced` o `partial_bounce`, solo hacia quien no lo recibió, y deja el evento `message.replayed` (sin identificar aún al operador). Los inciertos se resuelven con `resolve`.
+
+## Plantillas versionadas
+
+Cada `saveTemplate` crea una versión (se conservan las 50 últimas). `listTemplateVersions({ apiKey, name })` las devuelve y `renderTemplate({ ..., version })` previsualiza una concreta; sin `version` usa la vigente. Una plantilla anterior a este cambio no tiene historial hasta que se vuelve a guardar.
+
+## Adjuntos
+
+`send` acepta `attachments: [{ filename, contentType, content }]` (`content` en base64 o bytes): hasta 10 ficheros, 5 MiB cada uno y 10 MiB en total. Los drafts no los admiten. `listAttachments` y `getAttachment({ id, index })` leen los de un mensaje enviado o recibido (`GET /api/v1/messages/{id}/attachments[/{index}]`, contenido en base64).
+
+Los bytes van fuera de la base de datos, cifrados si hay `encryption` y comprobados con SHA-256. SQLite los guarda en `<dataDir>/attachments`; `backup` los copia a `<destino>.attachments` y `restore` los recupera. PostgreSQL necesita `attachmentStore` accesible desde todos los workers (`S3ObjectStore` sirve). `purge` borra los ficheros; si el proceso cae entre el borrado de filas y el de ficheros quedan huérfanos. No se analizan en busca de malware.
+
 ## Claves, permisos y límites
 
 - Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.

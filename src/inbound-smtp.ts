@@ -1,14 +1,14 @@
 // SMTP receiving adapter shared by both backends: protocol, limits and sender authentication.
 // Storage is supplied by the backend: findRecipient, countMessage and store.
-import { simpleParser,type ParsedMail } from 'mailparser';
-import { SMTPServer,type SMTPServerDataStream,type SMTPServerSession } from 'smtp-server';
+import { simpleParser, type ParsedMail } from 'mailparser';
+import { SMTPServer, type SMTPServerDataStream, type SMTPServerSession } from 'smtp-server';
 import type { AddressInfo } from 'node:net';
-import type { Awaitable,DomainAuth,Listener } from '../types/common.js';
+import type { Awaitable, DomainAuth, Listener } from '../types/common.js';
 import type { DeliveryStatusReport } from './dsn.js';
 import type { Closer } from './http-api.js';
 import { connectionLimiter } from './access.js';
-import { verifyDkim,type DkimResult } from './dkim.js';
-import { evaluateDmarc,evaluateSpf,type DmarcResult,type SpfResult } from './domain-auth.js';
+import { verifyDkim, type DkimResult } from './dkim.js';
+import { evaluateDmarc, evaluateSpf, type DmarcResult, type SpfResult } from './domain-auth.js';
 import { parseDeliveryStatusReport } from './dsn.js';
 import { httpError } from './rules.js';
 

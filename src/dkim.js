@@ -121,7 +121,7 @@ function tagsOf(value) {
     }
     return result;
 }
-export function createDkimSigner({ domain, selector, privateKey, headers = ['from', 'to', 'subject', 'date', 'message-id', 'mime-version', 'content-type', 'content-transfer-encoding'], canonicalization = 'relaxed/relaxed' }) {
+export function createDkimSigner({ domain, selector, privateKey, headers = ['from', 'to', 'subject', 'date', 'message-id', 'mime-version', 'content-type', 'content-transfer-encoding', 'cc', 'reply-to', 'list-unsubscribe', 'list-unsubscribe-post'], canonicalization = 'relaxed/relaxed' }) {
     if (typeof domain !== 'string' || !/^[a-z0-9.-]+$/i.test(domain) || typeof selector !== 'string' || !/^[a-z0-9_-]+$/i.test(selector))
         throw new TypeError('DKIM domain or selector is invalid');
     if (!privateKey)

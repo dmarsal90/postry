@@ -1,8 +1,10 @@
 // PostgreSQL: submitting and reading outbound mail.
 import { randomUUID } from 'node:crypto';
-import { httpError, pageCursor, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
+import { recipientsOf, suppressedError, dueAt, envelopeOf, withEnvelope, httpError, pageCursor, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
-import { timestamp, openBodies, requireOwner, requireVerifiedDomain } from './context.js';
+import { timestamp, openBodies, requireOwner, requireVerifiedDomain, transaction } from './context.js';
+import { storeAttachments } from './attachments.js';
+import { suppressedAmong } from './suppressions.js';
 export async function send(store, input) {
     const owner = await requireOwner(store, input?.apiKey, 'send');
     const message = { ...validateMessage(input), idempotencyKey: validateIdempotencyKey(input.idempotencyKey) };
@@ -22,9 +24,9 @@ export async function send(store, input) {
                 return { id: existing.rows[0].id, status: existing.rows[0].status, duplicate: true };
             }
         }
-        await queueMessage(store, client, owner, id, message, hash);
+        const status = await queueMessage(store, client, owner, id, message, hash);
         await client.query('COMMIT');
-        return { id, status: 'queued', duplicate: false };
+        return { id, status, duplicate: false };
     }
     catch (error) {
         await client.query('ROLLBACK');
@@ -44,34 +46,85 @@ export async function send(store, input) {
 }
 // Inside the caller's transaction: the quota check, the stored message, its job and the queued event.
 export async function queueMessage(store, client, owner, messageId, message, hash) {
+    const blocked = await suppressedAmong(client, owner, recipientsOf(message));
+    if (blocked.length)
+        throw suppressedError(blocked);
+    const due = dueAt(message);
+    const status = due ? 'scheduled' : 'queued';
     // Locking the project row serializes the count with the insert that follows it.
     await client.query('SELECT id FROM postry_projects WHERE tenant_id=$1 AND id=$2 FOR UPDATE', [owner.tenantId, owner.projectId]);
     const pending = await client.query(`SELECT count(*)::integer AS count FROM postry_jobs
     WHERE tenant_id=$1 AND project_id=$2 AND status IN ('queued','processing')`, [owner.tenantId, owner.projectId]);
     if (pending.rows[0].count >= store.maxPendingJobs)
         throw httpError('PostgreSQL queue is full', 503);
-    await client.query(`INSERT INTO postry_messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash)
-    VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,'queued',$9,$10)`, [messageId, owner.tenantId, owner.projectId, message.from, JSON.stringify(message.to), message.subject,
+    await client.query(`INSERT INTO postry_messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash,extra_json)
+    VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$12,$9,$10,$11::jsonb)`, [messageId, owner.tenantId, owner.projectId, message.from, JSON.stringify(message.to), message.subject,
         store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenantId, owner.projectId)),
-        store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenantId, owner.projectId)), message.idempotencyKey, hash]);
-    await client.query(`INSERT INTO postry_jobs(id,tenant_id,project_id,payload,status)
-    VALUES($1,$2,$3,$4::jsonb,'queued')`, [randomUUID(), owner.tenantId, owner.projectId, JSON.stringify({ messageId })]);
-    const event = { id: randomUUID(), type: 'message.queued', createdAt: timestamp(), data: { messageId } };
+        store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenantId, owner.projectId)), message.idempotencyKey, hash, JSON.stringify(envelopeOf(message)), status]);
+    if (message.attachments)
+        await storeAttachments(store, client, owner, messageId, message.attachments);
+    await client.query(`INSERT INTO postry_jobs(id,tenant_id,project_id,payload,status,created_at,available_at)
+    VALUES($1,$2,$3,$4::jsonb,'queued',COALESCE($5::timestamptz,clock_timestamp()),COALESCE($5::timestamptz,clock_timestamp()))`, [randomUUID(), owner.tenantId, owner.projectId, JSON.stringify({ messageId }), due]);
+    const event = { id: randomUUID(), type: `message.${status}`, createdAt: timestamp(), data: { messageId } };
     await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)', [event.id, owner.tenantId, owner.projectId, messageId, event.type, JSON.stringify(event)]);
+    return status;
+}
+// Only a message no worker has started on can still be cancelled.
+export async function cancel(store, { apiKey, id }) {
+    const owner = await requireOwner(store, apiKey, 'send');
+    const scope = [owner.tenantId, owner.projectId, String(id)];
+    return transaction(store, async (client) => {
+        const message = await client.query('SELECT status FROM postry_messages WHERE tenant_id=$1 AND project_id=$2 AND id::text=$3', scope);
+        if (!message.rowCount)
+            throw httpError('message not found', 404);
+        if (message.rows[0].status === 'cancelled')
+            return { id: String(id), status: 'cancelled' };
+        const stopped = await client.query(`UPDATE postry_jobs SET status='cancelled',completed_at=clock_timestamp()
+      WHERE tenant_id=$1 AND project_id=$2 AND payload->>'messageId'=$3 AND status='queued'
+      AND NOT EXISTS (SELECT 1 FROM postry_delivery_recipients r WHERE r.tenant_id=$1 AND r.project_id=$2 AND r.message_id::text=$3)`, scope);
+        if (!stopped.rowCount)
+            throw httpError('message can no longer be cancelled', 409);
+        await client.query("UPDATE postry_messages SET status='cancelled' WHERE tenant_id=$1 AND project_id=$2 AND id::text=$3", scope);
+        const event = { id: randomUUID(), type: 'message.cancelled', createdAt: timestamp(), data: { messageId: String(id) } };
+        await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)', [event.id, ...scope, event.type, JSON.stringify(event)]);
+        return { id: String(id), status: 'cancelled' };
+    });
+}
+// Sends a failed message again, to the recipients that did not get it. An uncertain one goes through resolveDelivery.
+export async function replay(store, { apiKey, id }) {
+    const owner = await requireOwner(store, apiKey, 'send');
+    const scope = [owner.tenantId, owner.projectId, String(id)];
+    return transaction(store, async (client) => {
+        const message = await client.query('SELECT status FROM postry_messages WHERE tenant_id=$1 AND project_id=$2 AND id::text=$3 FOR UPDATE', scope);
+        if (!message.rowCount)
+            throw httpError('message not found', 404);
+        if (!['failed', 'bounced', 'partial_bounce'].includes(message.rows[0].status))
+            throw httpError('only a failed or bounced message can be replayed', 409);
+        const pending = await client.query(`SELECT count(*)::integer AS count FROM postry_jobs WHERE tenant_id=$1 AND project_id=$2 AND status IN ('queued','processing')`, [owner.tenantId, owner.projectId]);
+        if (pending.rows[0].count >= store.maxPendingJobs)
+            throw httpError('PostgreSQL queue is full', 503);
+        await client.query("UPDATE postry_delivery_recipients SET status='queued',updated_at=clock_timestamp() WHERE tenant_id=$1 AND project_id=$2 AND message_id::text=$3 AND status='bounced'", scope);
+        await client.query(`UPDATE postry_jobs SET status='queued',attempts=0,created_at=clock_timestamp(),available_at=clock_timestamp(),completed_at=NULL,last_error_code=NULL
+      WHERE tenant_id=$1 AND project_id=$2 AND payload->>'messageId'=$3`, scope);
+        await client.query("UPDATE postry_messages SET status='queued' WHERE tenant_id=$1 AND project_id=$2 AND id::text=$3", scope);
+        const event = { id: randomUUID(), type: 'message.replayed', createdAt: timestamp(), data: { messageId: String(id) } };
+        await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)', [event.id, ...scope, event.type, JSON.stringify(event)]);
+        return { id: String(id), status: 'queued' };
+    });
 }
 export async function listMessages(store, { apiKey, limit = 50, before, beforeId } = {}) {
     const owner = await requireOwner(store, apiKey, 'read');
     validateLimit(limit);
     const { time, id } = pageCursor(before, beforeId);
-    const result = await store.pool.query(`SELECT id,from_address AS "from",to_json AS "to",subject,status,created_at AS "createdAt"
+    const result = await store.pool.query(`SELECT id,from_address AS "from",to_json AS "to",extra_json AS extra,subject,status,created_at AS "createdAt"
     FROM postry_messages WHERE tenant_id=$1 AND project_id=$2 AND ($4::timestamptz IS NULL OR created_at<$4 OR (created_at=$4 AND id::text COLLATE "C"<$5)) ORDER BY created_at DESC, id::text COLLATE "C" DESC LIMIT $3`, [owner.tenantId, owner.projectId, limit, time, id]);
-    return result.rows;
+    return result.rows.map((row) => withEnvelope(row));
 }
 export async function getMessage(store, { apiKey, id }) {
     const owner = await requireOwner(store, apiKey, 'read');
-    const result = await store.pool.query(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,status,
+    const result = await store.pool.query(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra,status,
     created_at AS "createdAt" FROM postry_messages WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3`, [String(id), owner.tenantId, owner.projectId]);
     if (!result.rowCount)
         throw httpError('message not found', 404);
-    return openBodies(store, result.rows[0], 'messages', result.rows[0].id, owner.tenantId, owner.projectId);
+    return withEnvelope(openBodies(store, result.rows[0], 'messages', result.rows[0].id, owner.tenantId, owner.projectId));
 }

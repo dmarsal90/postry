@@ -13,3 +13,5 @@ Base: los 96 clasificados en `audit/v5/ESLINT_SECURITY_REVIEW.md`. Salida comple
 Tras separar las fachadas (ADR 0003), los avisos clasificados para `src/index.js` y `src/postgres-store.js` aparecen en `src/sqlite/` y `src/postgres/`: mismo código, mismo número por regla (109 en total, 0 errores).
 
 Pruebas de paridad y arquitectura: 7 avisos más (116), todos sobre claves y rutas fijas de las propias pruebas; `src/` no cambia.
+
+Fase C: los avisos nuevos en `src/` son 4 `detect-non-literal-fs-filename` en `attachments.js` (rutas con identificadores hasheados y clave validada); el resto, en pruebas.

@@ -1,9 +1,9 @@
 // PostgreSQL: drafts and templates.
 import { randomUUID } from 'node:crypto';
-import { assertVariables, httpError, pageCursor, payloadHash, renderTemplate as applyTemplate, validateDraft, validateIdempotencyKey, validateLimit, validateMessage, validateTemplate } from '../rules.js';
+import { envelopeOf, withEnvelope, httpError, pageCursor, payloadHash, validateDraft, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import { queueMessage } from './messages.js';
-import type { ById, DraftInput, Keyed, Paging, RenderInput, SendDraftInput, TemplateInput } from '../../types/common.js';
+import type { ById, DraftInput, Paging, SendDraftInput } from '../../types/common.js';
 import { openBodies, requireOwner, transaction, assertRoom, deleteOne, requireVerifiedDomain } from './context.js';
 import type { PostgresStore } from '../postgres-store.js';
 
@@ -11,45 +11,42 @@ export async function deleteDraft(store: PostgresStore, { apiKey, id }: Partial<
   return deleteOne(store, apiKey, 'send', 'DELETE FROM postry_drafts WHERE tenant_id=$1 AND project_id=$2 AND id::text=$3', id, 'draft');
 }
 
-export async function deleteTemplate(store: PostgresStore, { apiKey, name }: Partial<Keyed & { name: string }> = {}) {
-  return deleteOne(store, apiKey, 'manage', 'DELETE FROM postry_templates WHERE tenant_id=$1 AND project_id=$2 AND name=$3', name, 'template');
-}
-
 export async function saveDraft(store: PostgresStore, input: DraftInput) {
   const owner = await requireOwner(store, input?.apiKey, 'send');
-  const { from, to, subject, text, html } = validateDraft(input ?? {});
+  const draft = validateDraft(input ?? {});
+  const { from, to, subject, text, html } = draft;
   const id = String(input.id ?? randomUUID());
   const seal = (value: string, column: string) => store.vault.seal(value, encryptionContext('drafts', id, column, owner.tenantId, owner.projectId));
-  const values = [id, owner.tenantId, owner.projectId, from, JSON.stringify(to), subject, seal(text, 'text_body'), seal(html, 'html_body')];
-  const returning = 'RETURNING id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,created_at AS "createdAt",updated_at AS "updatedAt"';
+  const values = [id, owner.tenantId, owner.projectId, from, JSON.stringify(to), subject, seal(text, 'text_body'), seal(html, 'html_body'), JSON.stringify(envelopeOf(draft))];
+  const returning = 'RETURNING id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra,created_at AS "createdAt",updated_at AS "updatedAt"';
   const result = await transaction(store, async (client) => {
     if (input.id) {
-      return client.query(`UPDATE postry_drafts SET from_address=$4,to_json=$5::jsonb,subject=$6,text_body=$7,html_body=$8,updated_at=clock_timestamp()
+      return client.query(`UPDATE postry_drafts SET from_address=$4,to_json=$5::jsonb,subject=$6,text_body=$7,html_body=$8,extra_json=$9::jsonb,updated_at=clock_timestamp()
         WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3 ${returning}`, values);
     }
     await assertRoom(store, client, 'postry_drafts', 'drafts', owner);
-    return client.query(`INSERT INTO postry_drafts(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8) ${returning}`, values);
+    return client.query(`INSERT INTO postry_drafts(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,extra_json) VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$9::jsonb) ${returning}`, values);
   });
   if (!result.rowCount) throw httpError('draft not found', 404);
-  return openBodies(store, result.rows[0], 'drafts', id, owner.tenantId, owner.projectId);
+  return withEnvelope(openBodies(store, result.rows[0], 'drafts', id, owner.tenantId, owner.projectId));
 }
 
 export async function getDraft(store: PostgresStore, { apiKey, id }: ById) {
   const owner = await requireOwner(store, apiKey, 'read');
-  const result = await store.pool.query(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,
+  const result = await store.pool.query(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra,
     created_at AS "createdAt",updated_at AS "updatedAt" FROM postry_drafts WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3`, [String(id), owner.tenantId, owner.projectId]);
   if (!result.rowCount) throw httpError('draft not found', 404);
-  return openBodies(store, result.rows[0], 'drafts', result.rows[0].id, owner.tenantId, owner.projectId);
+  return withEnvelope(openBodies(store, result.rows[0], 'drafts', result.rows[0].id, owner.tenantId, owner.projectId));
 }
 
 export async function listDrafts(store: PostgresStore, { apiKey, limit = 50, before, beforeId }: Paging = {}) {
   const owner = await requireOwner(store, apiKey, 'read');
   validateLimit(limit);
   const { time, id } = pageCursor(before, beforeId);
-  const result = await store.pool.query(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,
+  const result = await store.pool.query(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra,
     created_at AS "createdAt",updated_at AS "updatedAt" FROM postry_drafts
     WHERE tenant_id=$1 AND project_id=$2 AND ($4::timestamptz IS NULL OR updated_at<$4 OR (updated_at=$4 AND id::text COLLATE "C"<$5)) ORDER BY updated_at DESC, id::text COLLATE "C" DESC LIMIT $3`, [owner.tenantId, owner.projectId, limit, time, id]);
-  return result.rows.map((row) => openBodies(store, row, 'drafts', row.id, owner.tenantId, owner.projectId));
+  return result.rows.map((row) => withEnvelope(openBodies(store, row, 'drafts', row.id, owner.tenantId, owner.projectId)));
 }
 
 export async function sendDraft(store: PostgresStore, { apiKey, id, idempotencyKey }: SendDraftInput) {
@@ -59,7 +56,7 @@ export async function sendDraft(store: PostgresStore, { apiKey, id, idempotencyK
   let hash;
   try {
     await client.query('BEGIN');
-    const draft = await client.query(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html
+    const draft = await client.query(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra
       FROM postry_drafts WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3 FOR UPDATE`, [id, owner.tenantId, owner.projectId]);
     if (!draft.rowCount) {
       const previous = await client.query(`SELECT s.message_id AS id,m.status FROM postry_draft_sends s
@@ -71,18 +68,18 @@ export async function sendDraft(store: PostgresStore, { apiKey, id, idempotencyK
     }
     const stored = openBodies(store, draft.rows[0], 'drafts', id, owner.tenantId, owner.projectId);
     if (!stored.to.length || (!stored.text && !stored.html)) throw httpError('draft requires recipients and a message body before sending');
-    const message = { ...validateMessage(stored), idempotencyKey: idempotencyKey ?? null };
+    const message = { ...validateMessage(withEnvelope(stored)), idempotencyKey: idempotencyKey ?? null };
     hash = payloadHash(message);
     await requireVerifiedDomain(store, owner, message.from, 'sender', client);
     const messageId = randomUUID();
-    await queueMessage(store, client, owner, messageId, message, hash);
+    const status = await queueMessage(store, client, owner, messageId, message, hash);
     await client.query(`INSERT INTO postry_draft_sends(tenant_id,project_id,draft_id,message_id,idempotency_key)
       VALUES($1,$2,$3,$4,$5)`, [owner.tenantId, owner.projectId, id, messageId, message.idempotencyKey]);
     const removed = await client.query('DELETE FROM postry_drafts WHERE id=$1 AND tenant_id=$2 AND project_id=$3',
       [id, owner.tenantId, owner.projectId]);
     if (!removed.rowCount) throw new Error('draft changed while it was being sent');
     await client.query('COMMIT');
-    return { id: messageId, status: 'queued', duplicate: false };
+    return { id: messageId, status, duplicate: false };
   } catch (error: any) {
     await client.query('ROLLBACK');
     if (error.code === '23505' && idempotencyKey) {
@@ -97,30 +94,3 @@ export async function sendDraft(store: PostgresStore, { apiKey, id, idempotencyK
   } finally { client.release(); }
 }
 
-export async function saveTemplate(store: PostgresStore, input: TemplateInput) {
-  const owner = await requireOwner(store, input?.apiKey, 'manage');
-  const { name, subject, text, html } = validateTemplate(input);
-  const result = await transaction(store, async (client) => {
-    await client.query('SELECT id FROM postry_projects WHERE tenant_id=$1 AND id=$2 FOR UPDATE', [owner.tenantId, owner.projectId]);
-    const existing = await client.query('SELECT id FROM postry_templates WHERE tenant_id=$1 AND project_id=$2 AND name=$3', [owner.tenantId, owner.projectId, name]);
-    if (!existing.rowCount) await assertRoom(store, client, 'postry_templates', 'templates', owner);
-    const templateId = existing.rows[0]?.id ?? randomUUID();
-    return client.query(`INSERT INTO postry_templates(id,tenant_id,project_id,name,subject,text_body,html_body)
-    VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(tenant_id,project_id,name) DO UPDATE SET subject=excluded.subject,
-    text_body=excluded.text_body,html_body=excluded.html_body,updated_at=clock_timestamp()
-    RETURNING id,name,subject,text_body AS text,html_body AS html,created_at AS "createdAt",updated_at AS "updatedAt"`,
-    [templateId, owner.tenantId, owner.projectId, name, subject,
-      store.vault.seal(text, encryptionContext('templates', templateId, 'text_body', owner.tenantId, owner.projectId)),
-      store.vault.seal(html, encryptionContext('templates', templateId, 'html_body', owner.tenantId, owner.projectId))]);
-  });
-  return openBodies(store, result.rows[0], 'templates', result.rows[0].id, owner.tenantId, owner.projectId);
-}
-
-export async function renderTemplate(store: PostgresStore, { apiKey, name, variables = {} }: RenderInput) {
-  const owner = await requireOwner(store, apiKey, 'send');
-  assertVariables(variables);
-  const result = await store.pool.query('SELECT id,subject,text_body AS text,html_body AS html FROM postry_templates WHERE tenant_id=$1 AND project_id=$2 AND name=$3',
-    [owner.tenantId, owner.projectId, name]);
-  if (!result.rowCount) throw httpError('template not found', 404);
-  return applyTemplate(openBodies(store, result.rows[0], 'templates', result.rows[0].id, owner.tenantId, owner.projectId), variables);
-}

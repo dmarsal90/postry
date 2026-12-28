@@ -51,13 +51,25 @@ export function statusAfterReport(action, rows) {
         return 'delivered_to_remote';
     return null;
 }
+// A refusal after DATA is about the content, so only the RCPT ones count against the address.
+function addressRefused(error, recipient) {
+    const atRcpt = error.atRcpt ?? (error.code === 'SMTP_RECIPIENT_REJECTED' ? error.rejected : undefined);
+    return atRcpt?.some((item) => item.recipient === recipient) ?? false;
+}
 // markSending runs just before the bytes leave; markAccepted as soon as a peer confirms.
 export async function attemptDelivery({ transport, message, messageId, reference, recipients, markSending, markAccepted }) {
     const accepted = [];
     const rejected = [];
     const uncertain = [];
     let errorCode = null;
+    const hardBounces = [];
     const reject = (recipient, code, permanent) => rejected.push({ recipient, code: code ?? (permanent ? 550 : 451), permanent });
+    // Only an answer to RCPT TO speaks about the address. shortcut: a few servers answer 550 for policy reasons; an operator can remove the entry.
+    const refused = (recipient, code, aboutAddress = true) => {
+        if (aboutAddress && [550, 551, 553].includes(code))
+            hardBounces.push(recipient);
+        reject(recipient, code, code >= 500);
+    };
     let raw;
     try {
         raw = createMimeMessage(message, { messageId: reference, dkim: transport.dkim });
@@ -65,7 +77,7 @@ export async function attemptDelivery({ transport, message, messageId, reference
     catch (error) {
         for (const recipient of recipients)
             reject(recipient, null, true);
-        return { accepted, rejected, uncertain, errorCode: error.code ?? 'MIME_ENCODING_FAILED' };
+        return { accepted, rejected, uncertain, hardBounces, errorCode: error.code ?? 'MIME_ENCODING_FAILED' };
     }
     const groups = transport.direct ? recipients.map((recipient) => [recipient]) : [recipients];
     for (const group of groups) {
@@ -83,7 +95,7 @@ export async function attemptDelivery({ transport, message, messageId, reference
                 accepted.push(recipient);
             }
             for (const item of result.rejected)
-                reject(item.recipient, item.code, item.code >= 500);
+                refused(item.recipient, item.code);
         }
         catch (thrown) {
             const error = thrown;
@@ -95,11 +107,11 @@ export async function attemptDelivery({ transport, message, messageId, reference
                 }
                 const known = error.rejected?.find((item) => item.recipient === recipient);
                 if (known)
-                    reject(recipient, known.code, known.code >= 500);
+                    refused(recipient, known.code, addressRefused(error, recipient));
                 else
                     reject(recipient, error.responseCode, !error.deliveryUncertain && error.retryable === false);
             }
         }
     }
-    return { accepted, rejected, uncertain, errorCode };
+    return { accepted, rejected, uncertain, errorCode, hardBounces };
 }

@@ -2,6 +2,11 @@
 
 ## Sin publicar (V6)
 
+- Adjuntos en el envío y lectura de adjuntos enviados y recibidos, fuera de la base de datos. `backup` copia además `<destino>.attachments`.
+- Historial de versiones de plantillas y previsualización de una versión concreta.
+- Lista de supresión por proyecto y `replay` de mensajes fallidos. **Cambio de comportamiento:** tras un rechazo del destinatario, los siguientes envíos a esa dirección devuelven 422 hasta quitarla de la lista.
+- Envío programado (`sendAt`), `cancel`, `tags` y `metadata`; estados `scheduled` y `cancelled`.
+- `cc`, `bcc`, `replyTo` y cabeceras permitidas al enviar y en drafts (esquema SQLite 13, PostgreSQL 9). DKIM firma también `Cc`, `Reply-To` y `List-Unsubscribe`.
 - **Cambio de comportamiento:** `Postry.create` y `PostgresStore` rechazan opciones desconocidas en lugar de ignorarlas.
 - **Cambio de comportamiento:** PostgreSQL responde como SQLite: 404 al crear un proyecto o una clave sobre un tenant o proyecto inexistente, 401 si `createMailbox` recibe un `tenantId`/`projectId` ajeno, y crea el tenant `local` cuando hace falta. SQLite responde 404 en `createApiKey` en vez del error de la base de datos.
 - `listEvents` de PostgreSQL devuelve `data`, `status` y `attempts`.

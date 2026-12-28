@@ -1,15 +1,17 @@
 // SQLite: submitting and reading outbound mail.
 import { randomUUID } from 'node:crypto';
-import { httpError, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
+import { recipientsOf, suppressedError, dueAt, envelopeOf, withEnvelope, httpError, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
-import { now, json, page, assertOpen, requireVerifiedDomain, authenticate, requireOwner, openBodies } from './context.js';
+import { now, json, page, assertOpen, requireVerifiedDomain, authenticate, requireOwner, openBodies, transaction, recordEvent } from './context.js';
+import { storeAttachments } from './attachments.js';
+import { suppressedAmong } from './suppressions.js';
 export function getMessage(store, { apiKey, id }) {
     const owner = requireOwner(store, apiKey, 'read');
-    const row = store.db.prepare('SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,status,created_at AS createdAt FROM messages WHERE id=? AND tenant_id=? AND project_id=?')
+    const row = store.db.prepare('SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra,status,created_at AS createdAt FROM messages WHERE id=? AND tenant_id=? AND project_id=?')
         .get(String(id), owner.tenant_id, owner.project_id);
     if (!row)
         throw httpError('message not found', 404);
-    return { ...openBodies(store, row, 'messages', row.id, owner.tenant_id, owner.project_id), to: JSON.parse(row.to) };
+    return withEnvelope({ ...openBodies(store, row, 'messages', row.id, owner.tenant_id, owner.project_id), to: JSON.parse(row.to) });
 }
 export function send(store, input) {
     assertOpen(store);
@@ -21,6 +23,7 @@ export function send(store, input) {
     requireVerifiedDomain(store, owner, message.from, 'sender');
     const hash = payloadHash(message);
     const id = randomUUID();
+    let status;
     store.db.exec('BEGIN IMMEDIATE');
     try {
         const existing = idempotencyKey && store.db.prepare('SELECT id,payload_hash,status FROM messages WHERE tenant_id=? AND project_id=? AND idempotency_key=?')
@@ -31,25 +34,75 @@ export function send(store, input) {
             store.db.exec('COMMIT');
             return { id: existing.id, status: existing.status, duplicate: true };
         }
-        queueMessage(store, owner, id, message, idempotencyKey, hash, now());
+        status = queueMessage(store, owner, id, message, idempotencyKey, hash, now());
         store.db.exec('COMMIT');
     }
     catch (error) {
         store.db.exec('ROLLBACK');
         throw error;
     }
-    return { id, status: 'queued', duplicate: false };
+    return { id, status, duplicate: false };
 }
 // Inside the caller's transaction: the quota check, the stored message and its job.
 export function queueMessage(store, owner, messageId, message, idempotencyKey, hash, createdAt) {
+    const blocked = suppressedAmong(store, { tenantId: owner.tenant_id, projectId: owner.project_id }, recipientsOf(message));
+    if (blocked.length)
+        throw suppressedError(blocked);
+    const due = dueAt(message);
+    const status = due ? 'scheduled' : 'queued';
     const pending = store.db.prepare("SELECT count(*) AS count FROM jobs WHERE tenant_id=? AND project_id=? AND status IN ('queued','processing')")
         .get(owner.tenant_id, owner.project_id).count;
     if (pending >= store.maxPendingJobs)
         throw httpError('local queue is full', 503);
-    store.db.prepare(`INSERT INTO messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash,created_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(messageId, owner.tenant_id, owner.project_id, message.from, json(message.to), message.subject, store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenant_id, owner.project_id)), store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenant_id, owner.project_id)), 'queued', idempotencyKey, hash, createdAt);
+    store.db.prepare(`INSERT INTO messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash,created_at,extra_json)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(messageId, owner.tenant_id, owner.project_id, message.from, json(message.to), message.subject, store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenant_id, owner.project_id)), store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenant_id, owner.project_id)), status, idempotencyKey, hash, createdAt, json(envelopeOf(message)));
+    if (message.attachments)
+        storeAttachments(store, { tenantId: owner.tenant_id, projectId: owner.project_id }, messageId, message.attachments);
     store.db.prepare(`INSERT INTO jobs(id,tenant_id,project_id,message_id,status,created_at,available_at,attempts,completed_at)
-    VALUES(?,?,?,?,?,?,?,?,?)`).run(randomUUID(), owner.tenant_id, owner.project_id, messageId, 'queued', createdAt, createdAt, 0, null);
+    VALUES(?,?,?,?,?,?,?,?,?)`).run(randomUUID(), owner.tenant_id, owner.project_id, messageId, 'queued', due ?? createdAt, due ?? createdAt, 0, null);
+    return status;
+}
+// Only a message no worker has started on can still be cancelled.
+export function cancel(store, { apiKey, id }) {
+    assertOpen(store);
+    const owner = requireOwner(store, apiKey, 'send');
+    const scope = [owner.tenant_id, owner.project_id, String(id)];
+    return transaction(store, () => {
+        const message = store.db.prepare('SELECT status FROM messages WHERE tenant_id=? AND project_id=? AND id=?').get(...scope);
+        if (!message)
+            throw httpError('message not found', 404);
+        if (message.status === 'cancelled')
+            return { id: String(id), status: 'cancelled' };
+        const stopped = store.db.prepare(`UPDATE jobs SET status='cancelled',completed_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND status='queued'
+      AND NOT EXISTS (SELECT 1 FROM delivery_recipients r WHERE r.message_id=jobs.message_id)`).run(now(), ...scope);
+        if (!stopped.changes)
+            throw httpError('message can no longer be cancelled', 409);
+        store.db.prepare("UPDATE messages SET status='cancelled' WHERE tenant_id=? AND project_id=? AND id=?").run(...scope);
+        recordEvent(store, { tenantId: owner.tenant_id, projectId: owner.project_id, messageId: String(id), type: 'message.cancelled', data: { messageId: String(id) } });
+        return { id: String(id), status: 'cancelled' };
+    });
+}
+// Sends a failed message again, to the recipients that did not get it. An uncertain one goes through resolveDelivery.
+export function replay(store, { apiKey, id }) {
+    assertOpen(store);
+    const owner = requireOwner(store, apiKey, 'send');
+    const scope = [owner.tenant_id, owner.project_id, String(id)];
+    return transaction(store, () => {
+        const message = store.db.prepare('SELECT status FROM messages WHERE tenant_id=? AND project_id=? AND id=?').get(...scope);
+        if (!message)
+            throw httpError('message not found', 404);
+        if (!['failed', 'bounced', 'partial_bounce'].includes(message.status))
+            throw httpError('only a failed or bounced message can be replayed', 409);
+        const pending = store.db.prepare("SELECT count(*) AS count FROM jobs WHERE tenant_id=? AND project_id=? AND status IN ('queued','processing')").get(owner.tenant_id, owner.project_id).count;
+        if (pending >= store.maxPendingJobs)
+            throw httpError('local queue is full', 503);
+        store.db.prepare("UPDATE delivery_recipients SET status='queued',updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND status='bounced'").run(now(), ...scope);
+        store.db.prepare("UPDATE jobs SET status='queued',attempts=0,created_at=?,available_at=?,completed_at=NULL,last_error_code=NULL WHERE tenant_id=? AND project_id=? AND message_id=?")
+            .run(now(), now(), ...scope);
+        store.db.prepare("UPDATE messages SET status='queued' WHERE tenant_id=? AND project_id=? AND id=?").run(...scope);
+        recordEvent(store, { tenantId: owner.tenant_id, projectId: owner.project_id, messageId: String(id), type: 'message.replayed', data: { messageId: String(id) } });
+        return { id: String(id), status: 'queued' };
+    });
 }
 export function listMessages(store, { apiKey, limit = 50, before, beforeId } = {}) {
     assertOpen(store);
@@ -58,6 +111,6 @@ export function listMessages(store, { apiKey, limit = 50, before, beforeId } = {
     if (!owner)
         throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
     validateLimit(limit);
-    return store.db.prepare(`SELECT id,from_address AS "from",to_json AS "to",subject,status,created_at AS createdAt FROM messages WHERE tenant_id=? AND project_id=? ${cursor.sql} ${cursor.order} LIMIT ?`)
-        .all(owner.tenant_id, owner.project_id, ...cursor.args, limit).map((row) => ({ ...row, to: JSON.parse(row.to) }));
+    return store.db.prepare(`SELECT id,from_address AS "from",to_json AS "to",extra_json AS extra,subject,status,created_at AS createdAt FROM messages WHERE tenant_id=? AND project_id=? ${cursor.sql} ${cursor.order} LIMIT ?`)
+        .all(owner.tenant_id, owner.project_id, ...cursor.args, limit).map((row) => withEnvelope({ ...row, to: JSON.parse(row.to) }));
 }

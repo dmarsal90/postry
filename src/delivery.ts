@@ -1,13 +1,13 @@
 // Delivery logic shared by the SQLite and PostgreSQL backends; each backend only persists the outcome.
-import { createHmac,timingSafeEqual } from 'node:crypto';
-import { createMimeMessage,type MimeInput } from './mime.js';
-import { sendDirectSmtp,sendSmtp,type SmtpError } from './smtp-transport.js';
-import type { Awaitable,SmtpTransport } from '../types/common.js';
+import { createHmac, timingSafeEqual } from 'node:crypto';
+import { createMimeMessage, type MimeInput } from './mime.js';
+import { sendDirectSmtp, sendSmtp, type SmtpError } from './smtp-transport.js';
+import type { Awaitable, SmtpTransport } from '../types/common.js';
 import type { DeliveryStatusReport } from './dsn.js';
 
 export interface StatusRow { status: string; count?: number | string }
 export interface Rejection { recipient: string; code: number; permanent: boolean }
-export interface DeliveryOutcome { accepted: string[]; rejected: Rejection[]; uncertain: string[]; errorCode: string | null }
+export interface DeliveryOutcome { accepted: string[]; rejected: Rejection[]; uncertain: string[]; errorCode: string | null; hardBounces: string[] }
 export interface DeliveryAttempt {
   transport: SmtpTransport; message: MimeInput; messageId: string; reference?: string; recipients: string[];
   markSending: (recipients: string[]) => Awaitable<unknown>; markAccepted: (recipient: string) => Awaitable<unknown>;
@@ -67,18 +67,30 @@ export function statusAfterReport(action: string, rows: StatusRow[]): string | n
   return null;
 }
 
+// A refusal after DATA is about the content, so only the RCPT ones count against the address.
+function addressRefused(error: SmtpError, recipient: string): boolean {
+  const atRcpt = error.atRcpt ?? (error.code === 'SMTP_RECIPIENT_REJECTED' ? error.rejected : undefined);
+  return atRcpt?.some((item) => item.recipient === recipient) ?? false;
+}
+
 // markSending runs just before the bytes leave; markAccepted as soon as a peer confirms.
 export async function attemptDelivery({ transport, message, messageId, reference, recipients, markSending, markAccepted }: DeliveryAttempt): Promise<DeliveryOutcome> {
   const accepted: string[] = [];
   const rejected: Rejection[] = [];
   const uncertain: string[] = [];
   let errorCode: string | null = null;
+  const hardBounces: string[] = [];
   const reject = (recipient: string, code: number | null | undefined, permanent: boolean) => rejected.push({ recipient, code: code ?? (permanent ? 550 : 451), permanent });
+  // Only an answer to RCPT TO speaks about the address. shortcut: a few servers answer 550 for policy reasons; an operator can remove the entry.
+  const refused = (recipient: string, code: number, aboutAddress = true) => {
+    if (aboutAddress && [550, 551, 553].includes(code)) hardBounces.push(recipient);
+    reject(recipient, code, code >= 500);
+  };
   let raw;
   try { raw = createMimeMessage(message, { messageId: reference, dkim: transport.dkim }); }
   catch (error) {
     for (const recipient of recipients) reject(recipient, null, true);
-    return { accepted, rejected, uncertain, errorCode: (error as SmtpError).code ?? 'MIME_ENCODING_FAILED' };
+    return { accepted, rejected, uncertain, hardBounces, errorCode: (error as SmtpError).code ?? 'MIME_ENCODING_FAILED' };
   }
   const groups = transport.direct ? recipients.map((recipient) => [recipient]) : [recipients];
   for (const group of groups) {
@@ -91,17 +103,17 @@ export async function attemptDelivery({ transport, message, messageId, reference
         ? await sendDirectSmtp({ ...options, recipient: group[0]! })
         : await sendSmtp({ ...options, recipients: group });
       for (const recipient of result.accepted) { await markAccepted(recipient); accepted.push(recipient); }
-      for (const item of result.rejected) reject(item.recipient, item.code, item.code >= 500);
+      for (const item of result.rejected) refused(item.recipient, item.code);
     } catch (thrown) {
       const error = thrown as SmtpError;
       errorCode ??= error.code ?? 'SMTP_DELIVERY_FAILURE';
       for (const recipient of group) {
         if (error.deliveryUncertain && transmitting.includes(recipient)) { uncertain.push(recipient); continue; }
         const known = error.rejected?.find((item) => item.recipient === recipient);
-        if (known) reject(recipient, known.code, known.code >= 500);
+        if (known) refused(recipient, known.code, addressRefused(error, recipient));
         else reject(recipient, error.responseCode, !error.deliveryUncertain && error.retryable === false);
       }
     }
   }
-  return { accepted, rejected, uncertain, errorCode };
+  return { accepted, rejected, uncertain, errorCode, hardBounces };
 }

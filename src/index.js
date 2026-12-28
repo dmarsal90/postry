@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, constants } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, constants } from 'node:fs';
 import { resolveTxt } from 'node:dns/promises';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+import { LocalBlobStore } from './attachments.js';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeLimits } from './access.js';
 import { DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
@@ -16,6 +17,9 @@ import * as domainsOps from './sqlite/domains.js';
 import * as mailboxesOps from './sqlite/mailboxes.js';
 import * as contentOps from './sqlite/content.js';
 import * as maintenanceOps from './sqlite/maintenance.js';
+import * as suppressionsOps from './sqlite/suppressions.js';
+import * as templatesOps from './sqlite/templates.js';
+import * as attachmentsOps from './sqlite/attachments.js';
 import * as messagesOps from './sqlite/messages.js';
 import * as queueOps from './sqlite/queue.js';
 import * as deliveryOps from './sqlite/delivery.js';
@@ -66,6 +70,9 @@ export class Postry {
             backupDb.close();
         }
         mkdirSync(targetDir, { recursive: true, mode: 0o700 });
+        // Attachment files travel beside the backup; each one is checked against its row when it is read.
+        if (existsSync(`${source}.attachments`))
+            cpSync(`${source}.attachments`, join(targetDir, 'attachments'), { recursive: true, errorOnExist: true, force: false });
         copyFileSync(source, target, constants.COPYFILE_EXCL);
         try {
             chmodSync(target, 0o600);
@@ -76,6 +83,7 @@ export class Postry {
     db;
     dataDir;
     databasePath;
+    blobs;
     limits;
     vault;
     revalidatedAt;
@@ -98,6 +106,7 @@ export class Postry {
             throw new RangeError('queue.maxPendingJobs must be an integer from 1 to 100000');
         this.db = db;
         this.dataDir = dataDir;
+        this.blobs = new LocalBlobStore(join(dataDir, 'attachments'));
         this.databasePath = databasePath;
         db.exec('CREATE TABLE IF NOT EXISTS instance_secrets (name TEXT PRIMARY KEY, value BLOB NOT NULL)');
         db.prepare("INSERT OR IGNORE INTO instance_secrets(name,value) VALUES('dsn',?)").run(randomBytes(32));
@@ -129,7 +138,7 @@ export class Postry {
     deleteAlias(...args) { return mailboxesOps.deleteAlias(this, ...args); }
     deleteDomain(...args) { return domainsOps.deleteDomain(this, ...args); }
     deleteDraft(...args) { return contentOps.deleteDraft(this, ...args); }
-    deleteTemplate(...args) { return contentOps.deleteTemplate(this, ...args); }
+    deleteTemplate(...args) { return templatesOps.deleteTemplate(this, ...args); }
     purge(...args) { return maintenanceOps.purge(this, ...args); }
     reencrypt(...args) { return maintenanceOps.reencrypt(this, ...args); }
     revalidateDomains(...args) { return domainsOps.revalidateDomains(this, ...args); }
@@ -141,14 +150,22 @@ export class Postry {
     getDraft(...args) { return contentOps.getDraft(this, ...args); }
     getMessage(...args) { return messagesOps.getMessage(this, ...args); }
     sendDraft(...args) { return contentOps.sendDraft(this, ...args); }
-    saveTemplate(...args) { return contentOps.saveTemplate(this, ...args); }
-    renderTemplate(...args) { return contentOps.renderTemplate(this, ...args); }
+    saveTemplate(...args) { return templatesOps.saveTemplate(this, ...args); }
+    listTemplateVersions(...args) { return templatesOps.listTemplateVersions(this, ...args); }
+    renderTemplate(...args) { return templatesOps.renderTemplate(this, ...args); }
     send(...args) { return messagesOps.send(this, ...args); }
     claimJob(...args) { return queueOps.claimJob(this, ...args); }
     completeJob(...args) { return queueOps.completeJob(this, ...args); }
     failJob(...args) { return queueOps.failJob(this, ...args); }
     processNext(...args) { return queueOps.processNext(this, ...args); }
     deliverNext(...args) { return deliveryOps.deliverNext(this, ...args); }
+    replay(...args) { return messagesOps.replay(this, ...args); }
+    addSuppression(...args) { return suppressionsOps.addSuppression(this, ...args); }
+    listSuppressions(...args) { return suppressionsOps.listSuppressions(this, ...args); }
+    removeSuppression(...args) { return suppressionsOps.removeSuppression(this, ...args); }
+    listAttachments(...args) { return attachmentsOps.listAttachments(this, ...args); }
+    getAttachment(...args) { return attachmentsOps.getAttachment(this, ...args); }
+    cancel(...args) { return messagesOps.cancel(this, ...args); }
     resolveDelivery(...args) { return deliveryOps.resolveDelivery(this, ...args); }
     startWorker(...args) { return queueOps.startWorker(this, ...args); }
     queueStats(...args) { return queueOps.queueStats(this, ...args); }

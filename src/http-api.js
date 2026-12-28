@@ -1,4 +1,5 @@
 // Loopback HTTP adapter shared by both backends.
+import { MAX_ATTACHMENTS_BYTES } from './attachment-rules.js';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -10,6 +11,8 @@ const DASHBOARD_FILES = new Map([
 ]);
 const DASHBOARD_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const BODY_LIMIT = MAX_MESSAGE_BYTES + 8192;
+// A message plus its attachments in base64.
+const SEND_LIMIT = BODY_LIMIT + Math.ceil(MAX_ATTACHMENTS_BYTES / 3) * 4;
 const paging = ({ query }) => ({
     limit: Number(query.get('limit') ?? 50),
     before: query.get('before') ?? undefined,
@@ -30,13 +33,29 @@ const ROUTES = [
     ['POST', /^messages$/, async (s, c) => {
             const input = await c.body();
             return s.send({ ...input, apiKey: c.apiKey, idempotencyKey: c.idempotencyKey ?? input.idempotencyKey });
-        }, (result) => (result.duplicate ? 200 : 202)],
+        }, (result) => (result.duplicate ? 200 : 202), SEND_LIMIT],
+    ['GET', /^messages\/([^/]+)\/attachments$/, (s, c) => listOf(s.listAttachments({ apiKey: c.apiKey, id: c.params[0] }))],
+    ['GET', /^messages\/([^/]+)\/attachments\/([^/]+)$/, async (s, c) => {
+            if (!/^\d{1,3}$/.test(c.params[1]))
+                throw httpError('attachment not found', 404);
+            const found = await s.getAttachment({ apiKey: c.apiKey, id: c.params[0], index: Number(c.params[1]) });
+            return { ...found, content: found.content.toString('base64') };
+        }],
+    ['POST', /^messages\/([^/]+)\/cancel$/, (s, c) => s.cancel({ apiKey: c.apiKey, id: c.params[0] })],
     ['POST', /^messages\/([^/]+)\/resolve$/, async (s, c) => s.resolveDelivery({ apiKey: c.apiKey, id: c.params[0], action: (await c.body()).action }), 200, 1024],
+    ['POST', /^messages\/([^/]+)\/replay$/, (s, c) => s.replay({ apiKey: c.apiKey, id: c.params[0] }), 202],
+    ['GET', /^suppressions$/, (s, c) => listOf(s.listSuppressions({ apiKey: c.apiKey, limit: paging(c).limit, after: c.query.get('after') ?? undefined }))],
+    ['POST', /^suppressions$/, async (s, c) => { const { address, reason } = await c.body(); return s.addSuppression({ apiKey: c.apiKey, address, reason }); }, 201, 1024],
+    ['DELETE', /^suppressions\/([^/]+)$/, (s, c) => s.removeSuppression({ apiKey: c.apiKey, address: c.params[0] })],
     ['GET', /^drafts$/, (s, c) => listOf(s.listDrafts({ apiKey: c.apiKey, ...paging(c) }))],
     ['POST', /^drafts$/, async (s, c) => s.saveDraft({ ...await c.body(), apiKey: c.apiKey }), 201],
     ['POST', /^drafts\/([^/]+)\/send$/, (s, c) => s.sendDraft({ apiKey: c.apiKey, id: c.params[0], idempotencyKey: c.idempotencyKey }), 202],
     ['POST', /^templates$/, async (s, c) => s.saveTemplate({ ...await c.body(), apiKey: c.apiKey }), 201],
-    ['POST', /^templates\/([^/]+)\/render$/, async (s, c) => s.renderTemplate({ apiKey: c.apiKey, name: c.params[0], variables: (await c.body()).variables ?? {} })],
+    ['POST', /^templates\/([^/]+)\/render$/, async (s, c) => {
+            const { version, variables = {} } = await c.body();
+            return s.renderTemplate({ apiKey: c.apiKey, name: c.params[0], version, variables });
+        }],
+    ['GET', /^templates\/([^/]+)\/versions$/, (s, c) => listOf(s.listTemplateVersions({ apiKey: c.apiKey, name: c.params[0] }))],
     ['GET', /^events$/, (s, c) => listOf(s.listEvents({ apiKey: c.apiKey, ...paging(c) }))],
     ['GET', /^queue$/, (s, c) => listOf(s.queueStats({ apiKey: c.apiKey }))],
     ['POST', /^purge$/, async (s, c) => s.purge({ apiKey: c.apiKey, before: (await c.body()).before }), 200, 1024],

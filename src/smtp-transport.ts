@@ -1,12 +1,12 @@
-import { connect as connectNet,isIP,BlockList,type Socket } from 'node:net';
-import { connect as connectTls,type TLSSocket } from 'node:tls';
-import { resolveMx,lookup } from 'node:dns/promises';
+import { connect as connectNet, isIP, BlockList, type Socket } from 'node:net';
+import { connect as connectTls, type TLSSocket } from 'node:tls';
+import { resolveMx, lookup } from 'node:dns/promises';
 import { domainToASCII } from 'node:url';
-import type { SmtpAuth,SmtpTransport } from '../types/common.js';
+import type { SmtpAuth, SmtpTransport } from '../types/common.js';
 
 export interface RejectedRecipient { recipient: string; code: number }
 export interface SmtpError extends Error {
-  code?: string; responseCode?: number; retryable?: boolean; deliveryUncertain?: boolean; rejected?: RejectedRecipient[];
+  code?: string; responseCode?: number; retryable?: boolean; deliveryUncertain?: boolean; rejected?: RejectedRecipient[]; atRcpt?: RejectedRecipient[];
 }
 export interface Envelope { accepted: string[]; rejected: RejectedRecipient[] }
 interface Deadlines { timeoutMs: number; sessionTimeoutMs: number }
@@ -251,6 +251,7 @@ async function sendData(channel: SmtpChannel, message: string, { accepted, rejec
     const code = error.responseCode ?? 0;
     if (code >= 400 && code < 600) {
       error.rejected = [...rejected, ...accepted.map((recipient) => ({ recipient, code }))];
+      error.atRcpt = rejected;
     } else {
       // No definitive reply: the peer may or may not have the message.
       Object.assign(error, { code: 'SMTP_DELIVERY_UNCERTAIN', deliveryUncertain: true, retryable: false });

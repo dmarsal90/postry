@@ -35,7 +35,7 @@ console.log(message.id, capture.status);
 await mail.close();
 ```
 
-`createApiKey` returns the secret once. Store it securely. Before creating a mailbox or sending, register and verify the domain with a DNS TXT challenge. The injected resolver above is only for this synthetic `.test` quick start; with a real domain, publish the returned record at `_postry-verification.<domain>` and use the default DNS resolver. The current local capture API stores a bounded plain-text/HTML message in SQLite; attachments and multi-user auth are not implemented. Body encryption at rest is optional and uses keys you manage.
+`createApiKey` returns the secret once. Store it securely. Before creating a mailbox or sending, register and verify the domain with a DNS TXT challenge. The injected resolver above is only for this synthetic `.test` quick start; with a real domain, publish the returned record at `_postry-verification.<domain>` and use the default DNS resolver. The current local capture API stores a bounded plain-text/HTML message in SQLite; multi-user auth is not implemented. Attachments, cc/bcc, scheduling, a suppression list and template versions are described in [docs/API.md](docs/API.md). Body encryption at rest is optional and uses keys you manage.
 
 `postry start` runs the REST API on `127.0.0.1:3000`, the local SMTP receiver on `127.0.0.1:2525`, and the queue worker. The SMTP receiver accepts only globally unique configured mailbox addresses and stores MIME before replying `250`. Public SMTP binding requires explicit opt-in, TLS material, and SPF/DMARC verification configuration.
 
@@ -50,10 +50,11 @@ See [API.md](docs/API.md) (Spanish) for key scopes, project limits, deletion and
 | SMTP in/out, STARTTLS, DKIM, SPF, DMARC, DSN | Implemented; not validated against public providers |
 | Mailboxes, aliases, threads, drafts, templates, retention | Implemented (SQLite and PostgreSQL) |
 | Body encryption at rest, scoped keys, webhooks (loopback) | Implemented |
-| Attachments in the API, IMAP, authenticated submission, ARC | Not implemented |
+| Attachments, cc/bcc, scheduling and cancellation, suppression list, replay, template versions ([API](docs/API.md)) | Implemented; not validated against public providers |
+| IMAP, authenticated submission, ARC, attachments in drafts | Not implemented |
 | Gmail / Microsoft Graph / OAuth sync, Redis | Not implemented (`provider-adapters` only checks method names) |
 | S3/R2 | Standalone `S3ObjectStore`, not wired into the engine |
-| Suppression list, anti-spam/anti-phishing | Not implemented |
+| Anti-spam/anti-phishing, antivirus scanning of attachments, ARF complaint processing | Not implemented |
 
 ## Development
 

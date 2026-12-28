@@ -58,15 +58,15 @@ export async function applyPostgresSchema(pool) {
     CREATE INDEX IF NOT EXISTS postry_messages_scope_created ON postry_messages(tenant_id,project_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS postry_jobs (
       id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, payload JSONB NOT NULL,
-      status TEXT NOT NULL CHECK(status IN ('queued','processing','completed','failed','delivery_uncertain')),
+      status TEXT NOT NULL CHECK(status IN ('queued','processing','completed','failed','delivery_uncertain','cancelled')),
       created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), available_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
       attempts INTEGER NOT NULL DEFAULT 0, lease_owner TEXT, lease_expires_at TIMESTAMPTZ, last_error_code TEXT, completed_at TIMESTAMPTZ,
       FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
     DO $$ BEGIN
       IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='postry_jobs'::regclass AND conname='postry_jobs_status_check'
-        AND pg_get_constraintdef(oid) NOT LIKE '%delivery_uncertain%') THEN
+        AND pg_get_constraintdef(oid) NOT LIKE '%cancelled%') THEN
         ALTER TABLE postry_jobs DROP CONSTRAINT postry_jobs_status_check;
-        ALTER TABLE postry_jobs ADD CONSTRAINT postry_jobs_status_check CHECK (status IN ('queued','processing','completed','failed','delivery_uncertain'));
+        ALTER TABLE postry_jobs ADD CONSTRAINT postry_jobs_status_check CHECK (status IN ('queued','processing','completed','failed','delivery_uncertain','cancelled'));
       END IF;
     END $$;
     CREATE TABLE IF NOT EXISTS postry_draft_sends (
@@ -111,6 +111,17 @@ export async function applyPostgresSchema(pool) {
     ALTER TABLE postry_events ADD COLUMN IF NOT EXISTS webhook_lease_until TIMESTAMPTZ;
     CREATE INDEX IF NOT EXISTS postry_events_webhook_idx ON postry_events(tenant_id,project_id,webhook_status,webhook_available_at);
     CREATE TABLE IF NOT EXISTS postry_instance_secrets (name TEXT PRIMARY KEY, value BYTEA NOT NULL);
+    ALTER TABLE postry_messages ADD COLUMN IF NOT EXISTS extra_json JSONB NOT NULL DEFAULT '{}';
+    ALTER TABLE postry_drafts ADD COLUMN IF NOT EXISTS extra_json JSONB NOT NULL DEFAULT '{}';
+    CREATE TABLE IF NOT EXISTS postry_template_versions (id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, template_id UUID NOT NULL,
+      version INTEGER NOT NULL, subject TEXT NOT NULL, text_body TEXT NOT NULL, html_body TEXT NOT NULL, created_at TIMESTAMPTZ(3) NOT NULL,
+      UNIQUE(template_id,version), FOREIGN KEY(template_id) REFERENCES postry_templates(id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_attachments (id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id UUID NOT NULL,
+      position INTEGER NOT NULL, filename TEXT NOT NULL, content_type TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL,
+      UNIQUE(message_id,position), FOREIGN KEY(tenant_id,project_id,message_id) REFERENCES postry_messages(tenant_id,project_id,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_suppressions (tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, address TEXT NOT NULL, reason TEXT NOT NULL,
+      created_at TIMESTAMPTZ(3) NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY(tenant_id,project_id,address),
+      FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS postry_dsn_reports (report_hash CHAR(64) PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
       message_id UUID NOT NULL, recipient TEXT NOT NULL, action TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
       FOREIGN KEY(tenant_id,project_id,message_id) REFERENCES postry_messages(tenant_id,project_id,id) ON DELETE CASCADE);`);

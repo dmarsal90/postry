@@ -539,6 +539,10 @@ test('independent Postry instances deliver through STARTTLS and persist acceptan
   assert.equal(await sender.dispatchEvents(), 3);
   assert.equal(sender.listEvents({ apiKey: otherKey.secret })[0].status, 'queued');
 
+  // The 5.1.1 report above suppressed the address; an operator lifts it before writing to it again.
+  assert.deepEqual(sender.listSuppressions({ apiKey: apiKey.secret }).map((entry) => entry.address), [receiverMailbox.address]);
+  sender.removeSuppression({ apiKey: apiKey.secret, address: receiverMailbox.address });
+
   const spoofed = sender.send(payload(apiKey.secret, { from: 'attacker@spoof.test', to: [receiverMailbox.address], subject: 'DMARC reject', text: 'must be rejected' }));
   const bounced = await sender.deliverNext({ workerId: 'smtp-worker' });
   assert.equal(bounced.id, spoofed.id);

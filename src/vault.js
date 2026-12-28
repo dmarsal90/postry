@@ -6,7 +6,7 @@ const CONTEXT_PREFIX = '\u0001pe2:';
 // Without a key, content that looks sealed (anyone can mail us those bytes) is stored behind this marker.
 const LITERAL_PREFIX = '\u0001p00:';
 const looksStored = (text) => [PREFIX, CONTEXT_PREFIX, LITERAL_PREFIX].some((prefix) => text.startsWith(prefix));
-export const SEALED_COLUMNS = [['drafts', ['text_body', 'html_body']], ['templates', ['text_body', 'html_body']],
+export const SEALED_COLUMNS = [['drafts', ['text_body', 'html_body']], ['templates', ['text_body', 'html_body']], ['template_versions', ['text_body', 'html_body']],
     ['messages', ['text_body', 'html_body']], ['inbound_messages', ['text_body', 'html_body', 'raw_mime']]];
 const SEALED_SHAPE = /^\u0001pe[12]:[A-Za-z0-9_-]{1,32}:[A-Za-z0-9+/]{38,}={0,2}$/;
 // Upgrade from databases written before LITERAL_PREFIX existed: a row is really sealed only when every column is,

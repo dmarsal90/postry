@@ -4,11 +4,12 @@ import type { PoolClient } from 'pg';
 import { safeCode } from '../inbound-smtp.js';
 import { createMimeMessage } from '../mime.js';
 import type { JobOwner } from '../postgres-queue.js';
-import { httpError } from '../rules.js';
+import { withEnvelope, recipientsOf, httpError } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import type { ClaimOptions, Keyed, Worker, WorkerOptions } from '../../types/common.js';
 import type { Owner, ClaimedJob } from './context.js';
 import { timestamp, openBodies, requireOwner } from './context.js';
+import { loadAttachments } from './attachments.js';
 import { storedBytes } from './inbound.js';
 import type { PostgresStore } from '../postgres-store.js';
 
@@ -58,7 +59,7 @@ export async function claimMessage(store: PostgresStore, options: ClaimOptions =
       [id, ...scope, event.type, JSON.stringify(event)]);
   } });
   if (!job) return null;
-  const result = await store.pool.query(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html
+  const result = await store.pool.query(`SELECT id,from_address AS "from",to_json AS "to",extra_json AS extra,subject,text_body AS text,html_body AS html
     FROM postry_messages WHERE id=$1 AND tenant_id=$2 AND project_id=$3`,
   [job.payload.messageId, job.tenant_id, job.project_id]);
   if (!result.rowCount) {
@@ -67,12 +68,13 @@ export async function claimMessage(store: PostgresStore, options: ClaimOptions =
     throw new Error('queued message payload could not be found in its tenant/project scope');
   }
   return { ...job, attempts: job.attempts!, leaseMs: options.leaseMs ?? 30_000,
-    message: openBodies(store, result.rows[0], 'messages', result.rows[0].id, job.tenant_id, job.project_id) };
+    message: { ...withEnvelope(openBodies(store, result.rows[0], 'messages', result.rows[0].id, job.tenant_id, job.project_id)),
+      attachments: await loadAttachments(store, store.pool, { tenantId: job.tenant_id, projectId: job.project_id }, result.rows[0].id) } };
 }
 
 // Local capture reaches the recipients that are mailboxes of the sending project; it never crosses projects.
 export async function deliverToLocalMailboxes(store: PostgresStore, client: PoolClient, { tenantId, projectId }: Owner, row: any): Promise<void> {
-  const message = { from: row.from, to: row.to, subject: row.subject,
+  const message = { ...row.extra, attachments: await loadAttachments(store, client, { tenantId, projectId }, row.id), from: row.from, to: row.to, subject: row.subject,
     text: store.vault.open(row.textBody, encryptionContext('messages', row.id, 'text_body', tenantId, projectId)),
     html: store.vault.open(row.htmlBody, encryptionContext('messages', row.id, 'html_body', tenantId, projectId)) };
   const rawMime = Buffer.from(createMimeMessage(message, { messageId: row.id }));
@@ -80,7 +82,7 @@ export async function deliverToLocalMailboxes(store: PostgresStore, client: Pool
     encryptionContext('inbound_messages', row.id, 'raw_mime', tenantId, projectId)).length;
   const { rows: boxes } = await client.query(`SELECT id FROM postry_mailboxes WHERE tenant_id=$1 AND project_id=$2 AND lower(address)=ANY($3)
     UNION SELECT mailbox_id FROM postry_mailbox_aliases WHERE tenant_id=$1 AND project_id=$2 AND lower(address)=ANY($3)`,
-  [tenantId, projectId, row.to.map((value: string) => value.toLowerCase())]);
+  [tenantId, projectId, recipientsOf(message).map((value) => value.toLowerCase())]);
   for (const { id } of boxes) {
     if (await storedBytes(store, client, tenantId, projectId) + storedMimeBytes > store.limits.storedBytes) break;
     await store.storeInbound({ tenantId, projectId, mailboxId: id, envelopeFrom: row.from, subject: row.subject, text: message.text, html: message.html,
@@ -102,7 +104,7 @@ export async function completeMessage(store: PostgresStore, { tenantId, projectI
       AND lease_owner=$4 AND lease_expires_at>clock_timestamp() RETURNING payload`, [jobId, tenantId, projectId, workerId]);
     if (!result.rowCount) { await client.query('ROLLBACK'); return false; }
     const updated = await client.query(`UPDATE postry_messages SET status=$1 WHERE id=$2 AND tenant_id=$3 AND project_id=$4
-      RETURNING id,from_address AS "from",to_json AS "to",subject,text_body AS "textBody",html_body AS "htmlBody"`,
+      RETURNING id,from_address AS "from",to_json AS "to",extra_json AS extra,subject,text_body AS "textBody",html_body AS "htmlBody"`,
       [status, result.rows[0].payload.messageId, tenantId, projectId]);
     if (!updated.rowCount) throw new Error('completed PostgreSQL job has no scoped message');
     if (status === 'captured_local') await deliverToLocalMailboxes(store, client, { tenantId, projectId }, updated.rows[0]);

@@ -16,6 +16,9 @@ import * as contentOps from './postgres/content.js';
 import * as inboundOps from './postgres/inbound.js';
 import * as queueOps from './postgres/queue.js';
 import * as eventsOps from './postgres/events.js';
+import * as suppressionsOps from './postgres/suppressions.js';
+import * as templatesOps from './postgres/templates.js';
+import * as attachmentsOps from './postgres/attachments.js';
 import * as messagesOps from './postgres/messages.js';
 import * as deliveryOps from './postgres/delivery.js';
 export class PostgresStore {
@@ -35,8 +38,9 @@ export class PostgresStore {
     vault;
     revalidatedAt;
     webhook;
+    blobs;
     constructor(options = {}) {
-        assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook'], 'PostgresStore');
+        assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore'], 'PostgresStore');
         const { connectionString, pool, maxPendingJobs = 1000, maxAttempts = DEFAULT_MAX_ATTEMPTS, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = DEFAULT_RETRY_WINDOW_MS, limits, encryption, webhook = null } = options;
         if (!pool && (typeof connectionString !== 'string' || !connectionString))
             throw new TypeError('connectionString or pool is required');
@@ -61,6 +65,7 @@ export class PostgresStore {
         this.domainResolver = domainResolver;
         this.limits = normalizeLimits(limits);
         this.vault = createVault(encryption);
+        this.blobs = options.attachmentStore ?? null;
         this.revalidatedAt = 0;
         this.webhook = validateWebhook(webhook);
     }
@@ -73,7 +78,7 @@ export class PostgresStore {
     deleteAlias(...args) { return mailboxesOps.deleteAlias(this, ...args); }
     deleteDomain(...args) { return domainsOps.deleteDomain(this, ...args); }
     deleteDraft(...args) { return contentOps.deleteDraft(this, ...args); }
-    deleteTemplate(...args) { return contentOps.deleteTemplate(this, ...args); }
+    deleteTemplate(...args) { return templatesOps.deleteTemplate(this, ...args); }
     purge(...args) { return maintenanceOps.purge(this, ...args); }
     reencrypt(...args) { return maintenanceOps.reencrypt(this, ...args); }
     revalidateDomains(...args) { return domainsOps.revalidateDomains(this, ...args); }
@@ -88,8 +93,9 @@ export class PostgresStore {
     getDraft(...args) { return contentOps.getDraft(this, ...args); }
     listDrafts(...args) { return contentOps.listDrafts(this, ...args); }
     sendDraft(...args) { return contentOps.sendDraft(this, ...args); }
-    saveTemplate(...args) { return contentOps.saveTemplate(this, ...args); }
-    renderTemplate(...args) { return contentOps.renderTemplate(this, ...args); }
+    saveTemplate(...args) { return templatesOps.saveTemplate(this, ...args); }
+    listTemplateVersions(...args) { return templatesOps.listTemplateVersions(this, ...args); }
+    renderTemplate(...args) { return templatesOps.renderTemplate(this, ...args); }
     storeInbound(...args) { return inboundOps.storeInbound(this, ...args); }
     listenSmtp(...args) { return inboundOps.listenSmtp(this, ...args); }
     startWorker(...args) { return queueOps.startWorker(this, ...args); }
@@ -102,6 +108,13 @@ export class PostgresStore {
     claimMessage(...args) { return queueOps.claimMessage(this, ...args); }
     deliverNext(...args) { return deliveryOps.deliverNext(this, ...args); }
     deliverClaimed(...args) { return deliveryOps.deliverClaimed(this, ...args); }
+    replay(...args) { return messagesOps.replay(this, ...args); }
+    addSuppression(...args) { return suppressionsOps.addSuppression(this, ...args); }
+    listSuppressions(...args) { return suppressionsOps.listSuppressions(this, ...args); }
+    removeSuppression(...args) { return suppressionsOps.removeSuppression(this, ...args); }
+    listAttachments(...args) { return attachmentsOps.listAttachments(this, ...args); }
+    getAttachment(...args) { return attachmentsOps.getAttachment(this, ...args); }
+    cancel(...args) { return messagesOps.cancel(this, ...args); }
     resolveDelivery(...args) { return deliveryOps.resolveDelivery(this, ...args); }
     completeMessage(...args) { return queueOps.completeMessage(this, ...args); }
     failMessage(...args) { return queueOps.failMessage(this, ...args); }

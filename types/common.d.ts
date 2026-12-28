@@ -42,21 +42,41 @@ export interface ById extends Keyed { id: string }
 export interface Paging extends Keyed { limit?: number; before?: string; beforeId?: string }
 export interface MailboxPaging extends Paging { mailboxId: string }
 
-export interface SendInput extends Keyed { from: string; to: string[]; subject: string; text?: string; html?: string; idempotencyKey?: string | null }
-export interface DraftInput extends Keyed { id?: string; from: string; to?: string[]; subject?: string; text?: string; html?: string }
+// Optional parts of a message. bcc is delivered to but never written into the headers.
+export interface Envelope {
+  cc?: string[]; bcc?: string[]; replyTo?: string; headers?: Record<string, string>;
+  tags?: string[]; metadata?: Record<string, string>; sendAt?: string;
+}
+export interface AttachmentInput { filename: string; contentType?: string; content: Uint8Array | string }
+export interface AttachmentInfo { filename: string; contentType: string; size: number; sha256: string }
+export interface AttachmentContent extends AttachmentInfo { content: Buffer }
+export interface BlobRef { tenantId: string; projectId: string; key: string }
+// Where attachment bytes live; S3ObjectStore implements it. PostgreSQL needs one that every worker can reach.
+export interface BlobStore {
+  put(object: BlobRef, body: Buffer): unknown;
+  get(object: BlobRef): { body: Buffer } | Promise<{ body: Buffer }>;
+  delete(object: BlobRef): unknown;
+}
+export interface SendInput extends Keyed, Envelope {
+  attachments?: AttachmentInput[]; from: string; to: string[]; subject: string; text?: string; html?: string; idempotencyKey?: string | null }
+export interface DraftInput extends Keyed, Envelope { id?: string; from: string; to?: string[]; subject?: string; text?: string; html?: string }
 export interface SendDraftInput extends ById { idempotencyKey?: string }
 export interface TemplateInput extends Keyed { name: string; subject: string; text?: string; html?: string }
-export interface RenderInput extends Keyed { name: string; variables?: Record<string, unknown> }
+export interface RenderInput extends Keyed { name: string; version?: number; variables?: Record<string, unknown> }
+export interface SuppressionInput extends Keyed { address: string; reason?: 'manual' | 'complaint' }
+export interface SuppressionPaging extends Keyed { limit?: number; after?: string }
+export interface Suppression { address: string; reason: string; createdAt: string | Date }
 export interface ResolveInput extends ById { action: 'accepted' | 'bounced' | 'retry' }
 export interface SendResult { id: string; status: string; duplicate: boolean }
 
-export interface Message { id: string; from: string; to: string[]; subject: string; text?: string; html?: string; status: string; createdAt: string | Date }
+export interface Message extends Envelope { id: string; from: string; to: string[]; subject: string; text?: string; html?: string; status: string; createdAt: string | Date }
 export interface InboundMessage {
   id: string; from: string | null; subject: string; text: string; html: string; status: string;
   messageId: string | null; inReplyTo: string | null; references: string[]; authResults: Record<string, unknown>; createdAt: string | Date;
 }
-export interface Draft { id: string; from: string; to: string[]; subject: string; text: string; html: string }
-export interface Template { id: string; name: string; subject: string; text: string; html: string }
+export interface Draft extends Envelope { id: string; from: string; to: string[]; subject: string; text: string; html: string }
+export interface Template { id: string; name: string; subject: string; text: string; html: string; version?: number }
+export interface TemplateVersion { version: number; subject: string; text: string; html: string; createdAt: string | Date }
 export interface Thread { id: string; subject: string; messages: InboundMessage[] }
 export interface Mailbox { id: string; tenantId: string; projectId: string; address: string }
 
@@ -78,18 +98,22 @@ export interface ClaimOptions { workerId?: string; leaseMs?: number }
 export interface DispatchOptions { limit?: number; nowMs?: number }
 export interface RevalidateOptions { resolver?: TxtResolver; now?: Date; limit?: number }
 
-// Port implemented by both storage backends. SQLite answers synchronously where no I/O is pending.
-export interface MailStore {
+// Ports implemented by both storage backends, one per responsibility. SQLite answers synchronously where no I/O is pending.
+export interface AccountStore {
   createTenant(input: { id?: string; name: string }): Awaitable<{ id: string; name: string }>;
   createProject(input: { tenantId: string; id?: string; name: string }): Awaitable<{ id: string; tenantId: string; name: string }>;
   createApiKey(input: CreateApiKeyInput): Awaitable<ApiKey>;
   rotateApiKey(input: ApiKeyOwner & { keyId: string }): Awaitable<ApiKey>;
   revokeApiKey(input: ApiKeyOwner & { keyId: string }): Awaitable<boolean>;
+}
+export interface DomainStore {
   createDomain(input: Keyed & { domain: string }): Awaitable<{ domain: string; verified: boolean; verificationRecord?: { name: string; value: string } }>;
   verifyDomain(input: Keyed & { domain: string; resolver?: TxtResolver }): Awaitable<{ domain: string; verified: boolean }>;
   revalidateDomains(options?: RevalidateOptions): Awaitable<{ checked: number; revoked: number }>;
   listDomains(input: Keyed): Awaitable<Array<{ domain: string; verified: boolean }>>;
   deleteDomain(input: Keyed & { domain: string }): Awaitable<{ deleted: boolean }>;
+}
+export interface MailboxStore {
   createMailbox(input: Keyed & { address: string }): Awaitable<Mailbox>;
   listMailboxes(input: Paging): Awaitable<Mailbox[]>;
   deleteMailbox(input: ById): Awaitable<{ deleted: boolean }>;
@@ -97,26 +121,49 @@ export interface MailStore {
   deleteAlias(input: ById): Awaitable<{ deleted: boolean }>;
   listMailboxMessages(input: MailboxPaging): Awaitable<InboundMessage[]>;
   listThreads(input: Keyed & { mailboxId: string; limit?: number }): Awaitable<Thread[]>;
+}
+export interface ContentStore {
   saveDraft(input: DraftInput): Awaitable<Draft>;
   getDraft(input: ById): Awaitable<Draft>;
   listDrafts(input: Paging): Awaitable<Draft[]>;
   sendDraft(input: SendDraftInput): Awaitable<SendResult>;
   deleteDraft(input: ById): Awaitable<{ deleted: boolean }>;
   saveTemplate(input: TemplateInput): Awaitable<Template>;
+  listTemplateVersions(input: Keyed & { name: string }): Awaitable<TemplateVersion[]>;
   renderTemplate(input: RenderInput): Awaitable<{ subject: string; text: string; html: string }>;
   deleteTemplate(input: Keyed & { name: string }): Awaitable<{ deleted: boolean }>;
+}
+export interface MessageStore {
   send(input: SendInput): Awaitable<SendResult>;
+  cancel(input: ById): Awaitable<{ id: string; status: string }>;
+  replay(input: ById): Awaitable<{ id: string; status: string }>;
   getMessage(input: ById): Awaitable<Message>;
   listMessages(input: Paging): Awaitable<Message[]>;
   resolveDelivery(input: ResolveInput): Awaitable<{ id: string; status: string }>;
-  listEvents(input: Paging): Awaitable<Array<{ id: string; type: string }>>;
   queueStats(input: Keyed): Awaitable<Record<string, number>>;
+}
+export interface EventStore {
+  listEvents(input: Paging): Awaitable<Array<{ id: string; type: string }>>;
+  dispatchEvents(options?: DispatchOptions): Promise<number>;
+}
+export interface MaintenanceStore {
   purge(input: Keyed & { before: string }): Awaitable<{ messages: number; inbound: number; events: number }>;
   reencrypt(): Awaitable<{ rows: number }>;
-  dispatchEvents(options?: DispatchOptions): Promise<number>;
+}
+export interface StoreRuntime {
   deliverNext(options?: ClaimOptions): Promise<unknown>;
   listen(options?: ListenOptions): Promise<Listener>;
   listenSmtp(options?: SmtpListenOptions): Promise<Listener>;
   startWorker(options?: WorkerOptions): Worker;
   close(): Promise<void>;
 }
+export interface SuppressionStore {
+  addSuppression(input: SuppressionInput): Awaitable<{ address: string; reason: string }>;
+  listSuppressions(input: SuppressionPaging): Awaitable<Suppression[]>;
+  removeSuppression(input: Keyed & { address: string }): Awaitable<{ deleted: boolean }>;
+}
+export interface AttachmentStore {
+  listAttachments(input: ById): Promise<AttachmentInfo[]>;
+  getAttachment(input: ById & { index: number }): Promise<AttachmentContent>;
+}
+export interface MailStore extends AttachmentStore, SuppressionStore, AccountStore, DomainStore, MailboxStore, ContentStore, MessageStore, EventStore, MaintenanceStore, StoreRuntime {}
