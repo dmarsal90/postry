@@ -34,7 +34,7 @@ M23|S3/R2/MinIO opcional|P|S3ObjectStore suelto, no conectado; solo fixture
 ''')
 section('§4 Arquitectura y datos', '''
 A01|Hexagonal/DDD: dominio independiente|P|rules/access puros; fachadas mezclan aplicación y SQL
-A02|TypeScript estricto|P|9 módulos en strict (ADR 0002); el resto en JavaScript con checkJs
+A02|TypeScript estricto|P|todo `src/` en strict salvo `client`, `domain-diagnostics`, `provider-adapters` y `s3-object-store`; filas de base de datos aún `any`
 A03|Repositorios/puertos para ambos motores|P|solo puerto MailStore de grano grueso
 A04|Contratos MailTransport, MailReceiver, MailboxSync, *Repository, JobQueue, BlobStorage, SecretStore, AuditSink|N|-
 A05|Framework HTTP (Hono) y esquemas (Zod) o equivalente|P|node:http y validación manual
