@@ -2,27 +2,27 @@ TAP version 13
 # Subtest: POSTRY-046 temporary failures are retried for at least 72 hours (minimum jitter)
 ok 1 - POSTRY-046 temporary failures are retried for at least 72 hours (minimum jitter)
   ---
-  duration_ms: 152.26471
+  duration_ms: 156.37241
   type: 'test'
   ...
 # bounced after 75.7 h and 25 attempts
 # Subtest: POSTRY-046 temporary failures are retried for at least 72 hours (median jitter)
 ok 2 - POSTRY-046 temporary failures are retried for at least 72 hours (median jitter)
   ---
-  duration_ms: 102.083632
+  duration_ms: 100.585136
   type: 'test'
   ...
 # bounced after 75.5 h and 22 attempts
 # Subtest: POSTRY-029 a lost reply after DATA is not blindly resent
 ok 3 - POSTRY-029 a lost reply after DATA is not blindly resent
   ---
-  duration_ms: 16.047329
+  duration_ms: 17.860882
   type: 'test'
   ...
 # Subtest: POSTRY-029 an accepted recipient is persisted before the next one is attempted
 not ok 4 - POSTRY-029 an accepted recipient is persisted before the next one is attempted
   ---
-  duration_ms: 716.766803
+  duration_ms: 717.437155
   type: 'test'
   location: '/w/audit/v2/tests/delivery.audit.mjs:39:1'
   failureType: 'testCodeFailure'
@@ -44,157 +44,157 @@ not ok 4 - POSTRY-029 an accepted recipient is persisted before the next one is 
 # Subtest: V2-011 a relay configuration rejection does not permanently bounce the queue
 ok 5 - V2-011 a relay configuration rejection does not permanently bounce the queue
   ---
-  duration_ms: 15.447561
+  duration_ms: 18.068103
   type: 'test'
   ...
 # Subtest: POSTRY-023 one client cannot take every SMTP connection slot
 ok 6 - POSTRY-023 one client cannot take every SMTP connection slot
   ---
-  duration_ms: 579.536564
+  duration_ms: 581.532845
   type: 'test'
   ...
 # Subtest: POSTRY-023 one source is rate limited across transactions
 ok 7 - POSTRY-023 one source is rate limited across transactions
   ---
-  duration_ms: 43105.742662
+  duration_ms: 43094.217523
   type: 'test'
   ...
 # Subtest: POSTRY-023 the outbound queue cap holds under a burst and survives restart
 ok 8 - POSTRY-023 the outbound queue cap holds under a burst and survives restart
   ---
-  duration_ms: 33.004646
+  duration_ms: 33.961527
   type: 'test'
   ...
 # Subtest: V2-013 a forged DSN from the internet does not change delivery state
 ok 9 - V2-013 a forged DSN from the internet does not change delivery state
   ---
-  duration_ms: 194.091612
+  duration_ms: 196.176845
   type: 'test'
   ...
 # Subtest: POSTRY-022 PostgreSQL: template output is bounded
 ok 10 - POSTRY-022 PostgreSQL: template output is bounded
   ---
-  duration_ms: 205.056941
+  duration_ms: 235.448751
   type: 'test'
   ...
 # Subtest: control PostgreSQL: a template cannot read inherited object members
 ok 11 - control PostgreSQL: a template cannot read inherited object members
   ---
-  duration_ms: 62.265909
+  duration_ms: 66.133634
   type: 'test'
   ...
 # Subtest: POSTRY-002 DMARC does not align two tenants of a private public suffix
 ok 12 - POSTRY-002 DMARC does not align two tenants of a private public suffix
   ---
-  duration_ms: 4.039219
+  duration_ms: 2.22391
   type: 'test'
   ...
 # Subtest: V2-001 PostgreSQL: an unproven registration cannot lock out the owner
 ok 13 - V2-001 PostgreSQL: an unproven registration cannot lock out the owner
   ---
-  duration_ms: 125.39528
+  duration_ms: 154.830646
   type: 'test'
   ...
 # Subtest: control PostgreSQL: foreign domain and revoked key are refused
 ok 14 - control PostgreSQL: foreign domain and revoked key are refused
   ---
-  duration_ms: 99.067794
+  duration_ms: 111.818918
   type: 'test'
   ...
 # Subtest: POSTRY-007 PostgreSQL: a delivery slower than its lease is sent once
 ok 15 - POSTRY-007 PostgreSQL: a delivery slower than its lease is sent once
   ---
-  duration_ms: 1032.559523
+  duration_ms: 1036.19326
   type: 'test'
   ...
 # Subtest: V2-008 PostgreSQL: a job that cannot be encoded stops after maxAttempts
 ok 16 - V2-008 PostgreSQL: a job that cannot be encoded stops after maxAttempts
   ---
-  duration_ms: 863.036607
+  duration_ms: 881.299292
   type: 'test'
   ...
 # Subtest: POSTRY-023 PostgreSQL: the queue cap holds under 40 concurrent sends
 ok 17 - POSTRY-023 PostgreSQL: the queue cap holds under 40 concurrent sends
   ---
-  duration_ms: 177.81575
+  duration_ms: 189.063321
   type: 'test'
   ...
 # Subtest: control PostgreSQL: 30 concurrent sends with one idempotency key create one message
 ok 18 - control PostgreSQL: 30 concurrent sends with one idempotency key create one message
   ---
-  duration_ms: 139.131792
+  duration_ms: 158.886182
   type: 'test'
   ...
 # Subtest: V2-015 PostgreSQL: sendDraft reuses an idempotency key like send() and SQLite do
 ok 19 - V2-015 PostgreSQL: sendDraft reuses an idempotency key like send() and SQLite do
   ---
-  duration_ms: 98.54735
+  duration_ms: 106.72926
   type: 'test'
   ...
 # Subtest: V2-017 PostgreSQL: losing a checked-out connection does not crash the process
 ok 20 - V2-017 PostgreSQL: losing a checked-out connection does not crash the process
   ---
-  duration_ms: 892.349506
+  duration_ms: 942.264808
   type: 'test'
   ...
 # Subtest: V2-017 PostgreSQL: backends killed during concurrent sends do not crash or leave partial messages
 ok 21 - V2-017 PostgreSQL: backends killed during concurrent sends do not crash or leave partial messages
   ---
-  duration_ms: 1842.532016
+  duration_ms: 1610.020349
   type: 'test'
   ...
 # Subtest: V2-002 DKIM body canonicalization is linear (100 kB of spaces)
 ok 22 - V2-002 DKIM body canonicalization is linear (100 kB of spaces)
   ---
-  duration_ms: 9.226561
+  duration_ms: 11.59434
   type: 'test'
   ...
 # Subtest: V2-002 one inbound message cannot freeze the engine
 ok 23 - V2-002 one inbound message cannot freeze the engine
   ---
-  duration_ms: 174.887807
+  duration_ms: 170.01553
   type: 'test'
   ...
 # Subtest: V2-003 DSN detection is linear on a hostile header line (128 kB)
 ok 24 - V2-003 DSN detection is linear on a hostile header line (128 kB)
   ---
-  duration_ms: 1.175031
+  duration_ms: 0.839012
   type: 'test'
   ...
 # Subtest: V2-004 DMARC cannot be skipped with From: "ceo@victim.test":;
 ok 25 - V2-004 DMARC cannot be skipped with From: "ceo@victim.test":;
   ---
-  duration_ms: 160.015298
+  duration_ms: 161.52567
   type: 'test'
   ...
 # Subtest: V2-004 DMARC cannot be skipped with From: <>
 ok 26 - V2-004 DMARC cannot be skipped with From: <>
   ---
-  duration_ms: 159.193789
+  duration_ms: 159.880331
   type: 'test'
   ...
 # Subtest: V2-004 DMARC cannot be skipped with From: ceo
 ok 27 - V2-004 DMARC cannot be skipped with From: ceo
   ---
-  duration_ms: 157.600286
+  duration_ms: 159.280737
   type: 'test'
   ...
 # Subtest: V2-004 DMARC cannot be skipped with From: victim.test:;
 ok 28 - V2-004 DMARC cannot be skipped with From: victim.test:;
   ---
-  duration_ms: 159.650393
+  duration_ms: 159.088676
   type: 'test'
   ...
 # Subtest: V2-005 DKIM verifies a valid simple/simple signature
 ok 29 - V2-005 DKIM verifies a valid simple/simple signature
   ---
-  duration_ms: 3.540178
+  duration_ms: 3.569418
   type: 'test'
   ...
 # Subtest: V2-005 DKIM accepts whitespace around the colons of h=
 not ok 30 - V2-005 DKIM accepts whitespace around the colons of h=
   ---
-  duration_ms: 2.914147
+  duration_ms: 2.676557
   type: 'test'
   location: '/w/audit/v2/tests/protocol.audit.mjs:62:1'
   failureType: 'testCodeFailure'
@@ -216,132 +216,132 @@ not ok 30 - V2-005 DKIM accepts whitespace around the colons of h=
 # Subtest: V2-006 SPF applies redirect= only after the mechanisms
 ok 31 - V2-006 SPF applies redirect= only after the mechanisms
   ---
-  duration_ms: 1.361989
+  duration_ms: 1.063554
   type: 'test'
   ...
 # Subtest: POSTRY-019 direct delivery refuses an MX pointing to 127.0.0.1
 ok 32 - POSTRY-019 direct delivery refuses an MX pointing to 127.0.0.1
   ---
-  duration_ms: 2.078531
+  duration_ms: 1.266865
   type: 'test'
   ...
 # Subtest: POSTRY-019 direct delivery refuses an MX pointing to 10.0.0.1
 ok 33 - POSTRY-019 direct delivery refuses an MX pointing to 10.0.0.1
   ---
-  duration_ms: 0.754534
+  duration_ms: 0.675373
   type: 'test'
   ...
 # Subtest: POSTRY-019 direct delivery refuses an MX pointing to 169.254.169.254
 ok 34 - POSTRY-019 direct delivery refuses an MX pointing to 169.254.169.254
   ---
-  duration_ms: 0.585735
+  duration_ms: 0.533453
   type: 'test'
   ...
 # Subtest: V2-007 a session that drips replies forever is cut off
 ok 35 - V2-007 a session that drips replies forever is cut off
   ---
-  duration_ms: 3008.449442
+  duration_ms: 3007.579697
   type: 'test'
   ...
 # Subtest: V2-008 every subject the API accepts can actually be delivered
 ok 36 - V2-008 every subject the API accepts can actually be delivered
   ---
-  duration_ms: 21.432089
+  duration_ms: 30.18092
   type: 'test'
   ...
 # Subtest: V2-009 fuzz: subjects survive MIME encoding unchanged and without blank folded lines
 ok 37 - V2-009 fuzz: subjects survive MIME encoding unchanged and without blank folded lines
   ---
-  duration_ms: 317.387653
+  duration_ms: 366.333492
   type: 'test'
   ...
 # Subtest: V2-010 a non-ASCII address is not put on the wire without SMTPUTF8
 ok 38 - V2-010 a non-ASCII address is not put on the wire without SMTPUTF8
   ---
-  duration_ms: 16.241068
+  duration_ms: 16.760908
   type: 'test'
   ...
 # Subtest: V2-016 DKIM verifies a signature produced by another implementation
 ok 39 - V2-016 DKIM verifies a signature produced by another implementation
   ---
-  duration_ms: 20.238253
+  duration_ms: 18.598453
   type: 'test'
   ...
 # Subtest: fuzz: 400 malformed inbound messages get a reply and leave the listener alive
 ok 40 - fuzz: 400 malformed inbound messages get a reply and leave the listener alive
   ---
-  duration_ms: 57349.551848
+  duration_ms: 57279.756186
   type: 'test'
   ...
 # {"250":40,"421":300,"550":60}
 # Subtest: fuzz: 500 hostile HTTP requests produce no 500 and no crash
 ok 41 - fuzz: 500 hostile HTTP requests produce no 500 and no crash
   ---
-  duration_ms: 403.958927
+  duration_ms: 400.665102
   type: 'test'
   ...
 # {"200":48,"400":146,"404":306}
 # Subtest: recovery: SIGKILL during writes leaves a consistent SQLite database
 ok 42 - recovery: SIGKILL during writes leaves a consistent SQLite database
   ---
-  duration_ms: 2349.884554
+  duration_ms: 2360.414711
   type: 'test'
   ...
-# 2213 acknowledged messages survived
+# 2257 acknowledged messages survived
 # Subtest: volume: 3000 queued messages are processed within bounds
 ok 43 - volume: 3000 queued messages are processed within bounds
   ---
-  duration_ms: 4444.068378
+  duration_ms: 4807.453314
   type: 'test'
   ...
-# 4.4 s, rss 113 MB
+# 4.8 s, rss 113 MB
 # Subtest: memory: 20 parallel 1 MB inbound messages, 5 rounds, stay under 600 MB
 ok 44 - memory: 20 parallel 1 MB inbound messages, 5 rounds, stay under 600 MB
   ---
-  duration_ms: 3859.975848
+  duration_ms: 3715.170175
   type: 'test'
   ...
-# peak rss 286 MB
+# peak rss 269 MB
 # Subtest: POSTRY-027 database files are not readable by other users
 ok 45 - POSTRY-027 database files are not readable by other users
   ---
-  duration_ms: 14.454364
+  duration_ms: 15.832186
   type: 'test'
   ...
 # Subtest: V2-001 an unproven registration cannot lock the real owner out of a domain
 ok 46 - V2-001 an unproven registration cannot lock the real owner out of a domain
   ---
-  duration_ms: 25.650167
+  duration_ms: 26.624697
   type: 'test'
   ...
 # Subtest: control: a tenant cannot send as, or create addresses on, a domain proven by another tenant
 ok 47 - control: a tenant cannot send as, or create addresses on, a domain proven by another tenant
   ---
-  duration_ms: 21.860187
+  duration_ms: 22.344206
   type: 'test'
   ...
 # Subtest: control: a revoked API key is refused
 ok 48 - control: a revoked API key is refused
   ---
-  duration_ms: 11.966385
+  duration_ms: 13.092276
   type: 'test'
   ...
 # Subtest: V2-012 API keys can be given an expiry
 ok 49 - V2-012 API keys can be given an expiry
   ---
-  duration_ms: 11.581094
+  duration_ms: 12.686841
   type: 'test'
   ...
 # Subtest: control: a database from 334964d opens, keeps data and still drains its queue
 ok 50 - control: a database from 334964d opens, keeps data and still drains its queue
   ---
-  duration_ms: 33.085025
+  duration_ms: 32.725834
   type: 'test'
   ...
 # Subtest: V2-014 a database already hit by POSTRY-004 can still be upgraded
 ok 51 - V2-014 a database already hit by POSTRY-004 can still be upgraded
   ---
-  duration_ms: 21.980872
+  duration_ms: 22.422289
   type: 'test'
   ...
 1..51
@@ -352,4 +352,4 @@ ok 51 - V2-014 a database already hit by POSTRY-004 can still be upgraded
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 125864.173737
+# duration_ms 126073.901015

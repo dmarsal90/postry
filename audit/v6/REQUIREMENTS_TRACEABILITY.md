@@ -8,8 +8,8 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 |---|---|
 | IMPLEMENTED_VERIFIED | 44 |
 | IMPLEMENTED_NOT_VERIFIED | 3 |
-| PARTIAL | 34 |
-| NOT_IMPLEMENTED | 29 |
+| PARTIAL | 37 |
+| NOT_IMPLEMENTED | 26 |
 | Total | 110 |
 
 ## §3 Modos y distribución
@@ -28,9 +28,9 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | M10 | Dashboard opcional | PARTIAL | buzones y cola de solo lectura |
 | M11 | Modo local/sandbox | IMPLEMENTED_VERIFIED | suite y clean-install |
 | M12 | Modo native (MX directo y recepción pública) | PARTIAL | existe vía `smtpTransport`/`allowPublicSmtp`; sin `mode`; sin infraestructura real |
-| M13 | Modo connected (Gmail, Graph, SMTP/IMAP) | PARTIAL | autorización de cuentas Google y Microsoft; sin envío ni recepción |
+| M13 | Modo connected (Gmail, Graph, SMTP/IMAP) | PARTIAL | autorización y envío por Gmail API y Graph; sin recepción, sin SMTP/IMAP por conexión |
 | M14 | SMTP saliente por relé externo autenticado | IMPLEMENTED_VERIFIED | v6 verification.audit |
-| M15 | Modo hybrid con políticas de enrutamiento | NOT_IMPLEMENTED | transporte único por proceso |
+| M15 | Modo hybrid con políticas de enrutamiento | PARTIAL | enrutado por remitente entre cuenta conectada y SMTP/captura; sin políticas por dominio |
 | M16 | Configuración `mode/database/queue/storage` con esquema validado | PARTIAL | esquema validado (`config.audit.mjs`); solo modo local y drivers sqlite/local; PostgreSQL por `PostgresStore` |
 | M17 | `.env.example` y precedencia documentada | NOT_IMPLEMENTED | no existe |
 | M18 | SQLite por defecto, WAL, foreign keys, busy timeout, migraciones | IMPLEMENTED_VERIFIED | sqlite-schema.js; upgrade-history |
@@ -93,8 +93,8 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 
 | ID | Requisito | Estado | Evidencia o hueco |
 |---|---|---|---|
-| P01 | Gmail API con OAuth2/PKCE, historyId, watch | NOT_IMPLEMENTED | - |
-| P02 | Microsoft Graph: sendMail, delta, subscriptions | NOT_IMPLEMENTED | - |
+| P01 | Gmail API con OAuth2/PKCE, historyId, watch | PARTIAL | OAuth2/PKCE y envío (`connections.audit.mjs`, simulador); sin historyId ni watch |
+| P02 | Microsoft Graph: sendMail, delta, subscriptions | PARTIAL | OAuth2/PKCE y `sendMail` MIME (simulador); sin delta ni suscripciones |
 | P03 | SMTP genérico con TLS verificado y credenciales | PARTIAL | relé global del proceso; no por tenant ni con XOAUTH2 |
 | P04 | IMAP cliente | NOT_IMPLEMENTED | - |
 | P05 | Tokens cifrados, refresh y revocación | IMPLEMENTED_NOT_VERIFIED | OAuth2 con PKCE, tokens cifrados, refresh y revocación (`connections.audit.mjs`, simulador); sin cuentas reales |

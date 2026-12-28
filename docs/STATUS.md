@@ -20,6 +20,8 @@ Cierre de la fase B: todo `src/` en TypeScript estricto, configuración `mode`/`
 
 Fase D, entrega 1 (autorización de cuentas Google y Microsoft con OAuth2 + PKCE; esquema PostgreSQL 10). Gate: `npm run check` (0 errores, 132 avisos), `npm test`, `npm run pack:check`; Node 22 y 24 con PostgreSQL 17.12: producto 43/43, V1 34/37, V2 49/51 (5 fallos históricos), V3 163/163, V5 49/49, V6 68/68; instalación limpia y tipos de consumidor en Node 22; mutaciones: 51 detectadas, 1 superviviente conocida. Probado solo contra un proveedor simulado; sin envío ni sincronización.
 
+Fase D, entrega 2 (envío opcional por Gmail API y Microsoft Graph según el remitente; sin cambio de esquema). Gate: `npm run check` (0 errores, 133 avisos), `npm test`, `npm run pack:check`; Node 22 y 24 con PostgreSQL 17.12: producto 43/43, V1 34/37, V2 49/51 (los mismos 5 fallos históricos), V3 163/163, V5 49/49, V6 88/88; instalación limpia y tipos de consumidor en Node 22; mutaciones: 51 detectadas, 1 superviviente conocida. Probado solo contra un proveedor simulado; sin sincronización. Pendiente de verificar con cuentas reales: tratamiento de `Bcc` (hoy se rechaza), reescritura de `From`/`Message-ID` y límites de tamaño.
+
 Gate en este punto (Node 22 y 24 con PostgreSQL 17.12): producto 43/0, V1 34/3, V2 49/2, V3 163/0, V5 49/0, V6 14/0; `npm run check` correcto; instalación limpia del tarball correcta. Los 5 fallos son los históricos.
 
 Mutaciones tras convertir el transporte: 47 de V5 detectadas, 1 superviviente equivalente (`smtp-uncertain-to-next-mx`); las 4 que ya no encajan con el JavaScript generado se repiten en `audit/v6/evidence/mutate-generated.mjs`, todas detectadas.
