@@ -21,6 +21,7 @@ import * as templatesOps from './postgres/templates.js';
 import * as attachmentsOps from './postgres/attachments.js';
 import * as connectionOps from './connections.js';
 import { environment } from './postgres/connections.js';
+import { validateSmtpOptions } from './smtp-connection.js';
 import { validateOAuthClients } from './oauth.js';
 import * as messagesOps from './postgres/messages.js';
 import * as deliveryOps from './postgres/delivery.js';
@@ -45,8 +46,9 @@ export class PostgresStore {
     oauthClients;
     providerFetch;
     providerSending;
+    smtpConnections;
     constructor(options = {}) {
-        assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore', 'oauth', 'providerFetch', 'providerSending'], 'PostgresStore');
+        assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections'], 'PostgresStore');
         if (options.providerSending !== undefined && typeof options.providerSending !== 'boolean')
             throw new TypeError('providerSending must be a boolean');
         const { connectionString, pool, maxPendingJobs = 1000, maxAttempts = DEFAULT_MAX_ATTEMPTS, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = DEFAULT_RETRY_WINDOW_MS, limits, encryption, webhook = null } = options;
@@ -77,6 +79,7 @@ export class PostgresStore {
         this.oauthClients = validateOAuthClients(options.oauth);
         this.providerFetch = options.providerFetch ?? fetch;
         this.providerSending = options.providerSending === true;
+        this.smtpConnections = validateSmtpOptions(options.smtpConnections);
         this.revalidatedAt = 0;
         this.webhook = validateWebhook(webhook);
     }
@@ -128,6 +131,7 @@ export class PostgresStore {
     listConnections(input) { return connectionOps.listConnections(environment(this), input); }
     verifyConnection(input) { return connectionOps.verifyConnection(environment(this), input); }
     removeConnection(input) { return connectionOps.removeConnection(environment(this), input); }
+    addSmtpConnection(input) { return connectionOps.addSmtpConnection(environment(this), input); }
     listAttachments(...args) { return attachmentsOps.listAttachments(this, ...args); }
     getAttachment(...args) { return attachmentsOps.getAttachment(this, ...args); }
     cancel(...args) { return messagesOps.cancel(this, ...args); }

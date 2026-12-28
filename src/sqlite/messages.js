@@ -49,7 +49,8 @@ export function queueMessage(store, owner, messageId, message, idempotencyKey, h
     if (blocked.length)
         throw suppressedError(blocked);
     const via = senderRoute(store, owner, message.from);
-    if (via && message.bcc?.length)
+    // Over SMTP bcc stays in the envelope; the provider APIs read recipients from the headers.
+    if (via && via.provider !== 'smtp' && message.bcc?.length)
         throw httpError('bcc is not supported through a connected account');
     const due = dueAt(message);
     const status = due ? 'scheduled' : 'queued';

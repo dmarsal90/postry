@@ -43,7 +43,7 @@ const assertSize = (value: unknown, label: string) => {
 
 // Caller-supplied fields before validation.
 interface Unchecked { from?: unknown; to?: unknown; name?: unknown; subject?: unknown; text?: unknown; html?: unknown; cc?: unknown; bcc?: unknown; replyTo?: unknown; headers?: unknown; tags?: unknown; metadata?: unknown; sendAt?: unknown; attachments?: unknown }
-export interface MessageContent extends Envelope { via?: { provider: 'google' | 'microsoft'; account: string }; from: string; to: string[]; subject: string; text: string; html: string; attachments?: Attachment[] }
+export interface MessageContent extends Envelope { via?: { provider: 'google' | 'microsoft' | 'smtp'; account: string }; from: string; to: string[]; subject: string; text: string; html: string; attachments?: Attachment[] }
 export interface ThreadSource { subject: string; from?: string | null; references?: string[]; inReplyTo?: string | null; messageId?: string | null }
 
 // Anything else (From, Content-Type, DKIM-Signature, X-Postry-*...) is set by Postry and cannot be overridden.

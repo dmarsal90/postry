@@ -8,7 +8,7 @@ import { PostgresQueue } from './postgres-queue.js';
 import { createVault } from './vault.js';
 import { assertKnownOptions } from './rules.js';
 import { validateWebhook } from './webhook.js';
-import type { Limits, ListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, BlobStore, OAuthClients } from '../types/common.js';
+import type { Limits, ListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, BlobStore, OAuthClients, SmtpConnectionOptions } from '../types/common.js';
 import type { PostgresStoreOptions } from '../types/postgres-store.js';
 import type { Closer } from './http-api.js';
 import { assertInteger, authenticate } from './postgres/context.js';
@@ -25,6 +25,7 @@ import * as templatesOps from './postgres/templates.js';
 import * as attachmentsOps from './postgres/attachments.js';
 import * as connectionOps from './connections.js';
 import { environment } from './postgres/connections.js';
+import { validateSmtpOptions } from './smtp-connection.js';
 import { validateOAuthClients } from './oauth.js';
 import * as messagesOps from './postgres/messages.js';
 import * as deliveryOps from './postgres/delivery.js';
@@ -53,8 +54,9 @@ export class PostgresStore {
   oauthClients: OAuthClients;
   providerFetch: typeof fetch;
   providerSending: boolean;
+  smtpConnections: SmtpConnectionOptions;
   constructor(options: PostgresStoreOptions = {}) {
-    assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore', 'oauth', 'providerFetch', 'providerSending'], 'PostgresStore');
+    assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections'], 'PostgresStore');
     if (options.providerSending !== undefined && typeof options.providerSending !== 'boolean') throw new TypeError('providerSending must be a boolean');
     const { connectionString, pool, maxPendingJobs = 1000, maxAttempts = DEFAULT_MAX_ATTEMPTS, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = DEFAULT_RETRY_WINDOW_MS, limits, encryption, webhook = null } = options;
     if (!pool && (typeof connectionString !== 'string' || !connectionString)) throw new TypeError('connectionString or pool is required');
@@ -83,6 +85,7 @@ export class PostgresStore {
     this.oauthClients = validateOAuthClients(options.oauth);
     this.providerFetch = options.providerFetch ?? fetch;
     this.providerSending = options.providerSending === true;
+    this.smtpConnections = validateSmtpOptions(options.smtpConnections);
     this.revalidatedAt = 0;
     this.webhook = validateWebhook(webhook);
   }
@@ -134,6 +137,7 @@ export class PostgresStore {
   listConnections(input: Parameters<typeof connectionOps.listConnections>[1]) { return connectionOps.listConnections(environment(this), input); }
   verifyConnection(input: Parameters<typeof connectionOps.verifyConnection>[1]) { return connectionOps.verifyConnection(environment(this), input); }
   removeConnection(input: Parameters<typeof connectionOps.removeConnection>[1]) { return connectionOps.removeConnection(environment(this), input); }
+  addSmtpConnection(input: Parameters<typeof connectionOps.addSmtpConnection>[1]) { return connectionOps.addSmtpConnection(environment(this), input); }
   listAttachments(...args: Args<typeof attachmentsOps.listAttachments>) { return attachmentsOps.listAttachments(this, ...args); }
   getAttachment(...args: Args<typeof attachmentsOps.getAttachment>) { return attachmentsOps.getAttachment(this, ...args); }
   cancel(...args: Args<typeof messagesOps.cancel>) { return messagesOps.cancel(this, ...args); }

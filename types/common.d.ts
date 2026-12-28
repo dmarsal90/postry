@@ -1,7 +1,8 @@
 export type Scope = 'read' | 'send' | 'manage';
 export type Awaitable<T> = T | Promise<T>;
 
-export interface SmtpAuth { username: string; password: string }
+// accessToken selects XOAUTH2; otherwise password is sent with PLAIN.
+export interface SmtpAuth { username: string; password?: string; accessToken?: string }
 export interface DkimSigner { sign(raw: string | Buffer): string }
 export interface SmtpTransport {
   host?: string;
@@ -71,7 +72,7 @@ export interface SendResult { id: string; status: string; duplicate: boolean }
 
 export interface Message extends Envelope {
   // Present when the message goes through a connected account.
-  via?: { provider: ProviderName; account: string }; id: string; from: string; to: string[]; subject: string; text?: string; html?: string; status: string; createdAt: string | Date }
+  via?: { provider: ConnectionProvider; account: string }; id: string; from: string; to: string[]; subject: string; text?: string; html?: string; status: string; createdAt: string | Date }
 export interface InboundMessage {
   id: string; from: string | null; subject: string; text: string; html: string; status: string;
   messageId: string | null; inReplyTo: string | null; references: string[]; authResults: Record<string, unknown>; createdAt: string | Date;
@@ -169,9 +170,16 @@ export interface AttachmentStore {
   getAttachment(input: ById & { index: number }): Promise<AttachmentContent>;
 }
 export type ProviderName = 'google' | 'microsoft';
+export type ConnectionProvider = ProviderName | 'smtp';
+// Operator settings for the SMTP servers that users connect.
+export interface SmtpConnectionOptions { allowPrivateHosts?: boolean; ca?: string | Buffer }
+export interface SmtpConnectionInput extends Keyed {
+  address: string; host: string; port?: number; secure?: 'tls' | 'required-starttls'; username?: string;
+  password?: string; oauth2?: { provider: ProviderName; refreshToken: string };
+}
 // Your own OAuth app registrations; `tenant` applies to Microsoft only.
 export type OAuthClients = Partial<Record<ProviderName, { clientId: string; clientSecret?: string; tenant?: string }>>;
-export interface Connection { id: string; provider: ProviderName; account: string | null; status: string; scopes: string[]; createdAt: string }
+export interface Connection { id: string; provider: ConnectionProvider; account: string | null; status: string; scopes: string[]; createdAt: string }
 export interface StartConnectionInput extends Keyed { provider: ProviderName; redirectUri: string }
 export interface CompleteConnectionInput extends Keyed { state: string; code: string }
 export interface ConnectionStore {
@@ -180,5 +188,6 @@ export interface ConnectionStore {
   listConnections(input: Keyed): Promise<Connection[]>;
   verifyConnection(input: ById): Promise<Connection>;
   removeConnection(input: ById): Promise<{ deleted: boolean; revoked: boolean }>;
+  addSmtpConnection(input: SmtpConnectionInput): Promise<Connection>;
 }
 export interface MailStore extends ConnectionStore, AttachmentStore, SuppressionStore, AccountStore, DomainStore, MailboxStore, ContentStore, MessageStore, EventStore, MaintenanceStore, StoreRuntime {}

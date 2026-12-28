@@ -126,6 +126,9 @@ export class PostryClient {
     startConnection(provider, redirectUri) {
         return this.#request('/api/v1/connections', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider, redirectUri }) });
     }
+    addSmtpConnection(connection) {
+        return this.#request('/api/v1/connections/smtp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(connection) });
+    }
     completeConnection(state, code) {
         return this.#request('/api/v1/connections/complete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ state, code }) });
     }

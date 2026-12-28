@@ -98,9 +98,18 @@ La vía se fija al aceptar el mensaje y nunca cambia a SMTP:
 | Conexión borrada | `bounced` |
 | Conexión revocada o `providerSending` desactivado | queda en cola hasta agotar la ventana de reintentos |
 
-`bcc` se rechaza en esta vía: el proveedor toma los destinatarios de las cabeceras y no se ha verificado que oculte esa. El proveedor firma el mensaje (no se aplica tu DKIM) y aplica sus propios límites de tamaño: Gmail documenta la subida simple que se usa aquí hasta 5 MB, así que un mensaje mayor (adjuntos grandes) puede acabar en `bounced`.
+`bcc` se rechaza en las vías de Gmail API y Graph: el proveedor toma los destinatarios de las cabeceras y no se ha verificado que oculte esa. El proveedor firma el mensaje (no se aplica tu DKIM) y aplica sus propios límites de tamaño: Gmail documenta la subida simple que se usa aquí hasta 5 MB, así que un mensaje mayor (adjuntos grandes) puede acabar en `bounced`.
 
-HTTP: `GET`/`POST /api/v1/connections`, `POST /api/v1/connections/complete`, `POST /api/v1/connections/{id}/verify`, `DELETE /api/v1/connections/{id}`. Iniciar, completar, comprobar y borrar exigen `manage`.
+### Servidor SMTP propio
+
+`addSmtpConnection({ apiKey, address, host, port = 587, secure, username = address, password | oauth2 })` añade un servidor del que ya tienes credenciales. Usa una contraseña de aplicación (`password`, AUTH PLAIN) u OAuth2 (`oauth2: { provider: 'google' | 'microsoft', refreshToken }`, XOAUTH2). El refresh token lo obtienes tú con el permiso SMTP (`https://mail.google.com/` o `https://outlook.office.com/SMTP.Send`) para el cliente configurado en `oauth`; Postry no solicita esos permisos.
+
+- Solo TLS con certificado verificado: `tls` o `required-starttls`. `smtpConnections.ca` acepta una CA propia (reemplaza las raíces del sistema).
+- Puertos 25, 465, 587 y 2525; las direcciones privadas o reservadas se rechazan al añadir y al enviar, y se conecta a la IP comprobada. `smtpConnections.allowPrivateHosts` es una decisión del operador que levanta ambos límites.
+- Solo se guarda si el inicio de sesión funciona, y el secreto va cifrado.
+- El envío requiere `providerSending: true`, sigue las reglas de la vía por remitente (nunca cambia a otra) y no lleva tu DKIM. Aquí `bcc` sí se admite. El remitente no requiere verificación DNS porque el correo sale por tu servidor, que decide qué direcciones acepta.
+
+HTTP: `POST /api/v1/connections/smtp`, además de `GET`/`POST /api/v1/connections`, `POST /api/v1/connections/complete`, `POST /api/v1/connections/{id}/verify`, `DELETE /api/v1/connections/{id}`. Iniciar, completar, comprobar y borrar exigen `manage`.
 
 ## Claves, permisos y límites
 

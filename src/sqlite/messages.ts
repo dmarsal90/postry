@@ -51,7 +51,8 @@ export function queueMessage(store: Postry, owner: KeyRow, messageId: string, me
   const blocked = suppressedAmong(store, { tenantId: owner.tenant_id, projectId: owner.project_id }, recipientsOf(message));
   if (blocked.length) throw suppressedError(blocked);
   const via = senderRoute(store, owner, message.from);
-  if (via && message.bcc?.length) throw httpError('bcc is not supported through a connected account');
+  // Over SMTP bcc stays in the envelope; the provider APIs read recipients from the headers.
+  if (via && via.provider !== 'smtp' && message.bcc?.length) throw httpError('bcc is not supported through a connected account');
   const due = dueAt(message);
   const status = due ? 'scheduled' : 'queued';
   const pending = store.db.prepare("SELECT count(*) AS count FROM jobs WHERE tenant_id=? AND project_id=? AND status IN ('queued','processing')")

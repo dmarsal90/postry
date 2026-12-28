@@ -31,4 +31,4 @@ export function connectionRepository(store: Postry): ConnectionRepository {
   };
 }
 
-export const environment = (store: Postry) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending });
+export const environment = (store: Postry) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending, smtp: store.smtpConnections });

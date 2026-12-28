@@ -3,7 +3,7 @@ import { recipientsOf } from '../rules.js';
 import { createHash } from 'node:crypto';
 import { attemptDelivery, deliveryRetryDelay, retriesExhausted, finalStatus, validateResolution, recipientCounts, statusAfterReport, messageReference, matchesReference, DSN_OUTCOMES, DEFAULT_MAX_ATTEMPTS } from '../delivery.js';
 import { now, json, assertOpen, recordEvent, authenticate } from './context.js';
-import { sendThroughConnection } from '../connections.js';
+import { connectionDelivery } from '../connections.js';
 import { environment } from './connections.js';
 import { suppress, suppressedAmong } from './suppressions.js';
 export async function deliverNext(store, options = {}) {
@@ -52,7 +52,8 @@ export async function deliverNext(store, options = {}) {
         const recipients = queued.filter((recipient) => !suppressed.has(recipient));
         const outcome = await attemptDelivery({
             transport: store.smtpTransport, message: job.message,
-            ...(via ? { provider: (raw, beforeSend) => sendThroughConnection(environment(store), job, via, raw, beforeSend) } : {}), messageId: job.messageId, reference: messageReference(store.dsnSecret, job.messageId), recipients,
+            ...(via ? await connectionDelivery(environment(store), job, via) : {}),
+            messageId: job.messageId, reference: messageReference(store.dsnSecret, job.messageId), recipients,
             markSending: (list) => { for (const recipient of list)
                 setRecipient(recipient, 'sending', null, 0); },
             markAccepted: (recipient) => { setRecipient(recipient, 'accepted', 250); event('delivery.accepted', { recipient, responseCode: 250 }); },

@@ -148,6 +148,29 @@ paths:
         '201': { description: id, authorizationUrl y expiresAt }
         '400': { description: Proveedor sin configurar, sin cifrado o redirectUri inválida }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/connections/smtp:
+    post:
+      summary: Añade un servidor SMTP propio tras comprobar el inicio de sesión
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address, host]
+              properties:
+                address: { type: string }
+                host: { type: string }
+                port: { type: integer, default: 587 }
+                secure: { type: string, enum: [tls, required-starttls] }
+                username: { type: string }
+                password: { type: string }
+                oauth2: { type: object, properties: { provider: { type: string, enum: [google, microsoft] }, refreshToken: { type: string } } }
+      responses:
+        '201': { description: Conexión activa }
+        '400': { description: Datos inválidos, sin cifrado o destino privado }
+        '502': { description: El servidor no respondió o rechazó las credenciales }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/connections/complete:
     post:
       summary: Entrega el code y el state recibidos en tu redirectUri

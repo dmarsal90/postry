@@ -27,4 +27,4 @@ export function connectionRepository(store: PostgresStore): ConnectionRepository
   };
 }
 
-export const environment = (store: PostgresStore) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending });
+export const environment = (store: PostgresStore) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending, smtp: store.smtpConnections });

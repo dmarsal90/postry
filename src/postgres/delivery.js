@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { attemptDelivery, deliveryRetryDelay, retriesExhausted, finalStatus, validateResolution, recipientCounts, statusAfterReport, messageReference, matchesReference, DSN_OUTCOMES } from '../delivery.js';
 import { recipientsOf, httpError } from '../rules.js';
 import { timestamp, requireOwner, recordEvent } from './context.js';
-import { sendThroughConnection } from '../connections.js';
+import { connectionDelivery } from '../connections.js';
 import { environment } from './connections.js';
 import { suppress, suppressedAmong } from './suppressions.js';
 export async function deliverNext(store, options = {}) {
@@ -90,7 +90,8 @@ export async function deliverClaimedWithLease(store, job) {
     const recipients = pending.rows.map((row) => row.recipient).filter((recipient) => !suppressed.has(recipient));
     const outcome = await attemptDelivery({
         transport: store.smtpTransport, message: job.message,
-        ...(job.message.via ? { provider: (raw, beforeSend) => sendThroughConnection(environment(store), { tenantId, projectId }, job.message.via, raw, beforeSend) } : {}), messageId, reference: messageReference(await dsnKey(store), messageId), recipients,
+        ...(job.message.via ? await connectionDelivery(environment(store), { tenantId, projectId }, job.message.via) : {}),
+        messageId, reference: messageReference(await dsnKey(store), messageId), recipients,
         markSending: async (list) => {
             if (job.leaseHeartbeatError?.())
                 throw Object.assign(new Error('SMTP delivery lease could not be renewed'), { code: 'LEASE_RENEWAL_FAILED' });

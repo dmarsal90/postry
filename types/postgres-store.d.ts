@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput } from './common.js';
 
 export type * from './common.js';
 
@@ -14,6 +14,7 @@ export interface PostgresStoreOptions {
   providerFetch?: typeof fetch;
   // Lets messages from a connected account leave through Gmail or Graph. Off by default.
   providerSending?: boolean;
+  smtpConnections?: SmtpConnectionOptions;
   retryWindowMs?: number;
   limits?: Limits;
   encryption?: Encryption | null;
@@ -67,6 +68,7 @@ export declare class PostgresStore {
   listConnections(input: Keyed): Promise<Connection[]>;
   verifyConnection(input: ById): Promise<Connection>;
   removeConnection(input: ById): Promise<{ deleted: boolean; revoked: boolean }>;
+  addSmtpConnection(input: SmtpConnectionInput): Promise<Connection>;
   listAttachments(input: ById): Promise<AttachmentInfo[]>;
   getAttachment(input: ById & { index: number }): Promise<AttachmentContent>;
   cancel(input: ById): Promise<{ id: string; status: string }>;
