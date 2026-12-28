@@ -2,3 +2,5 @@
 !test/**
 !audit/tests/
 !audit/tests/**
+# Loopback-only request in audit evidence.
+audit/v5/evidence/clean-install.mjs
