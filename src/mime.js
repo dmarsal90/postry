@@ -37,6 +37,21 @@ function foldedHeader(name, value) {
     return lines.join('\r\n');
 }
 const encodeBody = (value) => Buffer.from(value, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n').replace(/\r\n$/, '');
+// Moves the content headers into the first part of a multipart/mixed message and appends one part per file.
+function wrapAttachments(headers, body, attachments, messageId) {
+    const boundary = `postry-mixed-${messageId.replace(/[^a-z0-9]/gi, '').slice(0, 48)}`;
+    const content = headers.splice(headers.findIndex((header) => header.startsWith('Content-Type:')));
+    headers.push(`Content-Type: multipart/mixed; boundary="${boundary}"`);
+    const parts = attachments.map(({ filename, contentType, content: bytes }) => {
+        if (!bytes)
+            throw new TypeError('attachment content is unavailable');
+        // RFC 2231 form, so that any character is safe.
+        const name = encodeURIComponent(filename).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+        return [`Content-Type: ${contentType}`, 'Content-Transfer-Encoding: base64', `Content-Disposition: attachment;\r\n filename*=utf-8''${name}`, '',
+            bytes.toString('base64').replace(/.{1,76}/g, '$&\r\n').replace(/\r\n$/, '')].join('\r\n');
+    });
+    return [[...content, '', body].join('\r\n'), ...parts].map((part) => `--${boundary}\r\n${part}`).join('\r\n') + `\r\n--${boundary}--`;
+}
 export function createMimeMessage(message, { messageId = randomUUID(), date = new Date(), dkim } = {}) {
     const from = addressValue(message.from);
     const recipients = message.to.map(addressValue);
@@ -87,6 +102,8 @@ export function createMimeMessage(message, { messageId = randomUUID(), date = ne
         headers.push(`Content-Type: ${contentType}; charset=utf-8`, 'Content-Transfer-Encoding: base64');
         body = encodeBody(message.html || message.text || '');
     }
+    if (message.attachments?.length)
+        body = wrapAttachments(headers, body, message.attachments, messageId);
     const raw = `${headers.join('\r\n')}\r\n\r\n${body}\r\n`;
     if (!dkim)
         return raw;

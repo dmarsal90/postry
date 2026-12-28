@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { recipientsOf, suppressedError, dueAt, envelopeOf, withEnvelope, httpError, pageCursor, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import { timestamp, openBodies, requireOwner, requireVerifiedDomain, transaction } from './context.js';
+import { storeAttachments } from './attachments.js';
 import { suppressedAmong } from './suppressions.js';
 export async function send(store, input) {
     const owner = await requireOwner(store, input?.apiKey, 'send');
@@ -60,6 +61,8 @@ export async function queueMessage(store, client, owner, messageId, message, has
     VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$12,$9,$10,$11::jsonb)`, [messageId, owner.tenantId, owner.projectId, message.from, JSON.stringify(message.to), message.subject,
         store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenantId, owner.projectId)),
         store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenantId, owner.projectId)), message.idempotencyKey, hash, JSON.stringify(envelopeOf(message)), status]);
+    if (message.attachments)
+        await storeAttachments(store, client, owner, messageId, message.attachments);
     await client.query(`INSERT INTO postry_jobs(id,tenant_id,project_id,payload,status,created_at,available_at)
     VALUES($1,$2,$3,$4::jsonb,'queued',COALESCE($5::timestamptz,clock_timestamp()),COALESCE($5::timestamptz,clock_timestamp()))`, [randomUUID(), owner.tenantId, owner.projectId, JSON.stringify({ messageId }), due]);
     const event = { id: randomUUID(), type: `message.${status}`, createdAt: timestamp(), data: { messageId } };

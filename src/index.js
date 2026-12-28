@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, constants } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, constants } from 'node:fs';
 import { resolveTxt } from 'node:dns/promises';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+import { LocalBlobStore } from './attachments.js';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeLimits } from './access.js';
 import { DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
@@ -18,6 +19,7 @@ import * as contentOps from './sqlite/content.js';
 import * as maintenanceOps from './sqlite/maintenance.js';
 import * as suppressionsOps from './sqlite/suppressions.js';
 import * as templatesOps from './sqlite/templates.js';
+import * as attachmentsOps from './sqlite/attachments.js';
 import * as messagesOps from './sqlite/messages.js';
 import * as queueOps from './sqlite/queue.js';
 import * as deliveryOps from './sqlite/delivery.js';
@@ -68,6 +70,9 @@ export class Postry {
             backupDb.close();
         }
         mkdirSync(targetDir, { recursive: true, mode: 0o700 });
+        // Attachment files travel beside the backup; each one is checked against its row when it is read.
+        if (existsSync(`${source}.attachments`))
+            cpSync(`${source}.attachments`, join(targetDir, 'attachments'), { recursive: true, errorOnExist: true, force: false });
         copyFileSync(source, target, constants.COPYFILE_EXCL);
         try {
             chmodSync(target, 0o600);
@@ -78,6 +83,7 @@ export class Postry {
     db;
     dataDir;
     databasePath;
+    blobs;
     limits;
     vault;
     revalidatedAt;
@@ -100,6 +106,7 @@ export class Postry {
             throw new RangeError('queue.maxPendingJobs must be an integer from 1 to 100000');
         this.db = db;
         this.dataDir = dataDir;
+        this.blobs = new LocalBlobStore(join(dataDir, 'attachments'));
         this.databasePath = databasePath;
         db.exec('CREATE TABLE IF NOT EXISTS instance_secrets (name TEXT PRIMARY KEY, value BLOB NOT NULL)');
         db.prepare("INSERT OR IGNORE INTO instance_secrets(name,value) VALUES('dsn',?)").run(randomBytes(32));
@@ -156,6 +163,8 @@ export class Postry {
     addSuppression(...args) { return suppressionsOps.addSuppression(this, ...args); }
     listSuppressions(...args) { return suppressionsOps.listSuppressions(this, ...args); }
     removeSuppression(...args) { return suppressionsOps.removeSuppression(this, ...args); }
+    listAttachments(...args) { return attachmentsOps.listAttachments(this, ...args); }
+    getAttachment(...args) { return attachmentsOps.getAttachment(this, ...args); }
     cancel(...args) { return messagesOps.cancel(this, ...args); }
     resolveDelivery(...args) { return deliveryOps.resolveDelivery(this, ...args); }
     startWorker(...args) { return queueOps.startWorker(this, ...args); }

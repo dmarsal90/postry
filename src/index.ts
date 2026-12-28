@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, constants } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, constants } from 'node:fs';
 import { resolveTxt } from 'node:dns/promises';
-import { resolve } from 'node:path';
+import { join, resolve } from 'node:path';
+import { LocalBlobStore } from './attachments.js';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeLimits } from './access.js';
 import { DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
@@ -22,6 +23,7 @@ import * as contentOps from './sqlite/content.js';
 import * as maintenanceOps from './sqlite/maintenance.js';
 import * as suppressionsOps from './sqlite/suppressions.js';
 import * as templatesOps from './sqlite/templates.js';
+import * as attachmentsOps from './sqlite/attachments.js';
 import * as messagesOps from './sqlite/messages.js';
 import * as queueOps from './sqlite/queue.js';
 import * as deliveryOps from './sqlite/delivery.js';
@@ -63,6 +65,8 @@ export class Postry {
       if (integrity.length !== 1 || integrity[0]!.integrity_check !== 'ok') throw new Error('backup integrity check failed');
     } finally { backupDb.close(); }
     mkdirSync(targetDir, { recursive: true, mode: 0o700 });
+    // Attachment files travel beside the backup; each one is checked against its row when it is read.
+    if (existsSync(`${source}.attachments`)) cpSync(`${source}.attachments`, join(targetDir, 'attachments'), { recursive: true, errorOnExist: true, force: false });
     copyFileSync(source, target, constants.COPYFILE_EXCL);
     try { chmodSync(target, 0o600); } catch { /* platform may not support POSIX modes */ }
     return Postry.create({ ...options, dataDir: targetDir, databaseFile: options.databaseFile ?? 'postry.sqlite' });
@@ -70,6 +74,7 @@ export class Postry {
   db: Sqlite;
   dataDir: string;
   databasePath: string;
+  blobs: LocalBlobStore;
   limits: Required<Limits>;
   vault: ReturnType<typeof createVault>;
   revalidatedAt: number;
@@ -91,6 +96,7 @@ export class Postry {
     if (!Number.isInteger(maxPendingJobs) || maxPendingJobs < 1 || maxPendingJobs > 100_000) throw new RangeError('queue.maxPendingJobs must be an integer from 1 to 100000');
     this.db = db;
     this.dataDir = dataDir;
+    this.blobs = new LocalBlobStore(join(dataDir, 'attachments'));
     this.databasePath = databasePath;
     db.exec('CREATE TABLE IF NOT EXISTS instance_secrets (name TEXT PRIMARY KEY, value BLOB NOT NULL)');
     db.prepare("INSERT OR IGNORE INTO instance_secrets(name,value) VALUES('dsn',?)").run(randomBytes(32));
@@ -145,6 +151,8 @@ export class Postry {
   addSuppression(...args: Args<typeof suppressionsOps.addSuppression>) { return suppressionsOps.addSuppression(this, ...args); }
   listSuppressions(...args: Args<typeof suppressionsOps.listSuppressions>) { return suppressionsOps.listSuppressions(this, ...args); }
   removeSuppression(...args: Args<typeof suppressionsOps.removeSuppression>) { return suppressionsOps.removeSuppression(this, ...args); }
+  listAttachments(...args: Args<typeof attachmentsOps.listAttachments>) { return attachmentsOps.listAttachments(this, ...args); }
+  getAttachment(...args: Args<typeof attachmentsOps.getAttachment>) { return attachmentsOps.getAttachment(this, ...args); }
   cancel(...args: Args<typeof messagesOps.cancel>) { return messagesOps.cancel(this, ...args); }
   resolveDelivery(...args: Args<typeof deliveryOps.resolveDelivery>) { return deliveryOps.resolveDelivery(this, ...args); }
   startWorker(...args: Args<typeof queueOps.startWorker>) { return queueOps.startWorker(this, ...args); }

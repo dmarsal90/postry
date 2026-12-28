@@ -162,6 +162,14 @@ export class PostryClient {
     return this.#request(`/api/v1/templates/${encodeURIComponent(name)}/versions`);
   }
 
+  listAttachments(id) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/attachments`);
+  }
+
+  getAttachment(id, index) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(index)}`);
+  }
+
   cancelMessage(id) {
     return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
   }

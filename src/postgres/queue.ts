@@ -9,6 +9,7 @@ import { encryptionContext } from '../vault.js';
 import type { ClaimOptions, Keyed, Worker, WorkerOptions } from '../../types/common.js';
 import type { Owner, ClaimedJob } from './context.js';
 import { timestamp, openBodies, requireOwner } from './context.js';
+import { loadAttachments } from './attachments.js';
 import { storedBytes } from './inbound.js';
 import type { PostgresStore } from '../postgres-store.js';
 
@@ -67,12 +68,13 @@ export async function claimMessage(store: PostgresStore, options: ClaimOptions =
     throw new Error('queued message payload could not be found in its tenant/project scope');
   }
   return { ...job, attempts: job.attempts!, leaseMs: options.leaseMs ?? 30_000,
-    message: withEnvelope(openBodies(store, result.rows[0], 'messages', result.rows[0].id, job.tenant_id, job.project_id)) };
+    message: { ...withEnvelope(openBodies(store, result.rows[0], 'messages', result.rows[0].id, job.tenant_id, job.project_id)),
+      attachments: await loadAttachments(store, store.pool, { tenantId: job.tenant_id, projectId: job.project_id }, result.rows[0].id) } };
 }
 
 // Local capture reaches the recipients that are mailboxes of the sending project; it never crosses projects.
 export async function deliverToLocalMailboxes(store: PostgresStore, client: PoolClient, { tenantId, projectId }: Owner, row: any): Promise<void> {
-  const message = { ...row.extra, from: row.from, to: row.to, subject: row.subject,
+  const message = { ...row.extra, attachments: await loadAttachments(store, client, { tenantId, projectId }, row.id), from: row.from, to: row.to, subject: row.subject,
     text: store.vault.open(row.textBody, encryptionContext('messages', row.id, 'text_body', tenantId, projectId)),
     html: store.vault.open(row.htmlBody, encryptionContext('messages', row.id, 'html_body', tenantId, projectId)) };
   const rawMime = Buffer.from(createMimeMessage(message, { messageId: row.id }));

@@ -51,6 +51,9 @@ export function migrateSqlite(db: DatabaseSync): void {
     CREATE TABLE IF NOT EXISTS template_versions (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, template_id TEXT NOT NULL,
       version INTEGER NOT NULL, subject TEXT NOT NULL, text_body TEXT NOT NULL, html_body TEXT NOT NULL, created_at TEXT NOT NULL,
       UNIQUE (template_id, version), FOREIGN KEY (template_id) REFERENCES templates(id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS attachments (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id TEXT NOT NULL,
+      position INTEGER NOT NULL, filename TEXT NOT NULL, content_type TEXT NOT NULL, size INTEGER NOT NULL, sha256 TEXT NOT NULL,
+      UNIQUE (message_id, position), FOREIGN KEY (tenant_id, project_id, message_id) REFERENCES messages(tenant_id, project_id, id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS suppressions (tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, address TEXT NOT NULL, reason TEXT NOT NULL,
       created_at TEXT NOT NULL, PRIMARY KEY (tenant_id, project_id, address),
       FOREIGN KEY (tenant_id, project_id) REFERENCES projects(tenant_id, id) ON DELETE CASCADE);

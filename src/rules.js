@@ -1,6 +1,7 @@
 // Domain rules shared by both backends. Pure: no storage, no network.
 import { createHash } from 'node:crypto';
 import { normalizeInstant } from './access.js';
+import { validateAttachments } from './attachment-rules.js';
 export const MAX_MESSAGE_BYTES = 1024 * 1024;
 export const httpError = (message, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 export const unauthorized = () => httpError('unauthorized', 401);
@@ -125,13 +126,18 @@ export function validateMessage(input) {
         throw httpError('text or html is required');
     const message = { from, to, subject, text, html, ...validateEnvelope(input, to) };
     assertSize(message, 'message');
-    return message;
+    const attachments = validateAttachments(input.attachments);
+    return attachments ? { ...message, attachments } : message;
 }
 export const payloadHash = (message) => {
     const { from, to, subject, text, html } = message;
-    return createHash('sha256').update(JSON.stringify({ from, to, subject, text, html, ...envelopeOf(message) })).digest('hex');
+    const attachments = message.attachments?.map(({ filename, contentType, sha256 }) => [filename, contentType, sha256]);
+    return createHash('sha256').update(JSON.stringify({ from, to, subject, text, html, ...envelopeOf(message), attachments })).digest('hex');
 };
 export function validateDraft(input) {
+    // Saying no is better than dropping the files without a word.
+    if (input.attachments !== undefined)
+        throw httpError('drafts do not support attachments');
     const { from, to = [], subject = '', text = '', html = '' } = input;
     const sender = validateAddress(from, 'from');
     if (!Array.isArray(to) || to.length > 100)

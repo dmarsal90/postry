@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { recipientsOf, suppressedError, dueAt, envelopeOf, withEnvelope, httpError, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import { now, json, page, assertOpen, requireVerifiedDomain, authenticate, requireOwner, openBodies, transaction, recordEvent } from './context.js';
+import { storeAttachments } from './attachments.js';
 import { suppressedAmong } from './suppressions.js';
 export function getMessage(store, { apiKey, id }) {
     const owner = requireOwner(store, apiKey, 'read');
@@ -55,6 +56,8 @@ export function queueMessage(store, owner, messageId, message, idempotencyKey, h
         throw httpError('local queue is full', 503);
     store.db.prepare(`INSERT INTO messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash,created_at,extra_json)
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(messageId, owner.tenant_id, owner.project_id, message.from, json(message.to), message.subject, store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenant_id, owner.project_id)), store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenant_id, owner.project_id)), status, idempotencyKey, hash, createdAt, json(envelopeOf(message)));
+    if (message.attachments)
+        storeAttachments(store, { tenantId: owner.tenant_id, projectId: owner.project_id }, messageId, message.attachments);
     store.db.prepare(`INSERT INTO jobs(id,tenant_id,project_id,message_id,status,created_at,available_at,attempts,completed_at)
     VALUES(?,?,?,?,?,?,?,?,?)`).run(randomUUID(), owner.tenant_id, owner.project_id, messageId, 'queued', due ?? createdAt, due ?? createdAt, 0, null);
     return status;

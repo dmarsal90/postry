@@ -6,6 +6,7 @@ import type { ById, Paging, SendInput } from '../../types/common.js';
 import { now, json, page, assertOpen, requireVerifiedDomain, authenticate, requireOwner, openBodies, transaction, recordEvent } from './context.js';
 import type { MessageContent } from '../rules.js';
 import type { KeyRow } from './context.js';
+import { storeAttachments } from './attachments.js';
 import { suppressedAmong } from './suppressions.js';
 import type { Postry } from '../index.js';
 
@@ -58,6 +59,7 @@ export function queueMessage(store: Postry, owner: KeyRow, messageId: string, me
     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(messageId, owner.tenant_id, owner.project_id, message.from, json(message.to), message.subject,
     store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenant_id, owner.project_id)),
     store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenant_id, owner.project_id)), status, idempotencyKey, hash, createdAt, json(envelopeOf(message)));
+  if (message.attachments) storeAttachments(store, { tenantId: owner.tenant_id, projectId: owner.project_id }, messageId, message.attachments);
   store.db.prepare(`INSERT INTO jobs(id,tenant_id,project_id,message_id,status,created_at,available_at,attempts,completed_at)
     VALUES(?,?,?,?,?,?,?,?,?)`).run(randomUUID(), owner.tenant_id, owner.project_id, messageId, 'queued', due ?? createdAt, due ?? createdAt, 0, null);
   return status;

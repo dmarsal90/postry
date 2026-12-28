@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo } from './common.js';
 
 export type * from './common.js';
 
@@ -56,6 +56,8 @@ export declare class Postry {
   addSuppression(input: SuppressionInput): { address: string; reason: string };
   listSuppressions(input: SuppressionPaging): Suppression[];
   removeSuppression(input: Keyed & { address: string }): { deleted: boolean };
+  listAttachments(input: ById): Promise<AttachmentInfo[]>;
+  getAttachment(input: ById & { index: number }): Promise<AttachmentContent>;
   cancel(input: ById): { id: string; status: string };
   resolveDelivery(input: ResolveInput): { id: string; status: string };
   listEvents(input: Paging): Array<{ id: string; type: string }>;

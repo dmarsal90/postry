@@ -8,6 +8,7 @@ import { encryptionContext } from '../vault.js';
 import type { ClaimOptions, Keyed, Worker, WorkerOptions } from '../../types/common.js';
 import type { Job } from './context.js';
 import { now, badRequest, assertOpen, recordEvent, authenticate } from './context.js';
+import { loadAttachments } from './attachments.js';
 import { insertInbound } from './inbound.js';
 import type { Postry } from '../index.js';
 
@@ -61,7 +62,7 @@ export function claimJob(store: Postry, { workerId = randomUUID(), leaseMs = 30_
       projectId: job.project_id,
       messageId: job.message_id,
       attempts: job.attempts + 1,
-      message: { ...JSON.parse(job.extra_json), from: job.from_address, to: JSON.parse(job.to_json), subject: job.subject,
+      message: { ...JSON.parse(job.extra_json), attachments: loadAttachments(store, { tenantId: job.tenant_id, projectId: job.project_id }, job.message_id), from: job.from_address, to: JSON.parse(job.to_json), subject: job.subject,
         text: store.vault.open(job.text_body, encryptionContext('messages', job.message_id, 'text_body', job.tenant_id, job.project_id)),
         html: store.vault.open(job.html_body, encryptionContext('messages', job.message_id, 'html_body', job.tenant_id, job.project_id)) },
       workerId,
@@ -140,7 +141,7 @@ export function failJob(store: Postry, { jobId, workerId, errorCode = 'local_cap
 // Local capture reaches the recipients that are mailboxes of the sending project; it never crosses projects.
 export function deliverToLocalMailboxes(store: Postry, job: any, current: string): void {
   const to = JSON.parse(job.to_json);
-  const message = { ...JSON.parse(job.extra_json), from: job.from_address, to, subject: job.subject,
+  const message = { ...JSON.parse(job.extra_json), attachments: loadAttachments(store, { tenantId: job.tenant_id, projectId: job.project_id }, job.message_id), from: job.from_address, to, subject: job.subject,
     text: store.vault.open(job.text_body, encryptionContext('messages', job.message_id, 'text_body', job.tenant_id, job.project_id)),
     html: store.vault.open(job.html_body, encryptionContext('messages', job.message_id, 'html_body', job.tenant_id, job.project_id)) };
   const raw = Buffer.from(createMimeMessage(message, { messageId: job.message_id }));

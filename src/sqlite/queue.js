@@ -6,6 +6,7 @@ import { safeCode } from '../inbound-smtp.js';
 import { createMimeMessage } from '../mime.js';
 import { encryptionContext } from '../vault.js';
 import { now, badRequest, assertOpen, recordEvent, authenticate } from './context.js';
+import { loadAttachments } from './attachments.js';
 import { insertInbound } from './inbound.js';
 // Leases that expired on the last attempt belong to jobs that keep killing their worker. Runs inside the caller's transaction.
 export function failDeadLeases(store, current) {
@@ -57,7 +58,7 @@ export function claimJob(store, { workerId = randomUUID(), leaseMs = 30_000 } = 
             projectId: job.project_id,
             messageId: job.message_id,
             attempts: job.attempts + 1,
-            message: { ...JSON.parse(job.extra_json), from: job.from_address, to: JSON.parse(job.to_json), subject: job.subject,
+            message: { ...JSON.parse(job.extra_json), attachments: loadAttachments(store, { tenantId: job.tenant_id, projectId: job.project_id }, job.message_id), from: job.from_address, to: JSON.parse(job.to_json), subject: job.subject,
                 text: store.vault.open(job.text_body, encryptionContext('messages', job.message_id, 'text_body', job.tenant_id, job.project_id)),
                 html: store.vault.open(job.html_body, encryptionContext('messages', job.message_id, 'html_body', job.tenant_id, job.project_id)) },
             workerId,
@@ -141,7 +142,7 @@ export function failJob(store, { jobId, workerId, errorCode = 'local_capture_fai
 // Local capture reaches the recipients that are mailboxes of the sending project; it never crosses projects.
 export function deliverToLocalMailboxes(store, job, current) {
     const to = JSON.parse(job.to_json);
-    const message = { ...JSON.parse(job.extra_json), from: job.from_address, to, subject: job.subject,
+    const message = { ...JSON.parse(job.extra_json), attachments: loadAttachments(store, { tenantId: job.tenant_id, projectId: job.project_id }, job.message_id), from: job.from_address, to, subject: job.subject,
         text: store.vault.open(job.text_body, encryptionContext('messages', job.message_id, 'text_body', job.tenant_id, job.project_id)),
         html: store.vault.open(job.html_body, encryptionContext('messages', job.message_id, 'html_body', job.tenant_id, job.project_id)) };
     const raw = Buffer.from(createMimeMessage(message, { messageId: job.message_id }));

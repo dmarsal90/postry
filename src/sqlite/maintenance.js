@@ -1,9 +1,10 @@
 // SQLite: schema, retention, key rotation and backup.
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, rmdirSync, statSync, unlinkSync } from 'node:fs';
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, rmdirSync, statSync, unlinkSync, cpSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
 import { normalizeInstant } from '../access.js';
 import { SEALED_COLUMNS, encryptionContext } from '../vault.js';
 import { badRequest, fileSha256, assertOpen, requireOwner, transaction } from './context.js';
+import { attachmentKeys, reencryptAttachments } from './attachments.js';
 // Retention: removes finished outbound mail, inbound mail and events older than the cutoff.
 export function purge(store, { apiKey, before } = {}) {
     const owner = requireOwner(store, apiKey, 'manage');
@@ -13,7 +14,8 @@ export function purge(store, { apiKey, before } = {}) {
     const scope = [owner.tenant_id, owner.project_id, cutoff];
     const finished = `SELECT id FROM messages WHERE tenant_id=? AND project_id=? AND created_at<?
     AND status IN ('captured_local','accepted_by_smtp','partial_bounce','bounced','delivered_to_remote','failed','cancelled')`;
-    return transaction(store, () => {
+    const files = attachmentKeys(store, finished, scope);
+    const result = transaction(store, () => {
         for (const table of ['draft_sends', 'delivery_recipients', 'dsn_reports', 'local_captures', 'jobs']) {
             store.db.prepare(`DELETE FROM ${table} WHERE message_id IN (${finished})`).run(...scope);
         }
@@ -23,6 +25,10 @@ export function purge(store, { apiKey, before } = {}) {
         const inbound = store.db.prepare('DELETE FROM inbound_messages WHERE tenant_id=? AND project_id=? AND created_at<?').run(...scope).changes;
         return { messages: Number(messages), inbound: Number(inbound), events: Number(events) };
     });
+    // shortcut: a crash here leaves unreferenced files; add a sweep if that ever matters.
+    for (const file of files)
+        store.blobs.delete(file);
+    return result;
 }
 // Rewrites stored bodies under the active key; run after rotating it and before dropping the old one.
 export function reencrypt(store) {
@@ -44,7 +50,7 @@ export function reencrypt(store) {
             });
         }
     }
-    return { rows };
+    return { rows: rows + reencryptAttachments(store) };
 }
 export async function backup(store, { destination } = {}) {
     assertOpen(store);
@@ -63,6 +69,9 @@ export async function backup(store, { destination } = {}) {
         store.db.exec(`VACUUM INTO '${partial.replaceAll("'", "''")}'`);
         chmodSync(partial, 0o600);
         linkSync(partial, target);
+        const files = join(store.dataDir, 'attachments');
+        if (existsSync(files))
+            cpSync(files, `${target}.attachments`, { recursive: true, errorOnExist: true, force: false });
     }
     finally {
         if (existsSync(partial))

@@ -47,7 +47,18 @@ export interface Envelope {
   cc?: string[]; bcc?: string[]; replyTo?: string; headers?: Record<string, string>;
   tags?: string[]; metadata?: Record<string, string>; sendAt?: string;
 }
-export interface SendInput extends Keyed, Envelope { from: string; to: string[]; subject: string; text?: string; html?: string; idempotencyKey?: string | null }
+export interface AttachmentInput { filename: string; contentType?: string; content: Uint8Array | string }
+export interface AttachmentInfo { filename: string; contentType: string; size: number; sha256: string }
+export interface AttachmentContent extends AttachmentInfo { content: Buffer }
+export interface BlobRef { tenantId: string; projectId: string; key: string }
+// Where attachment bytes live; S3ObjectStore implements it. PostgreSQL needs one that every worker can reach.
+export interface BlobStore {
+  put(object: BlobRef, body: Buffer): unknown;
+  get(object: BlobRef): { body: Buffer } | Promise<{ body: Buffer }>;
+  delete(object: BlobRef): unknown;
+}
+export interface SendInput extends Keyed, Envelope {
+  attachments?: AttachmentInput[]; from: string; to: string[]; subject: string; text?: string; html?: string; idempotencyKey?: string | null }
 export interface DraftInput extends Keyed, Envelope { id?: string; from: string; to?: string[]; subject?: string; text?: string; html?: string }
 export interface SendDraftInput extends ById { idempotencyKey?: string }
 export interface TemplateInput extends Keyed { name: string; subject: string; text?: string; html?: string }
@@ -151,4 +162,8 @@ export interface SuppressionStore {
   listSuppressions(input: SuppressionPaging): Awaitable<Suppression[]>;
   removeSuppression(input: Keyed & { address: string }): Awaitable<{ deleted: boolean }>;
 }
-export interface MailStore extends SuppressionStore, AccountStore, DomainStore, MailboxStore, ContentStore, MessageStore, EventStore, MaintenanceStore, StoreRuntime {}
+export interface AttachmentStore {
+  listAttachments(input: ById): Promise<AttachmentInfo[]>;
+  getAttachment(input: ById & { index: number }): Promise<AttachmentContent>;
+}
+export interface MailStore extends AttachmentStore, SuppressionStore, AccountStore, DomainStore, MailboxStore, ContentStore, MessageStore, EventStore, MaintenanceStore, StoreRuntime {}

@@ -2,6 +2,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { simpleParser } from 'mailparser';
+import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { Postry } from '../../../src/index.js';
+import { LocalBlobStore } from '../../../src/attachments.js';
 import { both } from '../../v5/tests/helpers.mjs';
 import { sink } from '../../v2/tests/helpers.mjs';
 
@@ -172,4 +178,91 @@ both(test, 'templates keep their versions, sealed, and any of them can be previe
   assert.equal((await store.reencrypt()).rows, 0);
   await store.deleteTemplate({ apiKey, name: 'welcome' });
   assert.equal((await env.query(`SELECT id FROM ${prefix}template_versions`)).length, 0);
+});
+
+const stores = async (t) => {
+  const root = await mkdtemp(join(tmpdir(), 'postry-blobs-'));
+  t.after(() => rm(root, { recursive: true, force: true }));
+  return { root, attachmentStore: new LocalBlobStore(root) };
+};
+const file = { filename: 'informe añual.txt', contentType: 'text/plain', content: Buffer.from('\u0001pe2:secret line') };
+const filesUnder = (root) => readdirSync(root, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => join(entry.parentPath, entry.name));
+const encryption = { activeKey: 'k1', keys: { k1: Buffer.alloc(32, 7) } };
+
+both(test, 'attachments are sealed outside the database, delivered and read back', async (t, start, backend) => {
+  const { root, attachmentStore } = await stores(t);
+  const env = await start(backend === 'postgres' ? { attachmentStore, encryption } : { encryption });
+  const { store, key: apiKey } = env;
+  const box = await store.createMailbox({ apiKey, address: 'to@a.test' });
+  const sent = await store.send({ apiKey, ...base, attachments: [{ ...file, content: file.content.toString('base64') }] });
+  const blobRoot = backend === 'postgres' ? root : join(store.dataDir, 'attachments');
+  assert.equal(filesUnder(blobRoot).length, 1);
+  assert.ok(!readFileSync(filesUnder(blobRoot)[0]).includes('secret line'));
+  await env.worker();
+  assert.deepEqual((await store.getAttachment({ apiKey, id: sent.id, index: 0 })).content, file.content);
+  assert.equal((await store.listAttachments({ apiKey, id: sent.id }))[0].filename, file.filename);
+  const [received] = await store.listMailboxMessages({ apiKey, mailboxId: box.id });
+  const inbound = await store.getAttachment({ apiKey, id: received.id, index: 0 });
+  assert.deepEqual([inbound.filename, inbound.content], [file.filename, file.content]);
+  await assert.rejects(store.getAttachment({ apiKey: env.otherKey, id: sent.id, index: 0 }), /not found/);
+  await assert.rejects(store.listAttachments({ apiKey: env.otherKey, id: received.id }), /not found/);
+  await assert.rejects(store.getAttachment({ apiKey, id: sent.id, index: 1 }), /not found/);
+  await store.purge({ apiKey, before: later() });
+  assert.equal(filesUnder(blobRoot).length, 0);
+});
+
+both(test, 'bad attachments are refused and a damaged file is never sent', async (t, start, backend) => {
+  const { root, attachmentStore } = await stores(t);
+  const smtp = await sink(t);
+  const env = await start({ smtpTransport: relay(smtp.port), ...(backend === 'postgres' ? { attachmentStore } : {}) });
+  const { store, key: apiKey } = env;
+  const rejects = (attachment, pattern) => assert.rejects(async () => store.send({ apiKey, ...base, attachments: [attachment] }), pattern);
+  await rejects({ ...file, filename: '../etc/passwd' }, /filename/);
+  await rejects({ ...file, contentType: 'multipart/mixed' }, /contentType/);
+  await rejects({ ...file, content: 'not base64!' }, /base64/);
+  await rejects({ ...file, content: Buffer.alloc(5 * 1024 * 1024 + 1) }, /5 MiB/);
+  await assert.rejects(async () => store.saveDraft({ apiKey, ...base, attachments: [file] }), /drafts do not support/);
+  await store.send({ apiKey, ...base, idempotencyKey: 'a', attachments: [file] });
+  await assert.rejects(async () => store.send({ apiKey, ...base, idempotencyKey: 'a', attachments: [{ ...file, content: Buffer.from('other') }] }), /different payload/);
+  const [path] = filesUnder(backend === 'postgres' ? root : join(store.dataDir, 'attachments'));
+  writeFileSync(path, 'tampered');
+  await env.worker();
+  assert.equal(smtp.received.length, 0);
+  assert.equal((await store.listMessages({ apiKey }))[0].status, 'bounced');
+  assert.deepEqual(await store.listSuppressions({ apiKey }), []);
+});
+
+both(test, 'postgres refuses attachments without a store', async (t, start, backend) => {
+  if (backend !== 'postgres') return;
+  const env = await start();
+  await assert.rejects(async () => env.store.send({ apiKey: env.key, ...base, attachments: [file] }), /attachmentStore/);
+});
+
+both(test, 'a backup carries its attachments through key rotation and restore', async (t, start, backend) => {
+  if (backend !== 'sqlite') return;
+  const env = await start({ encryption });
+  const sent = await env.store.send({ apiKey: env.key, ...base, attachments: [file] });
+  const dir = await mkdtemp(join(tmpdir(), 'postry-restore-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+  const rotated = { activeKey: 'k2', keys: { ...encryption.keys, k2: Buffer.alloc(32, 8) } };
+  const next = await env.reopen({ encryption: rotated });
+  assert.ok((await next.reencrypt()).rows >= 1);
+  const backup = await next.backup({ destination: join(dir, 'copy.sqlite') });
+  const restored = await Postry.restore({ backupPath: backup.path, dataDir: join(dir, 'data'), sha256: backup.sha256, encryption: { activeKey: 'k2', keys: { k2: rotated.keys.k2 } } });
+  t.after(() => restored.close());
+  assert.deepEqual((await restored.getAttachment({ apiKey: env.key, id: sent.id, index: 0 })).content, file.content);
+});
+
+both(test, 'the HTTP API accepts attachments and returns them as base64', async (t, start, backend) => {
+  if (backend !== 'sqlite') return;
+  const env = await start();
+  const server = await env.store.listen({ port: 0 });
+  t.after(() => server.close());
+  const call = (path, init) => fetch(`http://127.0.0.1:${server.port}/api/v1/${path}`, { ...init, headers: { authorization: `Bearer ${env.key}`, 'content-type': 'application/json' } });
+  const big = Buffer.alloc(3 * 1024 * 1024, 1);
+  const created = await call('messages', { method: 'POST', body: JSON.stringify({ ...base, attachments: [{ filename: 'a.bin', content: big.toString('base64') }] }) });
+  if (created.status !== 202) assert.fail(await created.text());
+  const { id } = await created.json();
+  const found = await (await call(`messages/${id}/attachments/0`)).json();
+  assert.equal(Buffer.from(found.content, 'base64').length, big.length);
 });

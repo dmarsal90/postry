@@ -39,7 +39,22 @@ function foldedHeader(name: string, value: string): string {
 const encodeBody = (value: string) => Buffer.from(value, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n').replace(/\r\n$/, '');
 
 // bcc is accepted so that a whole message can be passed in; it is deliberately never written.
-export interface MimeInput { from: string; to: string[]; subject: string; text?: string; html?: string; cc?: string[]; bcc?: string[]; replyTo?: string; headers?: Record<string, string> }
+export interface MimeInput { from: string; to: string[]; subject: string; text?: string; html?: string; cc?: string[]; bcc?: string[]; replyTo?: string; headers?: Record<string, string>; attachments?: Array<{ filename: string; contentType: string; content: Buffer | null }> }
+
+// Moves the content headers into the first part of a multipart/mixed message and appends one part per file.
+function wrapAttachments(headers: string[], body: string, attachments: NonNullable<MimeInput['attachments']>, messageId: string): string {
+  const boundary = `postry-mixed-${messageId.replace(/[^a-z0-9]/gi, '').slice(0, 48)}`;
+  const content = headers.splice(headers.findIndex((header) => header.startsWith('Content-Type:')));
+  headers.push(`Content-Type: multipart/mixed; boundary="${boundary}"`);
+  const parts = attachments.map(({ filename, contentType, content: bytes }) => {
+    if (!bytes) throw new TypeError('attachment content is unavailable');
+    // RFC 2231 form, so that any character is safe.
+    const name = encodeURIComponent(filename).replace(/['()*]/g, (char) => `%${char.charCodeAt(0).toString(16).toUpperCase()}`);
+    return [`Content-Type: ${contentType}`, 'Content-Transfer-Encoding: base64', `Content-Disposition: attachment;\r\n filename*=utf-8''${name}`, '',
+      bytes.toString('base64').replace(/.{1,76}/g, '$&\r\n').replace(/\r\n$/, '')].join('\r\n');
+  });
+  return [[...content, '', body].join('\r\n'), ...parts].map((part) => `--${boundary}\r\n${part}`).join('\r\n') + `\r\n--${boundary}--`;
+}
 
 export function createMimeMessage(message: MimeInput, { messageId = randomUUID(), date = new Date(), dkim }: { messageId?: string; date?: Date; dkim?: DkimSigner } = {}): string {
   const from = addressValue(message.from);
@@ -87,6 +102,7 @@ export function createMimeMessage(message: MimeInput, { messageId = randomUUID()
     headers.push(`Content-Type: ${contentType}; charset=utf-8`, 'Content-Transfer-Encoding: base64');
     body = encodeBody(message.html || message.text || '');
   }
+  if (message.attachments?.length) body = wrapAttachments(headers, body, message.attachments, messageId);
   const raw = `${headers.join('\r\n')}\r\n\r\n${body}\r\n`;
   if (!dkim) return raw;
   return dkim.sign(raw);

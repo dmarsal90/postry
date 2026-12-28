@@ -18,6 +18,7 @@ import * as queueOps from './postgres/queue.js';
 import * as eventsOps from './postgres/events.js';
 import * as suppressionsOps from './postgres/suppressions.js';
 import * as templatesOps from './postgres/templates.js';
+import * as attachmentsOps from './postgres/attachments.js';
 import * as messagesOps from './postgres/messages.js';
 import * as deliveryOps from './postgres/delivery.js';
 export class PostgresStore {
@@ -37,8 +38,9 @@ export class PostgresStore {
     vault;
     revalidatedAt;
     webhook;
+    blobs;
     constructor(options = {}) {
-        assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook'], 'PostgresStore');
+        assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore'], 'PostgresStore');
         const { connectionString, pool, maxPendingJobs = 1000, maxAttempts = DEFAULT_MAX_ATTEMPTS, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = DEFAULT_RETRY_WINDOW_MS, limits, encryption, webhook = null } = options;
         if (!pool && (typeof connectionString !== 'string' || !connectionString))
             throw new TypeError('connectionString or pool is required');
@@ -63,6 +65,7 @@ export class PostgresStore {
         this.domainResolver = domainResolver;
         this.limits = normalizeLimits(limits);
         this.vault = createVault(encryption);
+        this.blobs = options.attachmentStore ?? null;
         this.revalidatedAt = 0;
         this.webhook = validateWebhook(webhook);
     }
@@ -109,6 +112,8 @@ export class PostgresStore {
     addSuppression(...args) { return suppressionsOps.addSuppression(this, ...args); }
     listSuppressions(...args) { return suppressionsOps.listSuppressions(this, ...args); }
     removeSuppression(...args) { return suppressionsOps.removeSuppression(this, ...args); }
+    listAttachments(...args) { return attachmentsOps.listAttachments(this, ...args); }
+    getAttachment(...args) { return attachmentsOps.getAttachment(this, ...args); }
     cancel(...args) { return messagesOps.cancel(this, ...args); }
     resolveDelivery(...args) { return deliveryOps.resolveDelivery(this, ...args); }
     completeMessage(...args) { return queueOps.completeMessage(this, ...args); }

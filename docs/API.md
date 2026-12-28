@@ -51,6 +51,12 @@ Cada proyecto tiene una lista de direcciones a las que no se envía: `addSuppres
 
 Cada `saveTemplate` crea una versión (se conservan las 50 últimas). `listTemplateVersions({ apiKey, name })` las devuelve y `renderTemplate({ ..., version })` previsualiza una concreta; sin `version` usa la vigente. Una plantilla anterior a este cambio no tiene historial hasta que se vuelve a guardar.
 
+## Adjuntos
+
+`send` acepta `attachments: [{ filename, contentType, content }]` (`content` en base64 o bytes): hasta 10 ficheros, 5 MiB cada uno y 10 MiB en total. Los drafts no los admiten. `listAttachments` y `getAttachment({ id, index })` leen los de un mensaje enviado o recibido (`GET /api/v1/messages/{id}/attachments[/{index}]`, contenido en base64).
+
+Los bytes van fuera de la base de datos, cifrados si hay `encryption` y comprobados con SHA-256. SQLite los guarda en `<dataDir>/attachments`; `backup` los copia a `<destino>.attachments` y `restore` los recupera. PostgreSQL necesita `attachmentStore` accesible desde todos los workers (`S3ObjectStore` sirve). `purge` borra los ficheros; si el proceso cae entre el borrado de filas y el de ficheros quedan huérfanos. No se analizan en busca de malware.
+
 ## Claves, permisos y límites
 
 - Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.

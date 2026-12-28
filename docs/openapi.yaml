@@ -106,6 +106,26 @@ paths:
         '200': { description: Lista de versiones }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: No existe en el proyecto }
+  /api/v1/messages/{messageId}/attachments:
+    get:
+      summary: Lista los adjuntos de un mensaje enviado o recibido
+      parameters:
+        - { name: messageId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Nombre, tipo, tamaño y SHA-256 }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No existe en el proyecto }
+  /api/v1/messages/{messageId}/attachments/{index}:
+    get:
+      summary: Devuelve un adjunto con su contenido en base64
+      parameters:
+        - { name: messageId, in: path, required: true, schema: { type: string } }
+        - { name: index, in: path, required: true, schema: { type: integer, minimum: 0 } }
+      responses:
+        '200': { description: Adjunto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No existe }
+        '410': { description: El fichero falta o no coincide con su checksum }
   /api/v1/messages:
     get:
       summary: Lista mensajes salientes del proyecto autenticado
@@ -540,6 +560,16 @@ components:
           description: 'Solo X-* (salvo X-Postry-*), List-Id, List-Unsubscribe, List-Unsubscribe-Post, In-Reply-To y References; ASCII imprimible'
           additionalProperties: { type: string, maxLength: 900 }
         sendAt: { type: string, format: date-time }
+        attachments:
+          type: array
+          maxItems: 10
+          items:
+            type: object
+            required: [filename, content]
+            properties:
+              filename: { type: string, maxLength: 100 }
+              contentType: { type: string, maxLength: 100 }
+              content: { type: string, contentEncoding: base64 }
         tags: { type: array, maxItems: 10, items: { type: string, maxLength: 50 } }
         metadata: { type: object, maxProperties: 20, additionalProperties: { type: string, maxLength: 500 } }
     QueuedMessage:

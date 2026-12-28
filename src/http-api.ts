@@ -1,4 +1,5 @@
 // Loopback HTTP adapter shared by both backends.
+import { MAX_ATTACHMENTS_BYTES } from './attachment-rules.js';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
@@ -13,6 +14,8 @@ const DASHBOARD_FILES = new Map<string, [string, string]>([
 ]);
 const DASHBOARD_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
 const BODY_LIMIT = MAX_MESSAGE_BYTES + 8192;
+// A message plus its attachments in base64.
+const SEND_LIMIT = BODY_LIMIT + Math.ceil(MAX_ATTACHMENTS_BYTES / 3) * 4;
 
 export type Closer = () => Promise<void>;
 interface ApiOptions { mode: string; authorize: (apiKey: string | undefined) => unknown }
@@ -40,7 +43,12 @@ const ROUTES: Route[] = [
   ['POST', /^messages$/, async (s, c) => {
     const input = await c.body();
     return s.send({ ...input, apiKey: c.apiKey, idempotencyKey: c.idempotencyKey ?? input.idempotencyKey });
-  }, (result: { duplicate: boolean }) => (result.duplicate ? 200 : 202)],
+  }, (result: { duplicate: boolean }) => (result.duplicate ? 200 : 202), SEND_LIMIT],
+  ['GET', /^messages\/([^/]+)\/attachments$/, (s, c) => listOf(s.listAttachments({ apiKey: c.apiKey, id: c.params[0] }))],
+  ['GET', /^messages\/([^/]+)\/attachments\/(\d{1,3})$/, async (s, c) => {
+    const found = await s.getAttachment({ apiKey: c.apiKey, id: c.params[0], index: Number(c.params[1]) });
+    return { ...found, content: found.content.toString('base64') };
+  }],
   ['POST', /^messages\/([^/]+)\/cancel$/, (s, c) => s.cancel({ apiKey: c.apiKey, id: c.params[0] })],
   ['POST', /^messages\/([^/]+)\/resolve$/, async (s, c) => s.resolveDelivery({ apiKey: c.apiKey, id: c.params[0], action: (await c.body()).action }), 200, 1024],
   ['POST', /^messages\/([^/]+)\/replay$/, (s, c) => s.replay({ apiKey: c.apiKey, id: c.params[0] }), 202],

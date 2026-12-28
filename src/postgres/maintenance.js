@@ -4,6 +4,7 @@ import { applyPostgresSchema, markPostgresLookalikes } from '../postgres-schema.
 import { httpError } from '../rules.js';
 import { SEALED_COLUMNS, encryptionContext } from '../vault.js';
 import { requireOwner, transaction } from './context.js';
+import { reencryptAttachments } from './attachments.js';
 // Raised whenever migrate() changes the schema.
 const SCHEMA_VERSION = 9;
 export async function migrate(store) {
@@ -34,13 +35,18 @@ export async function purge(store, { apiKey, before } = {}) {
     const scope = [owner.tenantId, owner.projectId, cutoff];
     const finished = `SELECT id FROM postry_messages WHERE tenant_id=$1 AND project_id=$2 AND created_at<$3
     AND status IN ('captured_local','accepted_by_smtp','partial_bounce','bounced','delivered_to_remote','failed','cancelled')`;
-    return transaction(store, async (client) => {
+    const { rows: files } = await store.pool.query(`SELECT id AS key,tenant_id AS "tenantId",project_id AS "projectId" FROM postry_attachments WHERE message_id IN (${finished})`, scope);
+    const result = await transaction(store, async (client) => {
         await client.query(`DELETE FROM postry_jobs WHERE tenant_id=$1 AND project_id=$2 AND payload->>'messageId' IN (SELECT id::text FROM (${finished}) done)`, scope);
         const events = await client.query('DELETE FROM postry_events WHERE tenant_id=$1 AND project_id=$2 AND created_at<$3', scope);
         const messages = await client.query(`DELETE FROM postry_messages WHERE id IN (${finished})`, scope);
         const inbound = await client.query('DELETE FROM postry_inbound_messages WHERE tenant_id=$1 AND project_id=$2 AND created_at<$3', scope);
         return { messages: messages.rowCount, inbound: inbound.rowCount, events: events.rowCount };
     });
+    // shortcut: a crash here leaves unreferenced objects; add a sweep if that ever matters.
+    for (const file of files)
+        await store.blobs?.delete(file);
+    return result;
 }
 // Rewrites stored bodies under the active key; run after rotating it and before dropping the old one.
 export async function reencrypt(store) {
@@ -62,5 +68,5 @@ export async function reencrypt(store) {
             });
         }
     }
-    return { rows };
+    return { rows: rows + await reencryptAttachments(store) };
 }

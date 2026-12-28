@@ -1,6 +1,7 @@
 // Domain rules shared by both backends. Pure: no storage, no network.
 import { createHash } from 'node:crypto';
 import { normalizeInstant } from './access.js';
+import { validateAttachments, type Attachment } from './attachment-rules.js';
 import type { Envelope } from '../types/common.js';
 
 export const MAX_MESSAGE_BYTES = 1024 * 1024;
@@ -41,8 +42,8 @@ const assertSize = (value: unknown, label: string) => {
 };
 
 // Caller-supplied fields before validation.
-interface Unchecked { from?: unknown; to?: unknown; name?: unknown; subject?: unknown; text?: unknown; html?: unknown; cc?: unknown; bcc?: unknown; replyTo?: unknown; headers?: unknown; tags?: unknown; metadata?: unknown; sendAt?: unknown }
-export interface MessageContent extends Envelope { from: string; to: string[]; subject: string; text: string; html: string }
+interface Unchecked { from?: unknown; to?: unknown; name?: unknown; subject?: unknown; text?: unknown; html?: unknown; cc?: unknown; bcc?: unknown; replyTo?: unknown; headers?: unknown; tags?: unknown; metadata?: unknown; sendAt?: unknown; attachments?: unknown }
+export interface MessageContent extends Envelope { from: string; to: string[]; subject: string; text: string; html: string; attachments?: Attachment[] }
 export interface ThreadSource { subject: string; from?: string | null; references?: string[]; inReplyTo?: string | null; messageId?: string | null }
 
 // Anything else (From, Content-Type, DKIM-Signature, X-Postry-*...) is set by Postry and cannot be overridden.
@@ -127,15 +128,19 @@ export function validateMessage(input: any): MessageContent {
   if (!text && !html) throw httpError('text or html is required');
   const message = { from, to, subject, text, html, ...validateEnvelope(input, to) };
   assertSize(message, 'message');
-  return message;
+  const attachments = validateAttachments(input.attachments);
+  return attachments ? { ...message, attachments } : message;
 }
 
 export const payloadHash = (message: MessageContent) => {
   const { from, to, subject, text, html } = message;
-  return createHash('sha256').update(JSON.stringify({ from, to, subject, text, html, ...envelopeOf(message) })).digest('hex');
+  const attachments = message.attachments?.map(({ filename, contentType, sha256 }) => [filename, contentType, sha256]);
+  return createHash('sha256').update(JSON.stringify({ from, to, subject, text, html, ...envelopeOf(message), attachments })).digest('hex');
 };
 
 export function validateDraft(input: Unchecked): MessageContent {
+  // Saying no is better than dropping the files without a word.
+  if (input.attachments !== undefined) throw httpError('drafts do not support attachments');
   const { from, to = [], subject = '', text = '', html = '' } = input;
   const sender = validateAddress(from, 'from');
   if (!Array.isArray(to) || to.length > 100) throw httpError('to must be an array of at most 100 addresses');

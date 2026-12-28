@@ -22,6 +22,8 @@ export declare class PostryClient {
   addSuppression(address: string, reason?: 'manual' | 'complaint'): Promise<any>;
   removeSuppression(address: string): Promise<any>;
   listTemplateVersions(name: string): Promise<any>;
+  listAttachments(id: string): Promise<any>;
+  getAttachment(id: string, index: number): Promise<any>;
   cancelMessage(id: string): Promise<any>;
   resolveDelivery(id: string, action: 'accepted' | 'bounced' | 'retry'): Promise<any>;
   purge(before: string): Promise<any>;

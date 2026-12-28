@@ -2,6 +2,7 @@
 
 ## Sin publicar (V6)
 
+- Adjuntos en el envío y lectura de adjuntos enviados y recibidos, fuera de la base de datos. `backup` copia además `<destino>.attachments`.
 - Historial de versiones de plantillas y previsualización de una versión concreta.
 - Lista de supresión por proyecto y `replay` de mensajes fallidos. **Cambio de comportamiento:** tras un rechazo del destinatario, los siguientes envíos a esa dirección devuelven 422 hasta quitarla de la lista.
 - Envío programado (`sendAt`), `cancel`, `tags` y `metadata`; estados `scheduled` y `cancelled`.
