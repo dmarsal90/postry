@@ -12,10 +12,10 @@ Comprobado (`audit/v6/tests/architecture.audit.mjs` y `audit/v5/tests/architectu
 
 | Principio | Estado | Detalle |
 |---|---|---|
-| Responsabilidad única | Cumple en lo principal | Fachadas de 137 y 165 líneas que delegan. Funciones de más de 55 líneas: las dos migraciones de esquema (138 y 120), `createVault` (70), `startInboundSmtp` (61) y `sendDraft` (menos de 60). `context` reúne las utilidades comunes de cada backend. |
+| Responsabilidad única | Cumple en lo principal | Las fachadas solo delegan. Funciones de más de 55 líneas: las dos migraciones de esquema (138 y 120), `createVault` (70), `startInboundSmtp` (61) y `sendDraft` (menos de 60). `context` reúne las utilidades comunes de cada backend. |
 | Abierto/cerrado | Parcial | Transporte, resolutor DNS, webhook y cifrado se inyectan. Añadir una operación obliga a tocar `types/`, dos módulos y dos fachadas. |
 | Sustitución de Liskov | Parcial | La prueba de paridad compara campos y errores de ambos backends. Quedan las diferencias de abajo. |
-| Segregación de interfaces | No cumple | `MailStore` es una sola interfaz con todas las operaciones; HTTP la recibe entera. Dividirla por responsabilidad es compatible si `MailStore` pasa a extender las partes. |
+| Segregación de interfaces | Cumple en el contrato | `MailStore` extiende un puerto por responsabilidad. HTTP sigue recibiendo la unión porque usa todos. |
 | Inversión de dependencias | Parcial | Las reglas no dependen de infraestructura y los adaptadores de entrada dependen de `MailStore`. No hay puertos de repositorio: cada módulo de almacenamiento ejecuta su SQL. |
 
 No es una arquitectura hexagonal estricta: no hay capa de aplicación común porque `Postry` es síncrona y `PostgresStore` asíncrona. Se mantienen las dos implementaciones por decisión del propietario (ADR 0003).
@@ -42,4 +42,4 @@ No es una arquitectura hexagonal estricta: no hay capa de aplicación común por
 
 ## Deuda pendiente
 
-Lógica de negocio escrita dos veces (una por backend), filas de base de datos como `any`, `MailStore` sin segregar, migraciones de esquema monolíticas y cuatro módulos en JavaScript.
+Lógica de negocio escrita dos veces (una por backend), filas de base de datos como `any`, migraciones de esquema monolíticas y cuatro módulos en JavaScript.

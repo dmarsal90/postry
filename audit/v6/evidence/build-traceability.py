@@ -27,7 +27,7 @@ M16|Configuración `mode/database/queue/storage` con esquema validado|N|opciones
 M17|`.env.example` y precedencia documentada|N|no existe
 M18|SQLite por defecto, WAL, foreign keys, busy timeout, migraciones|V|sqlite-schema.js; upgrade-history
 M19|Cola persistente con leases, backpressure y recuperación|V|resilience.audit
-M20|Ficheros binarios fuera de la base con checksum y GC|N|MIME en la base
+M20|Ficheros binarios fuera de la base con checksum y GC|P|adjuntos de salida fuera de la base con SHA-256, borrados en `purge` (`messaging.audit.mjs`); sin barrido de huérfanos; el MIME entrante sigue en la base
 M21|PostgreSQL opcional|V|contract.audit
 M22|Redis/BullMQ opcional|N|-
 M23|S3/R2/MinIO opcional|P|S3ObjectStore suelto, no conectado; solo fixture
@@ -48,11 +48,11 @@ C01|Dominios con prueba DNS y revalidación|V|v2/v3 audit
 C02|Buzones y alias|V|contract.audit
 C03|Reglas de recepción|N|-
 C04|Envío from, to, asunto, texto, HTML, idempotency key|V|contract.audit
-C05|cc, bcc, replyTo, headers permitidos|N|replyTo solo se usa al responder hilos entrantes
-C06|Adjuntos en envío y lectura|N|MIME entrante se guarda; sin API
-C07|Envío programado, metadata/tags|N|-
+C05|cc, bcc, replyTo, headers permitidos|V|`messaging.audit.mjs`, ambos backends
+C06|Adjuntos en envío y lectura|V|envío y lectura (enviados y recibidos), `messaging.audit.mjs`; drafts sin adjuntos
+C07|Envío programado, metadata/tags|V|`sendAt`, `tags`, `metadata`, `messaging.audit.mjs`
 C08|Plantillas con escape e interpolación validada|V|suite producto
-C09|Plantillas versionadas y preview|P|render; sin versiones
+C09|Plantillas versionadas y preview|V|versiones y previsualización, `messaging.audit.mjs`
 C10|MX múltiple, 4xx/5xx, null MX, timeouts, límites|V|v3 transport.audit
 C11|STARTTLS y TLS obligatorio configurable|V|test/postry.test.js
 C12|MTA-STS / DANE|N|-
@@ -60,11 +60,11 @@ C13|DKIM, SPF, DMARC, alineación|V|dkim/domain-auth audits + mailauth
 C14|Rotación de claves DKIM por selector|P|selector configurable; sin gestión
 C15|ARC|N|-
 C16|DSN/rebotes autenticados|V|delivery.audit
-C17|Complaints y lista de supresión|N|-
+C17|Complaints y lista de supresión|P|lista de supresión y alta por rechazo `RCPT`/DSN 5.1.x; quejas solo a mano, sin ARF
 C18|Estados queued, processing, accepted_by_remote, deferred, bounced, failed, delivery_uncertain|V|delivery.audit
-C19|Estados scheduled y cancelled; cancelación|N|-
+C19|Estados scheduled y cancelled; cancelación|V|`scheduled`, `cancelled` y `cancel`, `messaging.audit.mjs`
 C20|Reintentos con backoff, jitter, ventana máxima|V|delivery.js; delivery.audit
-C21|DLQ y replay auditado|P|estado failed y `resolve` para inciertos; sin replay ni auditoría
+C21|DLQ y replay auditado|P|`replay` con evento; no registra quién lo pidió
 C22|Cuotas por proyecto, tamaño, destinatarios y tasa|P|sin cuota por cuenta/dominio ni concurrencia saliente
 C23|Receptor sin relay, 250 tras persistir, límites|V|suite y v3 audit
 C24|Submission autenticado 587/465|N|AUTH deshabilitado en el receptor
@@ -107,7 +107,7 @@ G07|Envelope encryption y cifrado siempre en producción|P|optativo; clave del i
 G08|Fuerza bruta y abuso por cuenta/IP en API|N|solo tasa SMTP por IP
 G09|Validación, SQL parametrizado, CRLF, smuggling, CSP|V|v1-v3 audit
 G10|SSRF con IP fijada y excepción administrativa|V|v3 transport.audit
-G11|Adjuntos: límites, nombres, scanner, content-disposition|N|no hay adjuntos
+G11|Adjuntos: límites, nombres, scanner, content-disposition|P|límites, nombre validado y `Content-Disposition: attachment`; sin scanner
 G12|Puertos Scanner/SpamClassifier con estado not_scanned|N|-
 G13|Auditoría de uso y administración|N|solo eventos de entrega
 G14|Exportación, borrado y retención por tenant|P|purge manual; sin exportación

@@ -2,7 +2,7 @@ TAP version 13
 # Subtest: CI provides everything the optional tests need
 ok 1 - CI provides everything the optional tests need
   ---
-  duration_ms: 44.430294
+  duration_ms: 14.961804
   type: 'test'
   ...
 # (node:22) ExperimentalWarning: SQLite is an experimental feature and might change at any time
@@ -10,49 +10,49 @@ ok 1 - CI provides everything the optional tests need
 # Subtest: PostgreSQL queue claims jobs across independent workers and enforces scope and leases
 ok 2 - PostgreSQL queue claims jobs across independent workers and enforces scope and leases
   ---
-  duration_ms: 377.802982
+  duration_ms: 423.966186
   type: 'test'
   ...
 # Subtest: PostgreSQL store persists scoped messages and atomically enqueues durable work
 ok 3 - PostgreSQL store persists scoped messages and atomically enqueues durable work
   ---
-  duration_ms: 245.974674
+  duration_ms: 316.794399
   type: 'test'
   ...
 # Subtest: PostgreSQL store delivers queued mail through a local Postry SMTP receiver
 ok 4 - PostgreSQL store delivers queued mail through a local Postry SMTP receiver
   ---
-  duration_ms: 230.406788
+  duration_ms: 253.364631
   type: 'test'
   ...
 # Subtest: PostgreSQL SMTP receiver persists mail and rejects unknown recipients
 ok 5 - PostgreSQL SMTP receiver persists mail and rejects unknown recipients
   ---
-  duration_ms: 312.995654
+  duration_ms: 329.274212
   type: 'test'
   ...
 # Subtest: PostgresStore.close stops an API listener it owns
 ok 6 - PostgresStore.close stops an API listener it owns
   ---
-  duration_ms: 6.937843
+  duration_ms: 6.425682
   type: 'test'
   ...
 # Subtest: PostgreSQL local capture enforces the project storage quota across concurrent workers
 ok 7 - PostgreSQL local capture enforces the project storage quota across concurrent workers
   ---
-  duration_ms: 130.539204
+  duration_ms: 124.634919
   type: 'test'
   ...
 # Subtest: PostgreSQL webhook dispatch releases database locks while the endpoint is slow
 ok 8 - PostgreSQL webhook dispatch releases database locks while the endpoint is slow
   ---
-  duration_ms: 72.561666
+  duration_ms: 77.662589
   type: 'test'
   ...
 # Subtest: PostgreSQL encryption upgrades pe1 and rejects ciphertext moved between fields
 ok 9 - PostgreSQL encryption upgrades pe1 and rejects ciphertext moved between fields
   ---
-  duration_ms: 98.446082
+  duration_ms: 95.695497
   type: 'test'
   ...
 # (node:34) ExperimentalWarning: SQLite is an experimental feature and might change at any time
@@ -60,139 +60,139 @@ ok 9 - PostgreSQL encryption upgrades pe1 and rejects ciphertext moved between f
 # Subtest: domain diagnostics report MX, SPF and DMARC from injected DNS results
 ok 10 - domain diagnostics report MX, SPF and DMARC from injected DNS results
   ---
-  duration_ms: 5.419862
+  duration_ms: 5.79614
   type: 'test'
   ...
 # Subtest: domain diagnostics distinguish missing and temporary DNS errors
 ok 11 - domain diagnostics distinguish missing and temporary DNS errors
   ---
-  duration_ms: 1.151992
+  duration_ms: 1.196579
   type: 'test'
   ...
 # Subtest: domain diagnostics reject invalid DNS names before lookup
 ok 12 - domain diagnostics reject invalid DNS names before lookup
   ---
-  duration_ms: 1.134515
+  duration_ms: 1.047539
   type: 'test'
   ...
 # Subtest: creates tenant, project and key; key secret is not stored in the database
 ok 13 - creates tenant, project and key; key secret is not stored in the database
   ---
-  duration_ms: 45.221487
+  duration_ms: 49.092901
   type: 'test'
   ...
 # Subtest: domain ownership requires the project TXT challenge before mailbox or sender use
 ok 14 - domain ownership requires the project TXT challenge before mailbox or sender use
   ---
-  duration_ms: 30.433157
+  duration_ms: 34.301644
   type: 'test'
   ...
 # Subtest: migrates the original completed-job schema without losing data
 ok 15 - migrates the original completed-job schema without losing data
   ---
-  duration_ms: 16.571509
+  duration_ms: 19.331594
   type: 'test'
   ...
 # Subtest: address registry migration preserves global mailbox and alias uniqueness after restart
 ok 16 - address registry migration preserves global mailbox and alias uniqueness after restart
   ---
-  duration_ms: 19.814269
+  duration_ms: 21.037659
   type: 'test'
   ...
 # Subtest: durable queue survives restart and captures idempotently
 ok 17 - durable queue survives restart and captures idempotently
   ---
-  duration_ms: 21.271053
+  duration_ms: 23.754249
   type: 'test'
   ...
 # Subtest: SQLite backup restores a consistent snapshot with a matching checksum
 ok 18 - SQLite backup restores a consistent snapshot with a matching checksum
   ---
-  duration_ms: 29.499274
+  duration_ms: 37.339639
   type: 'test'
   ...
 # Subtest: rejects a revoked key and rejects a key scoped to another project
 ok 19 - rejects a revoked key and rejects a key scoped to another project
   ---
-  duration_ms: 13.022
+  duration_ms: 17.895392
   type: 'test'
   ...
 # Subtest: validates message header injection and payload size
 ok 20 - validates message header injection and payload size
   ---
-  duration_ms: 19.328277
+  duration_ms: 24.250815
   type: 'test'
   ...
 # Subtest: rejects deterministic header injection corpus without persisting messages
 ok 21 - rejects deterministic header injection corpus without persisting messages
   ---
-  duration_ms: 20.669856
+  duration_ms: 26.289742
   type: 'test'
   ...
 # Subtest: drafts, templates and provider contracts are scoped to the authenticated project
 ok 22 - drafts, templates and provider contracts are scoped to the authenticated project
   ---
-  duration_ms: 21.345224
+  duration_ms: 26.036849
   type: 'test'
   ...
 # Subtest: sending the same SQLite draft repeatedly atomically creates one message
 ok 23 - sending the same SQLite draft repeatedly atomically creates one message
   ---
-  duration_ms: 16.012396
+  duration_ms: 19.156853
   type: 'test'
   ...
 # Subtest: loopback API exposes scoped mailbox, queue and message flows
 ok 24 - loopback API exposes scoped mailbox, queue and message flows
   ---
-  duration_ms: 133.215773
+  duration_ms: 165.087862
   type: 'test'
   ...
 # Subtest: expired queue lease is reclaimed and stale worker cannot complete it
 ok 25 - expired queue lease is reclaimed and stale worker cannot complete it
   ---
-  duration_ms: 36.664566
+  duration_ms: 22.82209
   type: 'test'
   ...
 # Subtest: background worker drains the persistent queue
 ok 26 - background worker drains the persistent queue
   ---
-  duration_ms: 13.430743
+  duration_ms: 18.464805
   type: 'test'
   ...
 # Subtest: queue backpressure and bounded retry exhaustion are visible
 ok 27 - queue backpressure and bounded retry exhaustion are visible
   ---
-  duration_ms: 12.803401
+  duration_ms: 17.001715
   type: 'test'
   ...
 # Subtest: loopback SMTP receiver rejects relay and durably stores accepted MIME before 250
 ok 28 - loopback SMTP receiver rejects relay and durably stores accepted MIME before 250
   ---
-  duration_ms: 460.074945
+  duration_ms: 488.899503
   type: 'test'
   ...
 # Subtest: independent Postry instances deliver through STARTTLS and persist acceptance
 ok 29 - independent Postry instances deliver through STARTTLS and persist acceptance
   ---
-  duration_ms: 806.253353
+  duration_ms: 1029.447889
   type: 'test'
   ...
 # Subtest: inbound delivery stays isolated across domains and tenants
 ok 30 - inbound delivery stays isolated across domains and tenants
   ---
-  duration_ms: 135.251746
+  duration_ms: 150.008878
   type: 'test'
   ...
 # Subtest: public SMTP requires explicit opt-in, TLS material and domain authentication
 ok 31 - public SMTP requires explicit opt-in, TLS material and domain authentication
   ---
-  duration_ms: 12.15595
+  duration_ms: 14.075604
   type: 'test'
   ...
 # Subtest: S3-compatible object store signs requests and round-trips objects against a loopback fixture
 ok 32 - S3-compatible object store signs requests and round-trips objects against a loopback fixture
   ---
-  duration_ms: 54.508103
+  duration_ms: 79.384816
   type: 'test'
   ...
 # (node:56) ExperimentalWarning: SQLite is an experimental feature and might change at any time
@@ -200,43 +200,43 @@ ok 32 - S3-compatible object store signs requests and round-trips objects agains
 # Subtest: DKIM signer and verifier preserve simple/simple bytes and reject changed body
 ok 33 - DKIM signer and verifier preserve simple/simple bytes and reject changed body
   ---
-  duration_ms: 103.184471
+  duration_ms: 46.701297
   type: 'test'
   ...
 # Subtest: Postry DKIM signatures verify with mailauth strict mode
 ok 34 - Postry DKIM signatures verify with mailauth strict mode
   ---
-  duration_ms: 127.247545
+  duration_ms: 75.308011
   type: 'test'
   ...
 # Subtest: Postry verifies a mailauth DKIM signature
 ok 35 - Postry verifies a mailauth DKIM signature
   ---
-  duration_ms: 23.089041
+  duration_ms: 59.651352
   type: 'test'
   ...
 # Subtest: SPF redirect is the fallback modifier after mechanisms
 ok 36 - SPF redirect is the fallback modifier after mechanisms
   ---
-  duration_ms: 1.966257
+  duration_ms: 2.167084
   type: 'test'
   ...
 # Subtest: DMARC organizational alignment observes private public suffixes
 ok 37 - DMARC organizational alignment observes private public suffixes
   ---
-  duration_ms: 1.752629
+  duration_ms: 1.801888
   type: 'test'
   ...
 # Subtest: pending domain claims do not block the tenant that proves ownership
 ok 38 - pending domain claims do not block the tenant that proves ownership
   ---
-  duration_ms: 29.417648
+  duration_ms: 39.304478
   type: 'test'
   ...
 # Subtest: local tenant can use .test mailboxes without DNS and only captures messages
 ok 39 - local tenant can use .test mailboxes without DNS and only captures messages
   ---
-  duration_ms: 21.629447
+  duration_ms: 25.405291
   type: 'test'
   ...
 # (node:68) ExperimentalWarning: SQLite is an experimental feature and might change at any time
@@ -244,25 +244,25 @@ ok 39 - local tenant can use .test mailboxes without DNS and only captures messa
 # Subtest: vault binds pe2 ciphertext to its table, row and field context
 ok 40 - vault binds pe2 ciphertext to its table, row and field context
   ---
-  duration_ms: 3.009362
+  duration_ms: 3.192205
   type: 'test'
   ...
 # Subtest: vault reads legacy pe1 and reencrypts it using pe2 context
 ok 41 - vault reads legacy pe1 and reencrypts it using pe2 context
   ---
-  duration_ms: 1.031152
+  duration_ms: 1.288908
   type: 'test'
   ...
 # Subtest: encrypted SQLite SMTP reception binds MIME and parsed fields and survives restart
 ok 42 - encrypted SQLite SMTP reception binds MIME and parsed fields and survives restart
   ---
-  duration_ms: 187.436477
+  duration_ms: 189.468373
   type: 'test'
   ...
 # Subtest: SQLite reencrypt upgrades pe1 drafts, rejects field swaps and survives restart
 ok 43 - SQLite reencrypt upgrades pe1 drafts, rejects field swaps and survives restart
   ---
-  duration_ms: 16.950641
+  duration_ms: 22.661324
   type: 'test'
   ...
 1..43
@@ -273,4 +273,4 @@ ok 43 - SQLite reencrypt upgrades pe1 drafts, rejects field swaps and survives r
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 5776.205404
+# duration_ms 6423.110844
