@@ -8,15 +8,15 @@ import { createApiServer, listenServer } from './http-api.js';
 import { assertSmtpOptions, safeCode, startInboundSmtp } from './inbound-smtp.js';
 import { createMimeMessage } from './mime.js';
 import { PostgresQueue } from './postgres-queue.js';
-import { applyPostgresSchema } from './postgres-schema.js';
+import { applyPostgresSchema, markPostgresLookalikes } from './postgres-schema.js';
 import { assertVariables, groupThreads, httpError, pageCursor, payloadHash, renderTemplate, validateAddress, validateDraft, validateIdempotencyKey, validateLimit, validateMessage, validateTemplate, MAX_MESSAGE_BYTES } from './rules.js';
-import { createVault, encryptionContext } from './vault.js';
+import { createVault, SEALED_COLUMNS, encryptionContext } from './vault.js';
 import { validateWebhook, postWebhook, webhookRetryDelay } from './webhook.js';
 
 const timestamp = () => new Date().toISOString();
 const keyDigest = (secret) => createHash('sha256').update(secret).digest('hex');
 // Raised whenever migrate() changes the schema.
-const SCHEMA_VERSION = 7;
+const SCHEMA_VERSION = 8;
 function assertInteger(name, value, min, max) {
   if (!Number.isInteger(value) || value < min || value > max) throw new RangeError(`${name} must be from ${min} to ${max}`);
 }
@@ -61,6 +61,7 @@ export class PostgresStore {
       const { rows: [current] } = await lock.query('SELECT coalesce(max(version),0) AS version FROM postry_schema_migrations');
       if (current.version > SCHEMA_VERSION) throw new Error('database schema is newer than this version of Postry');
       await applyPostgresSchema(this.pool);
+      if (current.version < 8) await markPostgresLookalikes(this.pool);
       await lock.query('INSERT INTO postry_schema_migrations(version) VALUES($1) ON CONFLICT DO NOTHING', [SCHEMA_VERSION]);
       return true;
     } finally {
@@ -220,16 +221,14 @@ export class PostgresStore {
   // Rewrites stored bodies under the active key; run after rotating it and before dropping the old one.
   async reencrypt() {
     let rows = 0;
-    /** @type {Array<[string, string[]]>} */
-    const sealedColumns = [['postry_drafts', ['text_body', 'html_body']], ['postry_templates', ['text_body', 'html_body']],
-      ['postry_messages', ['text_body', 'html_body']], ['postry_inbound_messages', ['text_body', 'html_body', 'raw_mime']]];
-    for (const [table, columns] of sealedColumns) {
+    for (const [name, columns] of SEALED_COLUMNS) {
+      const table = `postry_${name}`;
       for (const { id } of (await this.pool.query(`SELECT id FROM ${table}`)).rows) {
         await this.#transaction(async (client) => {
           const { rows: [row] } = await client.query(`SELECT tenant_id,project_id,${columns.join(',')} FROM ${table} WHERE id=$1 FOR UPDATE`, [id]);
           const stale = row ? columns.filter((column) => this.vault.stale(row[column])) : [];
           if (!stale.length) return;
-          const context = (column) => encryptionContext(table.replace(/^postry_/, ''), id, column, row.tenant_id, row.project_id);
+          const context = (column) => encryptionContext(name, id, column, row.tenant_id, row.project_id);
           const values = stale.map((column) => (column === 'raw_mime'
             ? this.vault.sealBytes(this.vault.openBytes(row[column], context(column)), context(column))
             : this.vault.seal(this.vault.open(row[column], context(column)), context(column))));

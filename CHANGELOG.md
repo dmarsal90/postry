@@ -1,5 +1,9 @@
 # Changelog
 
+## Sin publicar (V6)
+
+- Al actualizar (esquema SQLite 12, PostgreSQL 8) se marcan como texto literal los cuerpos guardados antes que imitaban un valor cifrado, que dejaban ilegible el buzón e impedían activar el cifrado.
+
 ## Sin publicar (remediación V4 y V5)
 
 - **Cambio de comportamiento:** PostgreSQL conserva las mayúsculas de los destinatarios, como SQLite. Una clave de idempotencia usada antes con mayúsculas devolvería conflicto una vez.

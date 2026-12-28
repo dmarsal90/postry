@@ -1,0 +1,2 @@
+sqlite: mail poisoned under V4 is readable after the upgrade
+postgres: mail poisoned under V4 is readable after the upgrade

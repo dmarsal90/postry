@@ -1,6 +1,7 @@
 // PostgreSQL schema and migrations. Each step is safe to repeat.
 // Listing timestamps are stored with millisecond precision so that page cursors can express them exactly.
 import { randomBytes } from 'node:crypto';
+import { SEALED_COLUMNS, markLookalikes } from './vault.js';
 
 export async function applyPostgresSchema(pool) {
   await pool.query(`CREATE TABLE IF NOT EXISTS postry_tenants (
@@ -121,4 +122,27 @@ export async function applyPostgresSchema(pool) {
         AND table_name IN ('postry_mailboxes','postry_drafts','postry_messages','postry_inbound_messages','postry_events')
       LOOP EXECUTE format('ALTER TABLE %I ALTER COLUMN %I TYPE timestamptz(3)', item.table_name, item.column_name); END LOOP;
     END $$;`);
+}
+
+// Data migration of schema 8; see markLookalikes. One transaction, so a failure leaves nothing half marked.
+export async function markPostgresLookalikes(pool) {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const [table, columns] of SEALED_COLUMNS) {
+      const name = `postry_${table}`;
+      const suspect = columns.map((column) => (column === 'raw_mime' ? `substring(${column} from 1 for 3)='\\x017065'::bytea` : `left(${column},3)=chr(1)||'pe'`)).join(' OR ');
+      const { rows: ids } = await client.query(`SELECT id FROM ${name} WHERE ${suspect} FOR UPDATE`);
+      for (const { id } of ids) {
+        const { rows: [row] } = await client.query(`SELECT ${columns.join(',')} FROM ${name} WHERE id=$1`, [id]);
+        for (const [column, value] of markLookalikes(row, columns)) await client.query(`UPDATE ${name} SET ${column}=$1 WHERE id=$2`, [value, id]);
+      }
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
 }

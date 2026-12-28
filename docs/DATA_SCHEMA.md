@@ -18,8 +18,9 @@ PostgreSQL añade `postry_smtp_rate_limits` (contador por IP de origen) y `postr
 
 ## Migraciones
 
-- Se aplican al abrir (`Postry.create`, `PostgresStore.migrate()`). PostgreSQL usa bloqueo consultivo, registra la versión (actual: 7) y rechaza un esquema más nuevo.
+- Se aplican al abrir (`Postry.create`, `PostgresStore.migrate()`). PostgreSQL usa bloqueo consultivo, registra la versión (actual: 8) y rechaza un esquema más nuevo.
 - Versión 7: fechas de listados a `timestamptz(3)`, la precisión que un cursor `Date` puede representar, y tabla de límites SMTP.
+- SQLite 12 y PostgreSQL 8: marcan los cuerpos antiguos que imitan un valor cifrado. Una fila solo se considera cifrada si todas sus columnas tienen la forma exacta.
 - SQLite: índices de borradores y de almacenamiento entrante por proyecto, creados de forma idempotente.
 - `audit/v5/evidence/upgrade-history.mjs` actualiza bases escritas por cada versión anterior del almacenamiento.
 

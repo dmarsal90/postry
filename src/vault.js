@@ -8,6 +8,20 @@ const CONTEXT_PREFIX = '\u0001pe2:';
 const LITERAL_PREFIX = '\u0001p00:';
 const looksStored = (text) => [PREFIX, CONTEXT_PREFIX, LITERAL_PREFIX].some((prefix) => text.startsWith(prefix));
 
+export const SEALED_COLUMNS = /** @type {Array<[string, string[]]>} */ ([['drafts', ['text_body', 'html_body']], ['templates', ['text_body', 'html_body']],
+  ['messages', ['text_body', 'html_body']], ['inbound_messages', ['text_body', 'html_body', 'raw_mime']]]);
+const SEALED_SHAPE = /^\u0001pe[12]:[A-Za-z0-9_-]{1,32}:[A-Za-z0-9+/]{38,}={0,2}$/;
+
+// Upgrade from databases written before LITERAL_PREFIX existed: a row is really sealed only when every column is,
+// because one configuration wrote them together (and received MIME always has line breaks, ciphertext never).
+// Returns the columns of an unsealed row that only look sealed, already marked as literal text.
+export function markLookalikes(row, columns) {
+  const stored = columns.map((column) => [column, Buffer.isBuffer(row[column]) ? row[column].toString('latin1') : String(row[column])]);
+  if (stored.every(([, value]) => SEALED_SHAPE.test(value))) return [];
+  return stored.filter(([, value]) => value.startsWith(PREFIX) || value.startsWith(CONTEXT_PREFIX))
+    .map(([column]) => [column, Buffer.isBuffer(row[column]) ? Buffer.concat([Buffer.from(LITERAL_PREFIX, 'latin1'), row[column]]) : `${LITERAL_PREFIX}${row[column]}`]);
+}
+
 export function createVault(encryption) {
   let config = null;
   const use = (next) => {

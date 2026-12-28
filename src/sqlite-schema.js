@@ -1,4 +1,5 @@
 // SQLite schema and ordered migrations. Each step is safe to repeat.
+import { SEALED_COLUMNS, markLookalikes } from './vault.js';
 export function migrateSqlite(db) {
   db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;');
   db.exec(`
@@ -134,5 +135,24 @@ export function migrateSqlite(db) {
       ALTER TABLE verified_domains ADD COLUMN misses INTEGER NOT NULL DEFAULT 0;
       INSERT INTO schema_migrations(version,applied_at) VALUES (11,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
       COMMIT;`);
+  }
+  if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=12').get()) markStoredLookalikes(db);
+}
+
+function markStoredLookalikes(db) {
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    for (const [table, columns] of SEALED_COLUMNS) {
+      const suspect = columns.map((column) => `substr(CAST(${column} AS TEXT),1,3)=char(1)||'pe'`).join(' OR ');
+      for (const { id } of db.prepare(`SELECT id FROM ${table} WHERE ${suspect}`).all()) {
+        const row = db.prepare(`SELECT ${columns.join(',')} FROM ${table} WHERE id=?`).get(id);
+        if (row.raw_mime) row.raw_mime = Buffer.from(row.raw_mime);
+        for (const [column, value] of markLookalikes(row, columns)) db.prepare(`UPDATE ${table} SET ${column}=? WHERE id=?`).run(value, id);
+      }
+    }
+    db.exec("INSERT INTO schema_migrations(version,applied_at) VALUES (12,strftime('%Y-%m-%dT%H:%M:%fZ','now')); COMMIT;");
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
   }
 }

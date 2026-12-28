@@ -1,0 +1,231 @@
+TAP version 13
+# (node:14) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: sqlite: a pe1 look-alike stored by an earlier version does not break reads after upgrade
+not ok 1 - sqlite: a pe1 look-alike stored by an earlier version does not break reads after upgrade
+  ---
+  duration_ms: 34.683594
+  type: 'test'
+  location: '/w/audit/v5/tests/helpers.mjs:45:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Got unwanted rejection.
+    Actual message: "encryption key is not available"
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  actual:
+  error: 'encryption key is not available'
+  stack: |-
+    decrypt (file:///w/src/vault.js:35:73)
+    Object.open (file:///w/src/vault.js:64:77)
+    #openBodies (file:///w/src/index.js:261:24)
+    file:///w/src/index.js:493:105
+    Array.map (<anonymous>)
+    Postry.listDrafts (file:///w/src/index.js:493:70)
+    file:///w/audit/v6/tests/verification.audit.mjs:24:50
+    waitForActual (node:assert:630:21)
+    Function.doesNotReject (node:assert:787:39)
+    file:///w/audit/v6/tests/verification.audit.mjs:24:18
+  operator: 'doesNotReject'
+  stack: |-
+    async file:///w/audit/v6/tests/verification.audit.mjs:24:5
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: postgres: a pe1 look-alike stored by an earlier version does not break reads after upgrade
+not ok 2 - postgres: a pe1 look-alike stored by an earlier version does not break reads after upgrade
+  ---
+  duration_ms: 255.752751
+  type: 'test'
+  location: '/w/audit/v5/tests/helpers.mjs:46:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Got unwanted rejection.
+    Actual message: "encryption key is not available"
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  actual:
+  error: 'encryption key is not available'
+  stack: |-
+    decrypt (file:///w/src/vault.js:35:73)
+    Object.open (file:///w/src/vault.js:64:77)
+    #openBodies (file:///w/src/postgres-store.js:122:24)
+    file:///w/src/postgres-store.js:451:53
+    Array.map (<anonymous>)
+    PostgresStore.listDrafts (file:///w/src/postgres-store.js:451:24)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async waitForActual (node:assert:644:5)
+    async Function.doesNotReject (node:assert:787:33)
+    async file:///w/audit/v6/tests/verification.audit.mjs:24:5
+  operator: 'doesNotReject'
+  stack: |-
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async file:///w/audit/v6/tests/verification.audit.mjs:24:5
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: sqlite: a pe2 look-alike stored by an earlier version does not break reads after upgrade
+not ok 3 - sqlite: a pe2 look-alike stored by an earlier version does not break reads after upgrade
+  ---
+  duration_ms: 18.542654
+  type: 'test'
+  location: '/w/audit/v5/tests/helpers.mjs:45:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Got unwanted rejection.
+    Actual message: "encryption key is not available"
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  actual:
+  error: 'encryption key is not available'
+  stack: |-
+    decrypt (file:///w/src/vault.js:35:73)
+    Object.open (file:///w/src/vault.js:64:77)
+    #openBodies (file:///w/src/index.js:261:24)
+    file:///w/src/index.js:493:105
+    Array.map (<anonymous>)
+    Postry.listDrafts (file:///w/src/index.js:493:70)
+    file:///w/audit/v6/tests/verification.audit.mjs:24:50
+    waitForActual (node:assert:630:21)
+    Function.doesNotReject (node:assert:787:39)
+    file:///w/audit/v6/tests/verification.audit.mjs:24:18
+  operator: 'doesNotReject'
+  stack: |-
+    async file:///w/audit/v6/tests/verification.audit.mjs:24:5
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postgres: a pe2 look-alike stored by an earlier version does not break reads after upgrade
+not ok 4 - postgres: a pe2 look-alike stored by an earlier version does not break reads after upgrade
+  ---
+  duration_ms: 104.309971
+  type: 'test'
+  location: '/w/audit/v5/tests/helpers.mjs:46:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Got unwanted rejection.
+    Actual message: "encryption key is not available"
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  actual:
+  error: 'encryption key is not available'
+  stack: |-
+    decrypt (file:///w/src/vault.js:35:73)
+    Object.open (file:///w/src/vault.js:64:77)
+    #openBodies (file:///w/src/postgres-store.js:122:24)
+    file:///w/src/postgres-store.js:451:53
+    Array.map (<anonymous>)
+    PostgresStore.listDrafts (file:///w/src/postgres-store.js:451:24)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async waitForActual (node:assert:644:5)
+    async Function.doesNotReject (node:assert:787:33)
+    async file:///w/audit/v6/tests/verification.audit.mjs:24:5
+  operator: 'doesNotReject'
+  stack: |-
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async file:///w/audit/v6/tests/verification.audit.mjs:24:5
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: sqlite: one unmarked look-alike does not stop an operator from turning encryption on
+not ok 5 - sqlite: one unmarked look-alike does not stop an operator from turning encryption on
+  ---
+  duration_ms: 20.560018
+  type: 'test'
+  location: '/w/audit/v5/tests/helpers.mjs:45:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Got unwanted rejection.
+    Actual message: "encryption key is not available"
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  actual:
+  error: 'encryption key is not available'
+  stack: |-
+    decrypt (file:///w/src/vault.js:35:73)
+    Object.open (file:///w/src/vault.js:64:77)
+    file:///w/src/index.js:361:42
+    Array.map (<anonymous>)
+    file:///w/src/index.js:359:32
+    #transaction (file:///w/src/index.js:268:22)
+    Postry.reencrypt (file:///w/src/index.js:354:26)
+    file:///w/audit/v6/tests/verification.audit.mjs:33:49
+    waitForActual (node:assert:630:21)
+    Function.doesNotReject (node:assert:787:39)
+  operator: 'doesNotReject'
+  stack: |-
+    async file:///w/audit/v6/tests/verification.audit.mjs:33:3
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: postgres: one unmarked look-alike does not stop an operator from turning encryption on
+not ok 6 - postgres: one unmarked look-alike does not stop an operator from turning encryption on
+  ---
+  duration_ms: 140.910494
+  type: 'test'
+  location: '/w/audit/v5/tests/helpers.mjs:46:3'
+  failureType: 'testCodeFailure'
+  error: |-
+    Got unwanted rejection.
+    Actual message: "encryption key is not available"
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  actual:
+  error: 'encryption key is not available'
+  stack: |-
+    decrypt (file:///w/src/vault.js:35:73)
+    Object.open (file:///w/src/vault.js:64:77)
+    file:///w/src/postgres-store.js:235:42
+    Array.map (<anonymous>)
+    file:///w/src/postgres-store.js:233:32
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async #transaction (file:///w/src/postgres-store.js:136:22)
+    async PostgresStore.reencrypt (file:///w/src/postgres-store.js:228:9)
+    async waitForActual (node:assert:644:5)
+    async Function.doesNotReject (node:assert:787:33)
+  operator: 'doesNotReject'
+  stack: |-
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async file:///w/audit/v6/tests/verification.audit.mjs:33:3
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: sqlite: text that begins with the literal marker round-trips, before and after encryption is enabled
+ok 7 - sqlite: text that begins with the literal marker round-trips, before and after encryption is enabled
+  ---
+  duration_ms: 19.824986
+  type: 'test'
+  ...
+# Subtest: postgres: text that begins with the literal marker round-trips, before and after encryption is enabled
+ok 8 - postgres: text that begins with the literal marker round-trips, before and after encryption is enabled
+  ---
+  duration_ms: 173.705301
+  type: 'test'
+  ...
+# Subtest: sqlite: the SDK pages through HTTP with before and beforeId without skipping ties
+ok 9 - sqlite: the SDK pages through HTTP with before and beforeId without skipping ties
+  ---
+  duration_ms: 77.294573
+  type: 'test'
+  ...
+# Subtest: postgres: the SDK pages through HTTP with before and beforeId without skipping ties
+ok 10 - postgres: the SDK pages through HTTP with before and beforeId without skipping ties
+  ---
+  duration_ms: 151.209409
+  type: 'test'
+  ...
+# Subtest: an authenticated relay accepts mail over STARTTLS and rejects a wrong password
+ok 11 - an authenticated relay accepts mail over STARTTLS and rejects a wrong password
+  ---
+  duration_ms: 296.423573
+  type: 'test'
+  ...
+1..11
+# tests 11
+# suites 0
+# pass 5
+# fail 6
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1664.357971
