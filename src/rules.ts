@@ -27,7 +27,8 @@ const assertSize = (value: unknown, label: string) => {
   if (Buffer.byteLength(JSON.stringify(value)) > MAX_MESSAGE_BYTES) throw httpError(`${label} exceeds 1 MiB`, 413);
 };
 
-type Fields = Record<string, unknown>;
+// Caller-supplied fields before validation.
+interface Unchecked { from?: unknown; to?: unknown; name?: unknown; subject?: unknown; text?: unknown; html?: unknown }
 export interface MessageContent { from: string; to: string[]; subject: string; text: string; html: string }
 export interface ThreadSource { subject: string; from?: string | null; references?: string[]; inReplyTo?: string | null; messageId?: string | null }
 
@@ -51,7 +52,7 @@ export function validateMessage(input: any): MessageContent {
 export const payloadHash = ({ from, to, subject, text, html }: MessageContent) =>
   createHash('sha256').update(JSON.stringify({ from, to, subject, text, html })).digest('hex');
 
-export function validateDraft({ from, to = [], subject = '', text = '', html = '' }: Fields): MessageContent {
+export function validateDraft({ from, to = [], subject = '', text = '', html = '' }: Unchecked): MessageContent {
   const sender = validateAddress(from, 'from');
   if (!Array.isArray(to) || to.length > 100) throw httpError('to must be an array of at most 100 addresses');
   to.forEach((recipient: unknown) => validateAddress(recipient, 'to[]'));
@@ -61,7 +62,7 @@ export function validateDraft({ from, to = [], subject = '', text = '', html = '
   return draft;
 }
 
-export function validateTemplate({ name, subject, text = '', html = '' }: Fields) {
+export function validateTemplate({ name, subject, text = '', html = '' }: Unchecked) {
   if (typeof name !== 'string' || !name.trim() || name.length > 100 || !isHeader(subject) ||
       typeof text !== 'string' || typeof html !== 'string' || (!text && !html)) throw httpError('template fields are invalid');
   return { name: name.trim(), subject, text, html };

@@ -1,0 +1,150 @@
+// Loopback HTTP adapter shared by both backends.
+import { randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import type { Listener, ListenOptions, MailStore } from '../types/common.js';
+import { httpError, MAX_MESSAGE_BYTES } from './rules.js';
+
+const DASHBOARD_FILES = new Map<string, [string, string]>([
+  ['/dashboard', ['../dashboard/index.html', 'text/html; charset=utf-8']],
+  ['/dashboard.js', ['../dashboard/dashboard.js', 'text/javascript; charset=utf-8']],
+  ['/dashboard.css', ['../dashboard/dashboard.css', 'text/css; charset=utf-8']],
+]);
+const DASHBOARD_CSP = "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'";
+const BODY_LIMIT = MAX_MESSAGE_BYTES + 8192;
+
+export type Closer = () => Promise<void>;
+interface ApiOptions { mode: string; authorize: (apiKey: string | undefined) => unknown }
+interface Context { apiKey: any; query: URLSearchParams; params: string[]; idempotencyKey: any; body: () => Promise<any> }
+type Route = [string, RegExp, (store: MailStore, context: Context) => unknown, (number | ((result: any) => number))?, number?];
+
+const paging = ({ query }: Context) => ({
+  limit: Number(query.get('limit') ?? 50),
+  before: query.get('before') ?? undefined,
+  beforeId: query.get('beforeId') ?? undefined,
+});
+const listOf = async (data: unknown) => ({ data: await data });
+
+// [method, path, handler, success status, body limit]
+const ROUTES: Route[] = [
+  ['GET', /^domains$/, (s, c) => listOf(s.listDomains({ apiKey: c.apiKey }))],
+  ['POST', /^domains$/, async (s, c) => s.createDomain({ apiKey: c.apiKey, domain: (await c.body()).domain }), 201],
+  ['POST', /^domains\/([^/]+)\/verify$/, (s, c) => s.verifyDomain({ apiKey: c.apiKey, domain: c.params[0] })],
+  ['GET', /^mailboxes$/, (s, c) => listOf(s.listMailboxes({ apiKey: c.apiKey, ...paging(c) }))],
+  ['POST', /^mailboxes$/, async (s, c) => s.createMailbox({ apiKey: c.apiKey, address: (await c.body()).address }), 201, 8192],
+  ['GET', /^mailboxes\/([^/]+)\/messages$/, (s, c) => listOf(s.listMailboxMessages({ apiKey: c.apiKey, mailboxId: c.params[0], ...paging(c) }))],
+  ['GET', /^mailboxes\/([^/]+)\/threads$/, (s, c) => listOf(s.listThreads({ apiKey: c.apiKey, mailboxId: c.params[0], limit: paging(c).limit }))],
+  ['POST', /^mailboxes\/([^/]+)\/aliases$/, async (s, c) => s.createAlias({ apiKey: c.apiKey, mailboxId: c.params[0], address: (await c.body()).address }), 201],
+  ['GET', /^messages$/, (s, c) => listOf(s.listMessages({ apiKey: c.apiKey, ...paging(c) }))],
+  ['POST', /^messages$/, async (s, c) => {
+    const input = await c.body();
+    return s.send({ ...input, apiKey: c.apiKey, idempotencyKey: c.idempotencyKey ?? input.idempotencyKey });
+  }, (result: { duplicate: boolean }) => (result.duplicate ? 200 : 202)],
+  ['POST', /^messages\/([^/]+)\/resolve$/, async (s, c) => s.resolveDelivery({ apiKey: c.apiKey, id: c.params[0], action: (await c.body()).action }), 200, 1024],
+  ['GET', /^drafts$/, (s, c) => listOf(s.listDrafts({ apiKey: c.apiKey, ...paging(c) }))],
+  ['POST', /^drafts$/, async (s, c) => s.saveDraft({ ...await c.body(), apiKey: c.apiKey }), 201],
+  ['POST', /^drafts\/([^/]+)\/send$/, (s, c) => s.sendDraft({ apiKey: c.apiKey, id: c.params[0], idempotencyKey: c.idempotencyKey }), 202],
+  ['POST', /^templates$/, async (s, c) => s.saveTemplate({ ...await c.body(), apiKey: c.apiKey }), 201],
+  ['POST', /^templates\/([^/]+)\/render$/, async (s, c) => s.renderTemplate({ apiKey: c.apiKey, name: c.params[0], variables: (await c.body()).variables ?? {} })],
+  ['GET', /^events$/, (s, c) => listOf(s.listEvents({ apiKey: c.apiKey, ...paging(c) }))],
+  ['GET', /^queue$/, (s, c) => listOf(s.queueStats({ apiKey: c.apiKey }))],
+  ['POST', /^purge$/, async (s, c) => s.purge({ apiKey: c.apiKey, before: (await c.body()).before }), 200, 1024],
+  ['DELETE', /^mailboxes\/([^/]+)$/, (s, c) => s.deleteMailbox({ apiKey: c.apiKey, id: c.params[0] })],
+  ['DELETE', /^aliases\/([^/]+)$/, (s, c) => s.deleteAlias({ apiKey: c.apiKey, id: c.params[0] })],
+  ['DELETE', /^domains\/([^/]+)$/, (s, c) => s.deleteDomain({ apiKey: c.apiKey, domain: c.params[0] })],
+  ['DELETE', /^drafts\/([^/]+)$/, (s, c) => s.deleteDraft({ apiKey: c.apiKey, id: c.params[0] })],
+  ['DELETE', /^templates\/([^/]+)$/, (s, c) => s.deleteTemplate({ apiKey: c.apiKey, name: c.params[0] })],
+];
+
+async function readJson(request: IncomingMessage, limit: number): Promise<Record<string, unknown>> {
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of request) {
+    size += chunk.length;
+    if (size > limit) throw httpError('request exceeds limit', 413);
+    chunks.push(chunk);
+  }
+  const value = JSON.parse(Buffer.concat(chunks).toString('utf8'));
+  if (!value || typeof value !== 'object' || Array.isArray(value)) throw httpError('request body must be a JSON object');
+  return value;
+}
+
+const ERROR_CODES: Record<number, string> = { 401: 'unauthorized', 413: 'payload_too_large' };
+
+function failure(error: any, requestId: string): [number, unknown] {
+  const status = error.statusCode ?? (error instanceof SyntaxError || error instanceof URIError ? 400 : 500);
+  return [status, { error: { code: ERROR_CODES[status] ?? 'request_failed', message: status === 500 ? 'internal error' : error.message }, requestId }];
+}
+
+function matchRoute(method: string | undefined, pathname: string) {
+  if (!pathname.startsWith('/api/v1/')) return null;
+  const path = pathname.slice('/api/v1/'.length);
+  for (const [verb, pattern, run, status = 200, limit = BODY_LIMIT] of ROUTES) {
+    const match = verb === method ? pattern.exec(path) : null;
+    if (match) return { run, status, limit, raw: match.slice(1) };
+  }
+  return null;
+}
+
+async function respond(store: MailStore, { mode, authorize }: ApiOptions, request: IncomingMessage, url: URL, requestId: string): Promise<[number, unknown]> {
+  if (request.method === 'GET' && url.pathname === '/api/v1/health') return [200, { status: 'ok', mode }];
+  const header = request.headers.authorization ?? '';
+  const apiKey = header.startsWith('Bearer ') ? header.slice(7) : undefined;
+  // Writes are authenticated before any body is read.
+  if (request.method !== 'GET' && url.pathname.startsWith('/api/v1/') && !await authorize(apiKey)) return failure(httpError('unauthorized', 401), requestId);
+  const route = matchRoute(request.method, url.pathname);
+  if (!route) return [404, { error: { code: 'not_found', message: 'route not found' }, requestId }];
+  const result = await route.run(store, {
+    apiKey, query: url.searchParams, params: route.raw.map(decodeURIComponent),
+    idempotencyKey: request.headers['idempotency-key'], body: () => readJson(request, route.limit),
+  });
+  return [typeof route.status === 'function' ? route.status(result) : route.status, result];
+}
+
+export function createApiServer(store: MailStore, options: ApiOptions): Server {
+  return createServer(async (request: IncomingMessage, response: ServerResponse) => {
+    const requestId = randomUUID();
+    const sendJson = (status: number, body: unknown) => {
+      response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-request-id': requestId });
+      response.end(JSON.stringify(body));
+    };
+    try {
+      const url = URL.parse(request.url ?? '/', 'http://127.0.0.1');
+      if (!url) return sendJson(400, { error: { code: 'request_failed', message: 'invalid request target' }, requestId });
+      const dashboard = request.method === 'GET' ? DASHBOARD_FILES.get(url.pathname) : undefined;
+      if (dashboard) {
+        response.writeHead(200, { 'content-type': dashboard[1], 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': DASHBOARD_CSP });
+        return response.end(readFileSync(new URL(dashboard[0], import.meta.url)));
+      }
+      sendJson(...await respond(store, options, request, url, requestId));
+    } catch (error) {
+      sendJson(...failure(error, requestId));
+    }
+  });
+}
+
+export function listenServer(server: Server, { host, port }: Required<ListenOptions>, listeners: Set<Closer>): Promise<Listener> {
+  return new Promise<Listener>((resolveListen, reject) => {
+    server.once('error', reject);
+    server.listen(port, host, () => {
+      server.removeListener('error', reject);
+      let closed = false;
+      const close = () => new Promise<void>((resolveClose, rejectClose) => {
+        if (closed || !server.listening) {
+          closed = true;
+          listeners.delete(close);
+          return resolveClose();
+        }
+        server.close((error) => {
+          closed = true;
+          listeners.delete(close);
+          if (error) rejectClose(error);
+          else resolveClose();
+        });
+      });
+      listeners.add(close);
+      resolveListen({ host, port: (server.address() as AddressInfo).port, close });
+    });
+  });
+}

@@ -1,0 +1,149 @@
+// PostgreSQL schema and migrations. Each step is safe to repeat.
+// Listing timestamps are stored with millisecond precision so that page cursors can express them exactly.
+import { randomBytes } from 'node:crypto';
+import type { Pool } from 'pg';
+import { SEALED_COLUMNS, markLookalikes } from './vault.js';
+
+export async function applyPostgresSchema(pool: Pool): Promise<void> {
+  await pool.query(`CREATE TABLE IF NOT EXISTS postry_tenants (
+    id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp());
+    CREATE TABLE IF NOT EXISTS postry_projects (
+      id TEXT NOT NULL, tenant_id TEXT NOT NULL, name TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      PRIMARY KEY(tenant_id,id), FOREIGN KEY(tenant_id) REFERENCES postry_tenants(id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_api_keys (
+      id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, name TEXT NOT NULL, digest CHAR(64) NOT NULL UNIQUE,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), revoked_at TIMESTAMPTZ, expires_at TIMESTAMPTZ,
+      FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_verified_domains (
+      domain TEXT NOT NULL, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, verification_digest CHAR(64) NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), verified_at TIMESTAMPTZ,
+      PRIMARY KEY(domain,tenant_id,project_id),
+      FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_mailboxes (
+      id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, address TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+    ALTER TABLE postry_api_keys ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+    DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='postry_verified_domains'::regclass AND contype='p'
+        AND pg_get_constraintdef(oid)='PRIMARY KEY (domain)') THEN
+        ALTER TABLE postry_verified_domains DROP CONSTRAINT postry_verified_domains_pkey;
+        ALTER TABLE postry_verified_domains ADD PRIMARY KEY(domain,tenant_id,project_id);
+      END IF;
+    END $$;
+    CREATE UNIQUE INDEX IF NOT EXISTS postry_verified_domain_owner ON postry_verified_domains(domain) WHERE verified_at IS NOT NULL;
+    CREATE UNIQUE INDEX IF NOT EXISTS postry_mailboxes_address_unique ON postry_mailboxes(lower(address));
+    CREATE UNIQUE INDEX IF NOT EXISTS postry_mailboxes_scope_id ON postry_mailboxes(tenant_id,project_id,id);
+    CREATE TABLE IF NOT EXISTS postry_mailbox_aliases (
+      id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT NOT NULL, address TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      FOREIGN KEY(tenant_id,project_id,mailbox_id) REFERENCES postry_mailboxes(tenant_id,project_id,id) ON DELETE CASCADE);
+    CREATE UNIQUE INDEX IF NOT EXISTS postry_mailbox_alias_address_unique ON postry_mailbox_aliases(lower(address));
+    CREATE TABLE IF NOT EXISTS postry_mailbox_addresses (address TEXT PRIMARY KEY);
+    CREATE TABLE IF NOT EXISTS postry_drafts (
+      id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, from_address TEXT NOT NULL, to_json JSONB NOT NULL,
+      subject TEXT NOT NULL, text_body TEXT NOT NULL, html_body TEXT NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+    CREATE INDEX IF NOT EXISTS postry_drafts_scope_updated ON postry_drafts(tenant_id,project_id,updated_at DESC);
+    CREATE TABLE IF NOT EXISTS postry_templates (
+      id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, name TEXT NOT NULL, subject TEXT NOT NULL,
+      text_body TEXT NOT NULL, html_body TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), UNIQUE(tenant_id,project_id,name),
+      FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_messages (
+      id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, from_address TEXT NOT NULL,
+      to_json JSONB NOT NULL, subject TEXT NOT NULL, text_body TEXT NOT NULL, html_body TEXT NOT NULL,
+      status TEXT NOT NULL, idempotency_key TEXT, payload_hash CHAR(64) NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      UNIQUE(tenant_id,project_id,id), UNIQUE(tenant_id,project_id,idempotency_key),
+      FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+    CREATE INDEX IF NOT EXISTS postry_messages_scope_created ON postry_messages(tenant_id,project_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS postry_jobs (
+      id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, payload JSONB NOT NULL,
+      status TEXT NOT NULL CHECK(status IN ('queued','processing','completed','failed','delivery_uncertain')),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), available_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      attempts INTEGER NOT NULL DEFAULT 0, lease_owner TEXT, lease_expires_at TIMESTAMPTZ, last_error_code TEXT, completed_at TIMESTAMPTZ,
+      FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+    DO $$ BEGIN
+      IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='postry_jobs'::regclass AND conname='postry_jobs_status_check'
+        AND pg_get_constraintdef(oid) NOT LIKE '%delivery_uncertain%') THEN
+        ALTER TABLE postry_jobs DROP CONSTRAINT postry_jobs_status_check;
+        ALTER TABLE postry_jobs ADD CONSTRAINT postry_jobs_status_check CHECK (status IN ('queued','processing','completed','failed','delivery_uncertain'));
+      END IF;
+    END $$;
+    CREATE TABLE IF NOT EXISTS postry_draft_sends (
+      tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, draft_id UUID NOT NULL, message_id UUID NOT NULL,
+      idempotency_key TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      PRIMARY KEY(tenant_id,project_id,draft_id), UNIQUE(tenant_id,project_id,idempotency_key),
+      FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE,
+      FOREIGN KEY(tenant_id,project_id,message_id) REFERENCES postry_messages(tenant_id,project_id,id) ON DELETE CASCADE);
+    CREATE INDEX IF NOT EXISTS postry_jobs_claim_idx ON postry_jobs(status,available_at,created_at);
+    CREATE INDEX IF NOT EXISTS postry_jobs_scope_idx ON postry_jobs(tenant_id,project_id,status);
+    CREATE TABLE IF NOT EXISTS postry_delivery_recipients (
+      tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id UUID NOT NULL, recipient TEXT NOT NULL,
+      status TEXT NOT NULL, response_code INTEGER, attempts INTEGER NOT NULL DEFAULT 0, updated_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      PRIMARY KEY(tenant_id,project_id,message_id,recipient),
+      FOREIGN KEY(tenant_id,project_id,message_id) REFERENCES postry_messages(tenant_id,project_id,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_inbound_messages (
+      id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT NOT NULL, envelope_from TEXT,
+      subject TEXT NOT NULL, text_body TEXT NOT NULL, html_body TEXT NOT NULL, raw_mime BYTEA NOT NULL, status TEXT NOT NULL,
+      auth_results JSONB NOT NULL DEFAULT '{}'::jsonb, message_id_header TEXT, in_reply_to TEXT, references_json JSONB NOT NULL DEFAULT '[]'::jsonb,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      FOREIGN KEY(tenant_id,project_id,mailbox_id) REFERENCES postry_mailboxes(tenant_id,project_id,id) ON DELETE CASCADE);
+    CREATE INDEX IF NOT EXISTS postry_inbound_scope_created ON postry_inbound_messages(tenant_id,project_id,mailbox_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS postry_events (
+      id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id UUID,
+      event_type TEXT NOT NULL, payload JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);`);
+  const duplicates = await pool.query(`SELECT lower(address) AS address, count(*) AS count FROM (
+    SELECT address FROM postry_mailboxes UNION ALL SELECT address FROM postry_mailbox_aliases
+  ) registered GROUP BY lower(address) HAVING count(*) > 1`);
+  if (duplicates.rowCount) throw new Error('mailbox address migration found duplicate mailbox or alias addresses');
+  await pool.query(`INSERT INTO postry_mailbox_addresses(address)
+    SELECT lower(address) FROM postry_mailboxes UNION SELECT lower(address) FROM postry_mailbox_aliases
+    ON CONFLICT DO NOTHING`);
+  await pool.query(`ALTER TABLE postry_api_keys ADD COLUMN IF NOT EXISTS scopes TEXT NOT NULL DEFAULT 'read,send,manage';
+    ALTER TABLE postry_verified_domains ADD COLUMN IF NOT EXISTS checked_at TIMESTAMPTZ;
+    ALTER TABLE postry_verified_domains ADD COLUMN IF NOT EXISTS misses INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE postry_events ADD COLUMN IF NOT EXISTS webhook_status TEXT NOT NULL DEFAULT 'queued';
+    ALTER TABLE postry_events ADD COLUMN IF NOT EXISTS webhook_attempts INTEGER NOT NULL DEFAULT 0;
+    ALTER TABLE postry_events ADD COLUMN IF NOT EXISTS webhook_available_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp();
+    ALTER TABLE postry_events ADD COLUMN IF NOT EXISTS webhook_lease_owner TEXT;
+    ALTER TABLE postry_events ADD COLUMN IF NOT EXISTS webhook_lease_until TIMESTAMPTZ;
+    CREATE INDEX IF NOT EXISTS postry_events_webhook_idx ON postry_events(tenant_id,project_id,webhook_status,webhook_available_at);
+    CREATE TABLE IF NOT EXISTS postry_instance_secrets (name TEXT PRIMARY KEY, value BYTEA NOT NULL);
+    CREATE TABLE IF NOT EXISTS postry_dsn_reports (report_hash CHAR(64) PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
+      message_id UUID NOT NULL, recipient TEXT NOT NULL, action TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      FOREIGN KEY(tenant_id,project_id,message_id) REFERENCES postry_messages(tenant_id,project_id,id) ON DELETE CASCADE);`);
+  await pool.query("INSERT INTO postry_instance_secrets(name,value) VALUES('dsn',$1) ON CONFLICT DO NOTHING", [randomBytes(32)]);
+  await pool.query(`CREATE TABLE IF NOT EXISTS postry_smtp_rate_limits (scope TEXT PRIMARY KEY, window_start BIGINT NOT NULL, count INTEGER NOT NULL);
+    DO $$ DECLARE item record; BEGIN
+      FOR item IN SELECT table_name,column_name FROM information_schema.columns WHERE table_schema=current_schema()
+        AND data_type='timestamp with time zone' AND datetime_precision>3 AND column_name IN ('created_at','updated_at')
+        AND table_name IN ('postry_mailboxes','postry_drafts','postry_messages','postry_inbound_messages','postry_events')
+      LOOP EXECUTE format('ALTER TABLE %I ALTER COLUMN %I TYPE timestamptz(3)', item.table_name, item.column_name); END LOOP;
+    END $$;`);
+}
+
+// Data migration of schema 8; see markLookalikes. One transaction, so a failure leaves nothing half marked.
+export async function markPostgresLookalikes(pool: Pool): Promise<void> {
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    for (const [table, columns] of SEALED_COLUMNS) {
+      const name = `postry_${table}`;
+      const suspect = columns.map((column) => (column === 'raw_mime' ? `substring(${column} from 1 for 3)='\\x017065'::bytea` : `left(${column},3)=chr(1)||'pe'`)).join(' OR ');
+      const { rows: ids } = await client.query(`SELECT id FROM ${name} WHERE ${suspect} FOR UPDATE`);
+      for (const { id } of ids) {
+        const { rows: [row] } = await client.query(`SELECT ${columns.join(',')} FROM ${name} WHERE id=$1`, [id]);
+        for (const [column, value] of markLookalikes(row, columns)) await client.query(`UPDATE ${name} SET ${column}=$1 WHERE id=$2`, [value, id]);
+      }
+    }
+    await client.query('COMMIT');
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    throw error;
+  } finally {
+    client.release();
+  }
+}

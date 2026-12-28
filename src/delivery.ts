@@ -36,9 +36,9 @@ export function deliveryRetryDelay(transport: Pick<SmtpTransport, 'retryDelayMs'
 export const retriesExhausted = ({ attempts, createdAt, maxAttempts, retryWindowMs }: { attempts: number; createdAt: string | number | Date; maxAttempts: number; retryWindowMs: number }) =>
   attempts >= maxAttempts || Date.now() - new Date(createdAt).getTime() >= retryWindowMs;
 
-export function validateResolution(action: string): string {
-  if (!['accepted', 'bounced', 'retry'].includes(action)) throw Object.assign(new Error('action must be accepted, bounced or retry'), { statusCode: 400 });
-  return action === 'retry' ? 'queued' : action;
+export function validateResolution(action: unknown): string {
+  if (!['accepted', 'bounced', 'retry'].includes(action as string)) throw Object.assign(new Error('action must be accepted, bounced or retry'), { statusCode: 400 });
+  return action === 'retry' ? 'queued' : action as string;
 }
 
 // Message status once no recipient is waiting for another attempt.

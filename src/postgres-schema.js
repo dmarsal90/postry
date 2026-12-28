@@ -2,9 +2,8 @@
 // Listing timestamps are stored with millisecond precision so that page cursors can express them exactly.
 import { randomBytes } from 'node:crypto';
 import { SEALED_COLUMNS, markLookalikes } from './vault.js';
-
 export async function applyPostgresSchema(pool) {
-  await pool.query(`CREATE TABLE IF NOT EXISTS postry_tenants (
+    await pool.query(`CREATE TABLE IF NOT EXISTS postry_tenants (
     id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp());
     CREATE TABLE IF NOT EXISTS postry_projects (
       id TEXT NOT NULL, tenant_id TEXT NOT NULL, name TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
@@ -94,14 +93,15 @@ export async function applyPostgresSchema(pool) {
       id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id UUID,
       event_type TEXT NOT NULL, payload JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
       FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);`);
-  const duplicates = await pool.query(`SELECT lower(address) AS address, count(*) AS count FROM (
+    const duplicates = await pool.query(`SELECT lower(address) AS address, count(*) AS count FROM (
     SELECT address FROM postry_mailboxes UNION ALL SELECT address FROM postry_mailbox_aliases
   ) registered GROUP BY lower(address) HAVING count(*) > 1`);
-  if (duplicates.rowCount) throw new Error('mailbox address migration found duplicate mailbox or alias addresses');
-  await pool.query(`INSERT INTO postry_mailbox_addresses(address)
+    if (duplicates.rowCount)
+        throw new Error('mailbox address migration found duplicate mailbox or alias addresses');
+    await pool.query(`INSERT INTO postry_mailbox_addresses(address)
     SELECT lower(address) FROM postry_mailboxes UNION SELECT lower(address) FROM postry_mailbox_aliases
     ON CONFLICT DO NOTHING`);
-  await pool.query(`ALTER TABLE postry_api_keys ADD COLUMN IF NOT EXISTS scopes TEXT NOT NULL DEFAULT 'read,send,manage';
+    await pool.query(`ALTER TABLE postry_api_keys ADD COLUMN IF NOT EXISTS scopes TEXT NOT NULL DEFAULT 'read,send,manage';
     ALTER TABLE postry_verified_domains ADD COLUMN IF NOT EXISTS checked_at TIMESTAMPTZ;
     ALTER TABLE postry_verified_domains ADD COLUMN IF NOT EXISTS misses INTEGER NOT NULL DEFAULT 0;
     ALTER TABLE postry_events ADD COLUMN IF NOT EXISTS webhook_status TEXT NOT NULL DEFAULT 'queued';
@@ -114,8 +114,8 @@ export async function applyPostgresSchema(pool) {
     CREATE TABLE IF NOT EXISTS postry_dsn_reports (report_hash CHAR(64) PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
       message_id UUID NOT NULL, recipient TEXT NOT NULL, action TEXT NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
       FOREIGN KEY(tenant_id,project_id,message_id) REFERENCES postry_messages(tenant_id,project_id,id) ON DELETE CASCADE);`);
-  await pool.query("INSERT INTO postry_instance_secrets(name,value) VALUES('dsn',$1) ON CONFLICT DO NOTHING", [randomBytes(32)]);
-  await pool.query(`CREATE TABLE IF NOT EXISTS postry_smtp_rate_limits (scope TEXT PRIMARY KEY, window_start BIGINT NOT NULL, count INTEGER NOT NULL);
+    await pool.query("INSERT INTO postry_instance_secrets(name,value) VALUES('dsn',$1) ON CONFLICT DO NOTHING", [randomBytes(32)]);
+    await pool.query(`CREATE TABLE IF NOT EXISTS postry_smtp_rate_limits (scope TEXT PRIMARY KEY, window_start BIGINT NOT NULL, count INTEGER NOT NULL);
     DO $$ DECLARE item record; BEGIN
       FOR item IN SELECT table_name,column_name FROM information_schema.columns WHERE table_schema=current_schema()
         AND data_type='timestamp with time zone' AND datetime_precision>3 AND column_name IN ('created_at','updated_at')
@@ -123,26 +123,28 @@ export async function applyPostgresSchema(pool) {
       LOOP EXECUTE format('ALTER TABLE %I ALTER COLUMN %I TYPE timestamptz(3)', item.table_name, item.column_name); END LOOP;
     END $$;`);
 }
-
 // Data migration of schema 8; see markLookalikes. One transaction, so a failure leaves nothing half marked.
 export async function markPostgresLookalikes(pool) {
-  const client = await pool.connect();
-  try {
-    await client.query('BEGIN');
-    for (const [table, columns] of SEALED_COLUMNS) {
-      const name = `postry_${table}`;
-      const suspect = columns.map((column) => (column === 'raw_mime' ? `substring(${column} from 1 for 3)='\\x017065'::bytea` : `left(${column},3)=chr(1)||'pe'`)).join(' OR ');
-      const { rows: ids } = await client.query(`SELECT id FROM ${name} WHERE ${suspect} FOR UPDATE`);
-      for (const { id } of ids) {
-        const { rows: [row] } = await client.query(`SELECT ${columns.join(',')} FROM ${name} WHERE id=$1`, [id]);
-        for (const [column, value] of markLookalikes(row, columns)) await client.query(`UPDATE ${name} SET ${column}=$1 WHERE id=$2`, [value, id]);
-      }
+    const client = await pool.connect();
+    try {
+        await client.query('BEGIN');
+        for (const [table, columns] of SEALED_COLUMNS) {
+            const name = `postry_${table}`;
+            const suspect = columns.map((column) => (column === 'raw_mime' ? `substring(${column} from 1 for 3)='\\x017065'::bytea` : `left(${column},3)=chr(1)||'pe'`)).join(' OR ');
+            const { rows: ids } = await client.query(`SELECT id FROM ${name} WHERE ${suspect} FOR UPDATE`);
+            for (const { id } of ids) {
+                const { rows: [row] } = await client.query(`SELECT ${columns.join(',')} FROM ${name} WHERE id=$1`, [id]);
+                for (const [column, value] of markLookalikes(row, columns))
+                    await client.query(`UPDATE ${name} SET ${column}=$1 WHERE id=$2`, [value, id]);
+            }
+        }
+        await client.query('COMMIT');
     }
-    await client.query('COMMIT');
-  } catch (error) {
-    await client.query('ROLLBACK').catch(() => {});
-    throw error;
-  } finally {
-    client.release();
-  }
+    catch (error) {
+        await client.query('ROLLBACK').catch(() => { });
+        throw error;
+    }
+    finally {
+        client.release();
+    }
 }
