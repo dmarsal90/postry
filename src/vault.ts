@@ -1,6 +1,6 @@
 // Optional AES-256-GCM sealing of message bodies at rest. Keys stay with the integrator.
 // Addresses, subjects and metadata are not sealed.
-import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
+import { createCipheriv,createDecipheriv,createHash,randomBytes } from 'node:crypto';
 import type { Encryption } from '../types/common.js';
 
 const PREFIX = '\u0001pe1:';

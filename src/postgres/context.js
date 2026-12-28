@@ -4,11 +4,8 @@ import { forbidden, limitReached } from '../access.js';
 import { domainOfAddress } from '../domain-verification.js';
 import { httpError } from '../rules.js';
 import { encryptionContext } from '../vault.js';
-import { migrate } from './maintenance.js';
 export const timestamp = () => new Date().toISOString();
 export const keyDigest = (secret) => createHash('sha256').update(secret).digest('hex');
-// Raised whenever migrate() changes the schema.
-export const SCHEMA_VERSION = 8;
 export function assertInteger(name, value, min, max) {
     if (!Number.isInteger(value) || value < min || value > max)
         throw new RangeError(`${name} must be from ${min} to ${max}`);

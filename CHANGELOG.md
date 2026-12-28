@@ -2,6 +2,10 @@
 
 ## Sin publicar (V6)
 
+- **Cambio de comportamiento:** `Postry.create` y `PostgresStore` rechazan opciones desconocidas en lugar de ignorarlas.
+- **Cambio de comportamiento:** PostgreSQL responde como SQLite: 404 al crear un proyecto o una clave sobre un tenant o proyecto inexistente, 401 si `createMailbox` recibe un `tenantId`/`projectId` ajeno, y crea el tenant `local` cuando hace falta. SQLite responde 404 en `createApiKey` en vez del error de la base de datos.
+- `listEvents` de PostgreSQL devuelve `data`, `status` y `attempts`.
+- SQLite valida la clave de idempotencia antes que el dominio remitente, como PostgreSQL.
 - Al actualizar (esquema SQLite 12, PostgreSQL 8) se marcan como texto literal los cuerpos guardados antes que imitaban un valor cifrado, que dejaban ilegible el buzón e impedían activar el cifrado.
 
 ## Sin publicar (remediación V4 y V5)

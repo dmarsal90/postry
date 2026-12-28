@@ -10,9 +10,9 @@ export async function listEvents(store: PostgresStore, { apiKey, limit = 50, bef
   const owner = await requireOwner(store, apiKey, 'read');
   validateLimit(limit);
   const { time, id } = pageCursor(before, beforeId);
-  const result = await store.pool.query(`SELECT id,event_type AS type,payload,created_at AS "createdAt" FROM postry_events
+  const result = await store.pool.query(`SELECT id,event_type AS type,payload,webhook_status AS status,webhook_attempts AS attempts,created_at AS "createdAt" FROM postry_events
     WHERE tenant_id=$1 AND project_id=$2 AND ($4::timestamptz IS NULL OR created_at<$4 OR (created_at=$4 AND id::text COLLATE "C"<$5)) ORDER BY created_at DESC, id::text COLLATE "C" DESC LIMIT $3`, [owner.tenantId, owner.projectId, limit, time, id]);
-  return result.rows;
+  return result.rows.map((row) => ({ ...row, data: row.payload.data }));
 }
 
 // Claim rows briefly, then perform HTTP without holding a database transaction.

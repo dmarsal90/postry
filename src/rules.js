@@ -9,6 +9,11 @@ export function validateAddress(value, field) {
         throw httpError(`${field} must be a valid email address`);
     return value;
 }
+export function assertKnownOptions(options, known, label) {
+    const unknown = Object.keys(options).find((key) => !known.includes(key));
+    if (unknown !== undefined)
+        throw new TypeError(`unknown ${label} option: ${unknown}`);
+}
 export function validateLimit(limit) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100)
         throw httpError('limit must be an integer from 1 to 100');

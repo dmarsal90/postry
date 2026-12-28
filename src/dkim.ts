@@ -1,4 +1,4 @@
-import { createSign, createVerify, createHash, createPublicKey, type KeyLike } from 'node:crypto';
+import { createSign,createVerify,createHash,createPublicKey,type KeyLike } from 'node:crypto';
 import { resolveTxt as dnsResolveTxt } from 'node:dns/promises';
 
 const CRLF = Buffer.from('\r\n');

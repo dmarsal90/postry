@@ -3,7 +3,9 @@ import { normalizeInstant } from '../access.js';
 import { applyPostgresSchema, markPostgresLookalikes } from '../postgres-schema.js';
 import { httpError } from '../rules.js';
 import { SEALED_COLUMNS, encryptionContext } from '../vault.js';
-import { SCHEMA_VERSION, requireOwner, transaction } from './context.js';
+import { requireOwner, transaction } from './context.js';
+// Raised whenever migrate() changes the schema.
+const SCHEMA_VERSION = 8;
 export async function migrate(store) {
     const lock = await store.pool.connect();
     try {

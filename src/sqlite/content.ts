@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { assertVariables, httpError, payloadHash, renderTemplate as applyTemplate, validateDraft, validateIdempotencyKey, validateLimit, validateMessage, validateTemplate } from '../rules.js';
 import { encryptionContext } from '../vault.js';
+import { queueMessage } from './messages.js';
 import type { ById, DraftInput, Keyed, Paging, RenderInput, SendDraftInput, TemplateInput } from '../../types/common.js';
 import type { KeyRow } from './context.js';
 import { now, json, badRequest, page, assertOpen, requireVerifiedDomain, authenticate, assertRoom, requireOwner, openBodies, deleteOne } from './context.js';
@@ -90,17 +91,9 @@ export function sendDraft(store: Postry, { apiKey, id, idempotencyKey }: SendDra
         return { id: existing.id, status: existing.status, duplicate: true };
       }
     }
-    const pending = store.db.prepare("SELECT count(*) AS count FROM jobs WHERE tenant_id=? AND project_id=? AND status IN ('queued','processing')")
-      .get(owner.tenant_id, owner.project_id).count;
-    if (pending >= store.maxPendingJobs) throw Object.assign(new Error('local queue is full'), { statusCode: 503 });
     const messageId = randomUUID();
     const createdAt = now();
-    store.db.prepare(`INSERT INTO messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash,created_at)
-      VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(messageId, owner.tenant_id, owner.project_id, message.from, json(message.to), message.subject,
-      store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenant_id, owner.project_id)),
-      store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenant_id, owner.project_id)), 'queued', idempotencyKey ?? null, hash, createdAt);
-    store.db.prepare(`INSERT INTO jobs(id,tenant_id,project_id,message_id,status,created_at,available_at,attempts,completed_at)
-      VALUES(?,?,?,?,?,?,?,?,?)`).run(randomUUID(), owner.tenant_id, owner.project_id, messageId, 'queued', createdAt, createdAt, 0, null);
+    queueMessage(store, owner, messageId, message, idempotencyKey ?? null, hash, createdAt);
     store.db.prepare('INSERT INTO draft_sends(tenant_id,project_id,draft_id,message_id,idempotency_key,created_at) VALUES(?,?,?,?,?,?)')
       .run(owner.tenant_id, owner.project_id, id, messageId, idempotencyKey ?? null, createdAt);
     const removed = store.db.prepare('DELETE FROM drafts WHERE id=? AND tenant_id=? AND project_id=?').run(id, owner.tenant_id, owner.project_id);

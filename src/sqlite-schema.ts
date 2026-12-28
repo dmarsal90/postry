@@ -1,6 +1,6 @@
 // SQLite schema and ordered migrations. Each step is safe to repeat.
 import type { DatabaseSync } from 'node:sqlite';
-import { SEALED_COLUMNS, markLookalikes } from './vault.js';
+import { SEALED_COLUMNS,markLookalikes } from './vault.js';
 export function migrateSqlite(db: DatabaseSync): void {
   db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;');
   db.exec(`

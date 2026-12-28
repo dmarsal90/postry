@@ -4,6 +4,9 @@ import { httpError, pageCursor, payloadHash, validateIdempotencyKey, validateLim
 import { encryptionContext } from '../vault.js';
 import type { ById, Paging, SendInput } from '../../types/common.js';
 import { timestamp, openBodies, requireOwner, requireVerifiedDomain } from './context.js';
+import type { PoolClient } from 'pg';
+import type { MessageContent } from '../rules.js';
+import type { Owner } from './context.js';
 import type { PostgresStore } from '../postgres-store.js';
 
 export async function send(store: PostgresStore, input: SendInput) {
@@ -13,7 +16,6 @@ export async function send(store: PostgresStore, input: SendInput) {
   const hash = payloadHash(message);
   const client = await store.pool.connect();
   const id = randomUUID();
-  const jobId = randomUUID();
   try {
     await client.query('BEGIN');
     if (message.idempotencyKey) {
@@ -25,21 +27,7 @@ export async function send(store: PostgresStore, input: SendInput) {
         return { id: existing.rows[0].id, status: existing.rows[0].status, duplicate: true };
       }
     }
-    await client.query('SELECT id FROM postry_projects WHERE tenant_id=$1 AND id=$2 FOR UPDATE', [owner.tenantId, owner.projectId]);
-    const pending = await client.query(`SELECT count(*)::integer AS count FROM postry_jobs
-      WHERE tenant_id=$1 AND project_id=$2 AND status IN ('queued','processing')`, [owner.tenantId, owner.projectId]);
-    if (pending.rows[0].count >= store.maxPendingJobs) throw httpError('PostgreSQL queue is full', 503);
-    await client.query(`INSERT INTO postry_messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash)
-      VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,'queued',$9,$10)`,
-    [id, owner.tenantId, owner.projectId, message.from, JSON.stringify(message.to), message.subject,
-      store.vault.seal(message.text, encryptionContext('messages', id, 'text_body', owner.tenantId, owner.projectId)),
-      store.vault.seal(message.html, encryptionContext('messages', id, 'html_body', owner.tenantId, owner.projectId)), message.idempotencyKey, hash]);
-    await client.query(`INSERT INTO postry_jobs(id,tenant_id,project_id,payload,status)
-      VALUES($1,$2,$3,$4::jsonb,'queued')`, [jobId, owner.tenantId, owner.projectId, JSON.stringify({ messageId: id })]);
-    const eventId = randomUUID();
-    const event = { id: eventId, type: 'message.queued', createdAt: timestamp(), data: { messageId: id } };
-    await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)',
-      [eventId, owner.tenantId, owner.projectId, id, event.type, JSON.stringify(event)]);
+    await queueMessage(store, client, owner, id, message, hash);
     await client.query('COMMIT');
     return { id, status: 'queued', duplicate: false };
   } catch (error: any) {
@@ -52,6 +40,25 @@ export async function send(store: PostgresStore, input: SendInput) {
     }
     throw error;
   } finally { client.release(); }
+}
+
+// Inside the caller's transaction: the quota check, the stored message, its job and the queued event.
+export async function queueMessage(store: PostgresStore, client: PoolClient, owner: Owner, messageId: string, message: MessageContent & { idempotencyKey: string | null }, hash: string): Promise<void> {
+  // Locking the project row serializes the count with the insert that follows it.
+  await client.query('SELECT id FROM postry_projects WHERE tenant_id=$1 AND id=$2 FOR UPDATE', [owner.tenantId, owner.projectId]);
+  const pending = await client.query(`SELECT count(*)::integer AS count FROM postry_jobs
+    WHERE tenant_id=$1 AND project_id=$2 AND status IN ('queued','processing')`, [owner.tenantId, owner.projectId]);
+  if (pending.rows[0].count >= store.maxPendingJobs) throw httpError('PostgreSQL queue is full', 503);
+  await client.query(`INSERT INTO postry_messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash)
+    VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,'queued',$9,$10)`,
+  [messageId, owner.tenantId, owner.projectId, message.from, JSON.stringify(message.to), message.subject,
+    store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenantId, owner.projectId)),
+    store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenantId, owner.projectId)), message.idempotencyKey, hash]);
+  await client.query(`INSERT INTO postry_jobs(id,tenant_id,project_id,payload,status)
+    VALUES($1,$2,$3,$4::jsonb,'queued')`, [randomUUID(), owner.tenantId, owner.projectId, JSON.stringify({ messageId })]);
+  const event = { id: randomUUID(), type: 'message.queued', createdAt: timestamp(), data: { messageId } };
+  await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)',
+    [event.id, owner.tenantId, owner.projectId, messageId, event.type, JSON.stringify(event)]);
 }
 
 export async function listMessages(store: PostgresStore, { apiKey, limit = 50, before, beforeId }: Paging = {}) {

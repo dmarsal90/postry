@@ -1,5 +1,5 @@
 import { isIP } from 'node:net';
-import { resolveMx, resolveTxt, resolve4, resolve6 } from 'node:dns/promises';
+import { resolveMx,resolveTxt,resolve4,resolve6 } from 'node:dns/promises';
 import { getDomain } from 'tldts';
 
 const defaultResolver = { resolveMx, resolveTxt, resolve4, resolve6 };

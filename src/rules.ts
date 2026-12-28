@@ -12,6 +12,11 @@ export function validateAddress(value: unknown, field: string): string {
   return value;
 }
 
+export function assertKnownOptions(options: object, known: readonly string[], label: string): void {
+  const unknown = Object.keys(options).find((key) => !known.includes(key));
+  if (unknown !== undefined) throw new TypeError(`unknown ${label} option: ${unknown}`);
+}
+
 export function validateLimit(limit: number): void {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw httpError('limit must be an integer from 1 to 100');
 }

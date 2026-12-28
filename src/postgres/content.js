@@ -2,7 +2,8 @@
 import { randomUUID } from 'node:crypto';
 import { assertVariables, httpError, pageCursor, payloadHash, renderTemplate as applyTemplate, validateDraft, validateIdempotencyKey, validateLimit, validateMessage, validateTemplate } from '../rules.js';
 import { encryptionContext } from '../vault.js';
-import { timestamp, openBodies, requireOwner, transaction, assertRoom, deleteOne, requireVerifiedDomain } from './context.js';
+import { queueMessage } from './messages.js';
+import { openBodies, requireOwner, transaction, assertRoom, deleteOne, requireVerifiedDomain } from './context.js';
 export async function deleteDraft(store, { apiKey, id } = {}) {
     return deleteOne(store, apiKey, 'send', 'DELETE FROM postry_drafts WHERE tenant_id=$1 AND project_id=$2 AND id::text=$3', id, 'draft');
 }
@@ -69,22 +70,8 @@ export async function sendDraft(store, { apiKey, id, idempotencyKey }) {
         const message = { ...validateMessage(stored), idempotencyKey: idempotencyKey ?? null };
         hash = payloadHash(message);
         await requireVerifiedDomain(store, owner, message.from, 'sender', client);
-        await client.query('SELECT id FROM postry_projects WHERE tenant_id=$1 AND id=$2 FOR UPDATE', [owner.tenantId, owner.projectId]);
-        const pending = await client.query(`SELECT count(*)::integer AS count FROM postry_jobs
-      WHERE tenant_id=$1 AND project_id=$2 AND status IN ('queued','processing')`, [owner.tenantId, owner.projectId]);
-        if (pending.rows[0].count >= store.maxPendingJobs)
-            throw httpError('PostgreSQL queue is full', 503);
         const messageId = randomUUID();
-        const jobId = randomUUID();
-        const eventId = randomUUID();
-        await client.query(`INSERT INTO postry_messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash)
-      VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,'queued',$9,$10)`, [messageId, owner.tenantId, owner.projectId, message.from, JSON.stringify(message.to), message.subject,
-            store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenantId, owner.projectId)),
-            store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenantId, owner.projectId)), message.idempotencyKey, hash]);
-        await client.query(`INSERT INTO postry_jobs(id,tenant_id,project_id,payload,status)
-      VALUES($1,$2,$3,$4::jsonb,'queued')`, [jobId, owner.tenantId, owner.projectId, JSON.stringify({ messageId })]);
-        const event = { id: eventId, type: 'message.queued', createdAt: timestamp(), data: { messageId } };
-        await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)', [eventId, owner.tenantId, owner.projectId, messageId, event.type, JSON.stringify(event)]);
+        await queueMessage(store, client, owner, messageId, message, hash);
         await client.query(`INSERT INTO postry_draft_sends(tenant_id,project_id,draft_id,message_id,idempotency_key)
       VALUES($1,$2,$3,$4,$5)`, [owner.tenantId, owner.projectId, id, messageId, message.idempotencyKey]);
         const removed = await client.query('DELETE FROM postry_drafts WHERE id=$1 AND tenant_id=$2 AND project_id=$3', [id, owner.tenantId, owner.projectId]);

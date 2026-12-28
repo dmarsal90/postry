@@ -8,18 +8,9 @@ import { DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
 import { createApiServer, listenServer } from './http-api.js';
 import { migrateSqlite } from './sqlite-schema.js';
 import { createVault } from './vault.js';
+import { assertKnownOptions } from './rules.js';
 import { validateWebhook } from './webhook.js';
 import { fileSha256, assertOpen, authenticate } from './sqlite/context.js';
-import { createTenant, createProject, createApiKey, rotateApiKey, revokeApiKey } from './sqlite/accounts.js';
-import { createDomain, verifyDomain, listDomains, deleteDomain, revalidateDomains } from './sqlite/domains.js';
-import { deleteMailbox, deleteAlias, createMailbox, listMailboxes, createAlias, listMailboxMessages, listThreads } from './sqlite/mailboxes.js';
-import { deleteDraft, deleteTemplate, saveDraft, listDrafts, getDraft, sendDraft, saveTemplate, renderTemplate } from './sqlite/content.js';
-import { purge, reencrypt, backup } from './sqlite/maintenance.js';
-import { getMessage, send, listMessages } from './sqlite/messages.js';
-import { claimJob, completeJob, failJob, processNext, startWorker, queueStats } from './sqlite/queue.js';
-import { deliverNext, resolveDelivery } from './sqlite/delivery.js';
-import { listEvents, dispatchEvents } from './sqlite/events.js';
-import { listenSmtp } from './sqlite/inbound.js';
 import * as accountsOps from './sqlite/accounts.js';
 import * as domainsOps from './sqlite/domains.js';
 import * as mailboxesOps from './sqlite/mailboxes.js';
@@ -32,6 +23,8 @@ import * as eventsOps from './sqlite/events.js';
 import * as inboundOps from './sqlite/inbound.js';
 export class Postry {
     static async create(options = {}) {
+        assertKnownOptions(options, ['mode', 'dataDir', 'databaseFile', 'queue', 'smtpTransport', 'webhook', 'limits', 'encryption', 'allowPublicSmtp', 'domainResolver'], 'Postry');
+        assertKnownOptions(options.queue ?? {}, ['maxPendingJobs'], 'queue');
         if (options.mode && options.mode !== 'local')
             throw new Error('Only local mode is available in this release');
         const dataDir = resolve(options.dataDir ?? './postry-data');

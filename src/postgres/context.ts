@@ -7,7 +7,6 @@ import type { QueueJob } from '../postgres-queue.js';
 import { httpError } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import type { Limits, Scope } from '../../types/common.js';
-import { migrate } from './maintenance.js';
 import type { PostgresStore } from '../postgres-store.js';
 
 export interface Owner { tenantId: string; projectId: string }
@@ -24,9 +23,6 @@ export type ClaimedJob = QueueJob & { attempts: number; workerId: string; leaseM
 export const timestamp = () => new Date().toISOString();
 
 export const keyDigest = (secret: string) => createHash('sha256').update(secret).digest('hex');
-
-// Raised whenever migrate() changes the schema.
-export const SCHEMA_VERSION = 8;
 
 export function assertInteger(name: string, value: number, min: number, max: number): void {
   if (!Number.isInteger(value) || value < min || value > max) throw new RangeError(`${name} must be from ${min} to ${max}`);

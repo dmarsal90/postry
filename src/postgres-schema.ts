@@ -2,7 +2,7 @@
 // Listing timestamps are stored with millisecond precision so that page cursors can express them exactly.
 import { randomBytes } from 'node:crypto';
 import type { Pool } from 'pg';
-import { SEALED_COLUMNS, markLookalikes } from './vault.js';
+import { SEALED_COLUMNS,markLookalikes } from './vault.js';
 
 export async function applyPostgresSchema(pool: Pool): Promise<void> {
   await pool.query(`CREATE TABLE IF NOT EXISTS postry_tenants (

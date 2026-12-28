@@ -1,6 +1,7 @@
 // SQLite: tenants, projects and API keys.
 import { randomBytes, randomUUID } from 'node:crypto';
 import { normalizeScopes, normalizeInstant } from '../access.js';
+import { httpError } from '../rules.js';
 import { now, digest, badRequest, assertOpen } from './context.js';
 export function createTenant(store, { id = randomUUID(), name }) {
     assertOpen(store);
@@ -27,6 +28,8 @@ export function createApiKey(store, { tenantId, projectId, name, expiresAt = nul
         throw badRequest('name is required and must be at most 100 characters');
     const expiry = normalizeInstant(expiresAt, 'expiresAt');
     const granted = normalizeScopes(scopes);
+    if (!store.db.prepare('SELECT 1 FROM projects WHERE tenant_id=? AND id=?').get(tenantId, projectId))
+        throw httpError('project not found', 404);
     const secret = `ptry_${randomBytes(32).toString('base64url')}`;
     const id = randomUUID();
     store.db.prepare('INSERT INTO api_keys(id,tenant_id,project_id,name,digest,created_at,expires_at,scopes) VALUES(?,?,?,?,?,?,?,?)')

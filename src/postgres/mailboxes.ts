@@ -30,8 +30,9 @@ export async function deleteAlias(store: PostgresStore, { apiKey, id }: Partial<
   });
 }
 
-export async function createMailbox(store: PostgresStore, { apiKey, address: mailboxAddress }: Keyed & { address: string; tenantId?: string; projectId?: string }) {
+export async function createMailbox(store: PostgresStore, { apiKey, address: mailboxAddress, tenantId, projectId }: Keyed & { address: string; tenantId?: string; projectId?: string }) {
   const owner = await requireOwner(store, apiKey, 'manage');
+  if ((tenantId && owner.tenantId !== tenantId) || (projectId && owner.projectId !== projectId)) throw httpError('unauthorized', 401);
   const mailbox = { id: randomUUID(), tenantId: owner.tenantId, projectId: owner.projectId, address: validateAddress(mailboxAddress, 'address').toLowerCase() };
   const client = await store.pool.connect();
   try {

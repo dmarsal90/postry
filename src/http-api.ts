@@ -1,10 +1,10 @@
 // Loopback HTTP adapter shared by both backends.
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
+import { createServer,type IncomingMessage,type Server,type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Listener, ListenOptions, MailStore } from '../types/common.js';
-import { httpError, MAX_MESSAGE_BYTES } from './rules.js';
+import type { Listener,ListenOptions,MailStore } from '../types/common.js';
+import { httpError,MAX_MESSAGE_BYTES } from './rules.js';
 
 const DASHBOARD_FILES = new Map<string, [string, string]>([
   ['/dashboard', ['../dashboard/index.html', 'text/html; charset=utf-8']],

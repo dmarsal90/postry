@@ -4,6 +4,8 @@ import { httpError, payloadHash, validateIdempotencyKey, validateLimit, validate
 import { encryptionContext } from '../vault.js';
 import type { ById, Paging, SendInput } from '../../types/common.js';
 import { now, json, page, assertOpen, requireVerifiedDomain, authenticate, requireOwner, openBodies } from './context.js';
+import type { MessageContent } from '../rules.js';
+import type { KeyRow } from './context.js';
 import type { Postry } from '../index.js';
 
 export function getMessage(store: Postry, { apiKey, id }: ById) {
@@ -19,13 +21,10 @@ export function send(store: Postry, input: SendInput) {
   const owner = authenticate(store, input?.apiKey, 'send');
   if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
   const message = validateMessage(input);
-  requireVerifiedDomain(store, owner, message.from, 'sender');
   const idempotencyKey = validateIdempotencyKey(input.idempotencyKey);
+  requireVerifiedDomain(store, owner, message.from, 'sender');
   const hash = payloadHash(message);
   const id = randomUUID();
-  const createdAt = now();
-  const transaction = store.db.prepare('INSERT INTO messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)');
-  const addJob = store.db.prepare('INSERT INTO jobs(id,tenant_id,project_id,message_id,status,created_at,available_at,attempts,completed_at) VALUES(?,?,?,?,?,?,?,?,?)');
   store.db.exec('BEGIN IMMEDIATE');
   try {
     const existing = idempotencyKey && store.db.prepare('SELECT id,payload_hash,status FROM messages WHERE tenant_id=? AND project_id=? AND idempotency_key=?')
@@ -35,20 +34,26 @@ export function send(store: Postry, input: SendInput) {
       store.db.exec('COMMIT');
       return { id: existing.id, status: existing.status, duplicate: true };
     }
-    const pending = store.db.prepare("SELECT count(*) AS count FROM jobs WHERE tenant_id=? AND project_id=? AND status IN ('queued','processing')")
-      .get(owner.tenant_id, owner.project_id).count;
-    if (pending >= store.maxPendingJobs) throw Object.assign(new Error('local queue is full'), { statusCode: 503 });
-    transaction.run(id, owner.tenant_id, owner.project_id, message.from, json(message.to), message.subject,
-      store.vault.seal(message.text, encryptionContext('messages', id, 'text_body', owner.tenant_id, owner.project_id)),
-      store.vault.seal(message.html, encryptionContext('messages', id, 'html_body', owner.tenant_id, owner.project_id)),
-      'queued', idempotencyKey, hash, createdAt);
-    addJob.run(randomUUID(), owner.tenant_id, owner.project_id, id, 'queued', createdAt, createdAt, 0, null);
+    queueMessage(store, owner, id, message, idempotencyKey, hash, now());
     store.db.exec('COMMIT');
   } catch (error: any) {
     store.db.exec('ROLLBACK');
     throw error;
   }
   return { id, status: 'queued', duplicate: false };
+}
+
+// Inside the caller's transaction: the quota check, the stored message and its job.
+export function queueMessage(store: Postry, owner: KeyRow, messageId: string, message: MessageContent, idempotencyKey: string | null, hash: string, createdAt: string): void {
+  const pending = store.db.prepare("SELECT count(*) AS count FROM jobs WHERE tenant_id=? AND project_id=? AND status IN ('queued','processing')")
+    .get(owner.tenant_id, owner.project_id).count;
+  if (pending >= store.maxPendingJobs) throw httpError('local queue is full', 503);
+  store.db.prepare(`INSERT INTO messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash,created_at)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(messageId, owner.tenant_id, owner.project_id, message.from, json(message.to), message.subject,
+    store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenant_id, owner.project_id)),
+    store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenant_id, owner.project_id)), 'queued', idempotencyKey, hash, createdAt);
+  store.db.prepare(`INSERT INTO jobs(id,tenant_id,project_id,message_id,status,created_at,available_at,attempts,completed_at)
+    VALUES(?,?,?,?,?,?,?,?,?)`).run(randomUUID(), owner.tenant_id, owner.project_id, messageId, 'queued', createdAt, createdAt, 0, null);
 }
 
 export function listMessages(store: Postry, { apiKey, limit = 50, before, beforeId }: Paging = {}) {

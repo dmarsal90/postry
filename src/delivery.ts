@@ -1,8 +1,8 @@
 // Delivery logic shared by the SQLite and PostgreSQL backends; each backend only persists the outcome.
-import { createHmac, timingSafeEqual } from 'node:crypto';
-import { createMimeMessage, type MimeInput } from './mime.js';
-import { sendDirectSmtp, sendSmtp, type SmtpError } from './smtp-transport.js';
-import type { Awaitable, SmtpTransport } from '../types/common.js';
+import { createHmac,timingSafeEqual } from 'node:crypto';
+import { createMimeMessage,type MimeInput } from './mime.js';
+import { sendDirectSmtp,sendSmtp,type SmtpError } from './smtp-transport.js';
+import type { Awaitable,SmtpTransport } from '../types/common.js';
 import type { DeliveryStatusReport } from './dsn.js';
 
 export interface StatusRow { status: string; count?: number | string }

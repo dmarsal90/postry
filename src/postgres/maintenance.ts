@@ -4,8 +4,11 @@ import { applyPostgresSchema, markPostgresLookalikes } from '../postgres-schema.
 import { httpError } from '../rules.js';
 import { SEALED_COLUMNS, encryptionContext } from '../vault.js';
 import type { Keyed } from '../../types/common.js';
-import { SCHEMA_VERSION, requireOwner, transaction } from './context.js';
+import { requireOwner, transaction } from './context.js';
 import type { PostgresStore } from '../postgres-store.js';
+
+// Raised whenever migrate() changes the schema.
+const SCHEMA_VERSION = 8;
 
 export async function migrate(store: PostgresStore) {
   const lock = await store.pool.connect();

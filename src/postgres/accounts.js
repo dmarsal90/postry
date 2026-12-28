@@ -14,6 +14,11 @@ export async function createProject(store, { tenantId, id = randomUUID(), name }
         throw httpError('tenantId is required');
     if (typeof name !== 'string' || !name.trim() || name.length > 200)
         throw httpError('name is required and must be at most 200 characters');
+    if (!(await store.pool.query('SELECT 1 FROM postry_tenants WHERE id=$1', [tenantId])).rowCount) {
+        if (tenantId !== 'local')
+            throw httpError('tenant not found', 404);
+        await store.pool.query("INSERT INTO postry_tenants(id,name) VALUES('local','Local') ON CONFLICT DO NOTHING");
+    }
     const result = await store.pool.query('INSERT INTO postry_projects(id,tenant_id,name) VALUES($1,$2,$3) RETURNING id,tenant_id AS "tenantId",name', [id, tenantId, name.trim()]);
     return result.rows[0];
 }
@@ -22,6 +27,8 @@ export async function createApiKey(store, { tenantId, projectId, name, expiresAt
         throw httpError('name is required and must be at most 100 characters');
     const expiry = normalizeInstant(expiresAt, 'expiresAt');
     const granted = normalizeScopes(scopes);
+    if (!(await store.pool.query('SELECT 1 FROM postry_projects WHERE tenant_id=$1 AND id=$2', [tenantId, projectId])).rowCount)
+        throw httpError('project not found', 404);
     const secret = `ptry_${randomBytes(32).toString('base64url')}`;
     const result = await store.pool.query(`INSERT INTO postry_api_keys(id,tenant_id,project_id,name,digest,expires_at,scopes)
     VALUES($1,$2,$3,$4,$5,$6,$7) RETURNING id,tenant_id AS "tenantId",project_id AS "projectId",name,created_at AS "createdAt",expires_at AS "expiresAt"`, [randomUUID(), tenantId, projectId, name.trim(), keyDigest(secret), expiry, granted]);

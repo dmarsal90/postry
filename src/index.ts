@@ -1,29 +1,20 @@
 import { randomBytes } from 'node:crypto';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, constants } from 'node:fs';
+import { chmodSync,copyFileSync,existsSync,mkdirSync,constants } from 'node:fs';
 import { resolveTxt } from 'node:dns/promises';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeLimits } from './access.js';
 import { DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
-import { createApiServer, listenServer } from './http-api.js';
+import { createApiServer,listenServer } from './http-api.js';
 import { migrateSqlite } from './sqlite-schema.js';
 import { createVault } from './vault.js';
+import { assertKnownOptions } from './rules.js';
 import { validateWebhook } from './webhook.js';
-import type { Limits, ListenOptions, SmtpTransport, TxtResolver, Webhook, Worker } from '../types/common.js';
+import type { Limits,ListenOptions,SmtpTransport,TxtResolver,Webhook,Worker } from '../types/common.js';
 import type { PostryOptions } from '../types/index.js';
 import type { Closer } from './http-api.js';
-import type { Sqlite, Settings } from './sqlite/context.js';
-import { fileSha256, assertOpen, authenticate } from './sqlite/context.js';
-import { createTenant, createProject, createApiKey, rotateApiKey, revokeApiKey } from './sqlite/accounts.js';
-import { createDomain, verifyDomain, listDomains, deleteDomain, revalidateDomains } from './sqlite/domains.js';
-import { deleteMailbox, deleteAlias, createMailbox, listMailboxes, createAlias, listMailboxMessages, listThreads } from './sqlite/mailboxes.js';
-import { deleteDraft, deleteTemplate, saveDraft, listDrafts, getDraft, sendDraft, saveTemplate, renderTemplate } from './sqlite/content.js';
-import { purge, reencrypt, backup } from './sqlite/maintenance.js';
-import { getMessage, send, listMessages } from './sqlite/messages.js';
-import { claimJob, completeJob, failJob, processNext, startWorker, queueStats } from './sqlite/queue.js';
-import { deliverNext, resolveDelivery } from './sqlite/delivery.js';
-import { listEvents, dispatchEvents } from './sqlite/events.js';
-import { listenSmtp } from './sqlite/inbound.js';
+import type { Sqlite,Settings } from './sqlite/context.js';
+import { fileSha256,assertOpen,authenticate } from './sqlite/context.js';
 import * as accountsOps from './sqlite/accounts.js';
 import * as domainsOps from './sqlite/domains.js';
 import * as mailboxesOps from './sqlite/mailboxes.js';
@@ -40,6 +31,8 @@ type Args<F> = F extends (store: any, ...args: infer A) => unknown ? A : never;
 
 export class Postry {
   static async create(options: PostryOptions = {}): Promise<Postry> {
+    assertKnownOptions(options, ['mode', 'dataDir', 'databaseFile', 'queue', 'smtpTransport', 'webhook', 'limits', 'encryption', 'allowPublicSmtp', 'domainResolver'], 'Postry');
+    assertKnownOptions(options.queue ?? {}, ['maxPendingJobs'], 'queue');
     if (options.mode && options.mode !== 'local') throw new Error('Only local mode is available in this release');
     const dataDir = resolve(options.dataDir ?? './postry-data');
     mkdirSync(dataDir, { recursive: true, mode: 0o700 });

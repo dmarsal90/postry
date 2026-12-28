@@ -26,8 +26,10 @@ export async function deleteAlias(store, { apiKey, id } = {}) {
         return { id: String(id), deleted: true };
     });
 }
-export async function createMailbox(store, { apiKey, address: mailboxAddress }) {
+export async function createMailbox(store, { apiKey, address: mailboxAddress, tenantId, projectId }) {
     const owner = await requireOwner(store, apiKey, 'manage');
+    if ((tenantId && owner.tenantId !== tenantId) || (projectId && owner.projectId !== projectId))
+        throw httpError('unauthorized', 401);
     const mailbox = { id: randomUUID(), tenantId: owner.tenantId, projectId: owner.projectId, address: validateAddress(mailboxAddress, 'address').toLowerCase() };
     const client = await store.pool.connect();
     try {
