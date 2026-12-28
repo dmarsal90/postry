@@ -26,6 +26,8 @@ Fase D, entrega 3 (servidor SMTP propio por conexión con contraseña de aplicac
 
 Corrección de los 5 fallos históricos, en las pruebas y sin cambios de producto: POSTRY-013, POSTRY-014 y V2-005 firmaban `DKIM-Signature` con CRLF final (contra RFC 6376 3.7); POSTRY-004 esperaba 409 donde se responde 403 a propósito (V2-020); POSTRY-029 entregaba a loopback sin `allowPrivateMx`. Node 22 y 24 con PostgreSQL 17.12: V1 37/37, V2 51/51. El CI ejecuta ahora también V1 y V2; el comando completo del CI da 400/400 en ambas versiones. Los informes de V5 y anteriores describen el estado previo y no se han reescrito.
 
+Fase D, entrega 4 (recepción por IMAP con sincronización incremental manual y deduplicación; PostgreSQL pasa al esquema 11; dependencia opcional `imapflow` 2.15.2, MIT). Gate: `npm run check` (0 errores, 142 avisos), `npm test`, `npm run pack:check`; Node 22 y 24 con PostgreSQL 17.12: producto 43/43 y el comando del CI (V1, V2, V3, V5 y V6) 412/412; instalación limpia y tipos de consumidor en Node 22; mutaciones: 51 ejecutadas, 1 superviviente conocida. Probado contra un servidor IMAP simulado y, a mano, contra Dovecot 2.4.1 local (TLS y STARTTLS); ningún proveedor real. Sin sincronización programada ni por las API de Gmail o Graph.
+
 Gate en este punto (Node 22 y 24 con PostgreSQL 17.12): producto 43/0, V1 34/3, V2 49/2, V3 163/0, V5 49/0, V6 14/0; `npm run check` correcto; instalación limpia del tarball correcta. Los 5 fallos son los históricos.
 
 Mutaciones tras convertir el transporte: 47 de V5 detectadas, 1 superviviente equivalente (`smtp-uncertain-to-next-mx`); las 4 que ya no encajan con el JavaScript generado se repiten en `audit/v6/evidence/mutate-generated.mjs`, todas detectadas.
