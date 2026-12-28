@@ -5,7 +5,7 @@ const contracts = {
 };
 
 export function assertProviderAdapter(kind, adapter) {
-  const methods = contracts[kind];
+  const methods = Object.hasOwn(contracts, kind) ? contracts[kind] : undefined;
   if (!methods) throw new TypeError(`unsupported provider adapter kind: ${kind}`);
   if (!adapter || typeof adapter !== 'object') throw new TypeError('provider adapter must be an object');
   for (const method of methods) {

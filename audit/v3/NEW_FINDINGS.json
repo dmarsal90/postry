@@ -1,0 +1,204 @@
+{
+  "date": "2026-12-26",
+  "total": 22,
+  "findings": [
+    {
+      "id": "V3-001",
+      "severity": "HIGH",
+      "title": "DKIM relaxed eliminaba el espacio inicial de líneas del cuerpo",
+      "files": "src/dkim.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "dkim.audit",
+      "mutations": "dkim-leading-wsp"
+    },
+    {
+      "id": "V3-002",
+      "severity": "MEDIUM",
+      "title": "DKIM relaxed: cuerpo vacío canonicalizado como CRLF",
+      "files": "src/dkim.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "dkim.audit",
+      "mutations": "dkim-relaxed-empty-body"
+    },
+    {
+      "id": "V3-003",
+      "severity": "HIGH",
+      "title": "ReDoS cuadrático al recortar valores de cabecera al verificar DKIM (remoto)",
+      "files": "src/dkim.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "dkim.audit",
+      "mutations": "dkim-quadratic-trim"
+    },
+    {
+      "id": "V3-004",
+      "severity": "MEDIUM",
+      "title": "DKIM aceptaba un CRLF final no conforme y desplegaba cabeceras en modo simple",
+      "files": "src/dkim.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "dkim.audit",
+      "mutations": "dkim-trailing-crlf"
+    },
+    {
+      "id": "V3-005",
+      "severity": "MEDIUM",
+      "title": "DKIM sin oversigning de From, límite de firmas, tamaño mínimo de clave ni expiración x=",
+      "files": "src/dkim.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "dkim.audit",
+      "mutations": "dkim-no-oversign, dkim-two-from, dkim-weak-key, dkim-no-expiry, dkim-unbounded-signatures"
+    },
+    {
+      "id": "V3-006",
+      "severity": "MEDIUM",
+      "title": "Huecos en la lista de IP bloqueadas y puerta trasera de loopback en el transporte",
+      "files": "src/smtp-transport.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "transport.audit",
+      "mutations": "smtp-blocklist-multicast, smtp-private-default"
+    },
+    {
+      "id": "V3-007",
+      "severity": "MEDIUM",
+      "title": "Un 4xx/5xx definitivo tras DATA se marcaba como incierto",
+      "files": "src/smtp-transport.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "transport.audit",
+      "mutations": null
+    },
+    {
+      "id": "V3-008",
+      "severity": "HIGH",
+      "title": "PostgreSQL rechazaba delivery_uncertain en el CHECK y el mensaje se reenviaba",
+      "files": "src/postgres-store.js, src/postgres-queue.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "delivery.audit",
+      "mutations": null
+    },
+    {
+      "id": "V3-009",
+      "severity": "MEDIUM",
+      "title": "Sin forma de resolver una entrega incierta",
+      "files": "src/index.js, src/postgres-store.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "delivery.audit",
+      "mutations": "delivery-retry-window-before-attempt"
+    },
+    {
+      "id": "V3-010",
+      "severity": "MEDIUM",
+      "title": "El plazo de sesión SMTP era igual al de inactividad",
+      "files": "src/smtp-transport.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "transport.audit",
+      "mutations": "smtp-no-session-deadline"
+    },
+    {
+      "id": "V3-011",
+      "severity": "MEDIUM",
+      "title": "DSN falsificable; la comprobación de remitente nulo rompía la prueba de producto, oculta por un skip",
+      "files": "src/dsn.js, src/index.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "delivery.audit, test/postry.test.js",
+      "mutations": "dsn-unauthenticated"
+    },
+    {
+      "id": "V3-012",
+      "severity": "MEDIUM",
+      "title": "El barrido de ventana de reintentos rebotaba trabajos nunca intentados y sin eventos",
+      "files": "src/index.js, src/postgres-store.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "delivery.audit",
+      "mutations": null
+    },
+    {
+      "id": "V3-013",
+      "severity": "LOW",
+      "title": "Entrega parcial limitada a 20 intentos en lugar del máximo configurado",
+      "files": "src/delivery.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "delivery.audit",
+      "mutations": null
+    },
+    {
+      "id": "V3-014",
+      "severity": "MEDIUM",
+      "title": "maxClients subido a 100 sin tope por IP: un cliente ocupaba todas las conexiones",
+      "files": "src/index.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "access.audit",
+      "mutations": "access-no-ip-cap"
+    },
+    {
+      "id": "V3-015",
+      "severity": "MEDIUM",
+      "title": "expiresAt comparado como texto: claves caducadas aceptadas",
+      "files": "src/index.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "access.audit",
+      "mutations": "access-expiry-string"
+    },
+    {
+      "id": "V3-016",
+      "severity": "MEDIUM",
+      "title": "El bypass .test seguía activo con transporte SMTP real",
+      "files": "src/index.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "access.audit",
+      "mutations": "access-test-bypass-with-transport"
+    },
+    {
+      "id": "V3-017",
+      "severity": "HIGH",
+      "title": "ReDoS en el parser DSN: 1 MiB entrante bloqueaba el motor unos 50 s",
+      "files": "src/dsn.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "fuzz.audit",
+      "mutations": "dsn-quadratic-content-type"
+    },
+    {
+      "id": "V3-018",
+      "severity": "MEDIUM",
+      "title": "La captura local no entregaba a buzones locales (reapertura de POSTRY-030)",
+      "files": "src/index.js, src/postgres-store.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "capture.audit",
+      "mutations": "capture-not-delivered, pg-capture-not-delivered"
+    },
+    {
+      "id": "V3-019",
+      "severity": "LOW",
+      "title": "openapi.yaml inválido por clave duplicada",
+      "files": "docs/openapi.yaml",
+      "status": "FIXED_VERIFIED",
+      "tests": "gaps.audit",
+      "mutations": null
+    },
+    {
+      "id": "V3-020",
+      "severity": "LOW",
+      "title": "chmod sobre directorios existentes y backup legible durante su creación",
+      "files": "src/index.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "access.audit",
+      "mutations": null
+    },
+    {
+      "id": "V3-022",
+      "severity": "MEDIUM",
+      "title": "PostgreSQL no procesaba los rebotes asíncronos (DSN)",
+      "files": "src/postgres-store.js",
+      "status": "FIXED_VERIFIED",
+      "tests": "gaps.audit",
+      "mutations": "pg-dsn-ignored, pg-dsn-unauthenticated"
+    },
+    {
+      "id": "V3-021",
+      "severity": "LOW",
+      "title": "Pruebas V1/V2 con firmas DKIM no conformes (defecto de la auditoría anterior)",
+      "files": "audit/tests, audit/v2/tests",
+      "status": "DOCUMENTED",
+      "tests": "corrected.audit",
+      "mutations": null
+    }
+  ]
+}

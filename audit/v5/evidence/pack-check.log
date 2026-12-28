@@ -1,0 +1,89 @@
+
+> postry@0.1.0 pack:check
+> npm pack --dry-run
+
+npm notice
+npm notice 📦  postry@0.1.0
+npm notice Tarball Contents
+npm notice 2.0kB CHANGELOG.md
+npm notice 401B CONTRIBUTING.md
+npm notice 4.7kB README.es.md
+npm notice 4.1kB README.md
+npm notice 788B SECURITY.md
+npm notice 309.2kB THIRD_PARTY_NOTICES.md
+npm notice 4.9kB bin/postry.js
+npm notice 2.6kB dashboard/dashboard.css
+npm notice 3.8kB dashboard/dashboard.js
+npm notice 2.4kB dashboard/index.html
+npm notice 1.6kB docs/adr/0001-runtime-and-sqlite.md
+npm notice 9.8kB docs/API.md
+npm notice 1.2kB docs/APP_FLOW.md
+npm notice 2.2kB docs/ARCHITECTURE.md
+npm notice 1.4kB docs/BACKUP_RESTORE.md
+npm notice 973B docs/COMPARATIVE_ANALYSIS.md
+npm notice 2.0kB docs/COMPLIANCE_MATRIX.md
+npm notice 2.3kB docs/DATA_SCHEMA.md
+npm notice 1.1kB docs/DELIVERABILITY.md
+npm notice 3.8kB docs/DEPENDENCY_REVIEW.md
+npm notice 1.1kB docs/EVIDENCE_INDEX.md
+npm notice 7.5kB docs/IMPLEMENTATION_PLAN.md
+npm notice 495B docs/INCIDENT_RESPONSE.md
+npm notice 3.7kB docs/LICENCIA_PROPIETARIA_BORRADOR.md
+npm notice 882B docs/NPM_RELEASE.md
+npm notice 19.9kB docs/openapi.yaml
+npm notice 1.4kB docs/OPERATIONS.md
+npm notice 1.5kB docs/PRD.md
+npm notice 353B docs/PROVIDERS.md
+npm notice 673B docs/RELEASE_CANDIDATE.md
+npm notice 1.2kB docs/RISK_REGISTER.md
+npm notice 2.5kB docs/SAST_SETUP.md
+npm notice 3.8kB docs/SCALE_PROFILE.md
+npm notice 2.3kB docs/SECURITY_ARCHITECTURE.md
+npm notice 3.7kB docs/SMTP_STAGING.md
+npm notice 4.3kB docs/STATUS.md
+npm notice 2.4kB docs/THREAT_MODEL.md
+npm notice 1.8kB docs/TRD.md
+npm notice 1.4kB examples/local-mailbox.mjs
+npm notice 2.3kB package.json
+npm notice 2.3kB src/access.js
+npm notice 5.6kB src/client.js
+npm notice 5.1kB src/delivery.js
+npm notice 10.3kB src/dkim.js
+npm notice 8.7kB src/domain-auth.js
+npm notice 3.5kB src/domain-diagnostics.js
+npm notice 1.1kB src/domain-verification.js
+npm notice 1.6kB src/dsn.js
+npm notice 8.1kB src/http-api.js
+npm notice 7.9kB src/inbound-smtp.js
+npm notice 74.1kB src/index.js
+npm notice 3.6kB src/mime.js
+npm notice 7.0kB src/postgres-queue.js
+npm notice 11.4kB src/postgres-schema.js
+npm notice 73.4kB src/postgres-store.js
+npm notice 846B src/provider-adapters.js
+npm notice 5.3kB src/rules.js
+npm notice 5.6kB src/s3-object-store.js
+npm notice 15.8kB src/smtp-transport.js
+npm notice 12.8kB src/sqlite-schema.js
+npm notice 4.9kB src/vault.js
+npm notice 2.1kB src/webhook.js
+npm notice 1.6kB types/client.d.ts
+npm notice 7.2kB types/common.d.ts
+npm notice 472B types/dkim.d.ts
+npm notice 4.0kB types/index.d.ts
+npm notice 786B types/postgres-queue.d.ts
+npm notice 4.4kB types/postgres-store.d.ts
+npm notice 252B types/provider-adapters.d.ts
+npm notice 564B types/s3-object-store.d.ts
+npm notice 435B types/webhook.d.ts
+npm notice Tarball Details
+npm notice name: postry
+npm notice version: 0.1.0
+npm notice filename: postry-0.1.0.tgz
+npm notice package size: 128.2 kB
+npm notice unpacked size: 714.9 kB
+npm notice shasum: 0afc8c1f261e5324bd7b95e38e6fedcbcdbf08fe
+npm notice integrity: sha512-9TTMRYSOgtOj1[...]6qG5JCDzYpTbg==
+npm notice total files: 71
+npm notice
+postry-0.1.0.tgz

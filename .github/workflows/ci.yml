@@ -1,9 +1,9 @@
 name: CI
 
 on:
+  workflow_dispatch:
   pull_request:
   push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -34,9 +34,9 @@ jobs:
         node: ['22', '24', '26']
     steps:
       - name: Check out source
-        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - name: Set up Node.js
-        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
           cache: npm
@@ -44,17 +44,120 @@ jobs:
         run: npm ci --ignore-scripts
       - name: Check JavaScript syntax
         run: npm run check
+      - name: Regenerate and verify third-party notices
+        run: npm run licenses:check
       - name: Run tests
         run: npm test
+      - name: Run regression tests
+        run: node --test --test-concurrency=1 'audit/v3/tests/*.audit.mjs' 'audit/v5/tests/*.audit.mjs'
       - name: Check dependency advisories
         run: npm audit --audit-level=high
       - name: Generate CycloneDX SBOM
         run: npm sbom --sbom-format=cyclonedx > postry.cdx.json
       - name: Upload SBOM
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: postry-sbom-node-${{ matrix.node }}
           path: postry.cdx.json
           if-no-files-found: error
       - name: Validate npm package contents
         run: npm pack --dry-run
+
+  codeql:
+    name: CodeQL JavaScript and TypeScript
+    runs-on: ubuntu-latest
+    permissions:
+      actions: read
+      contents: read
+      security-events: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Initialize CodeQL
+        uses: github/codeql-action/init@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          languages: javascript-typescript
+          queries: security-extended
+      - name: Analyze
+        uses: github/codeql-action/analyze@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
+        with:
+          category: /language:javascript-typescript
+
+  semgrep:
+    name: Semgrep CE security rules
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - name: Install pinned Semgrep CE
+        run: python -m pip install --disable-pip-version-check semgrep==1.190.0
+      - name: Scan security rules
+        run: >-
+          semgrep scan --metrics=off --error --config p/security-audit --config p/nodejs
+          --sarif --output semgrep.sarif
+      - name: Upload Semgrep SARIF
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: semgrep-sarif
+          path: semgrep.sarif
+          if-no-files-found: error
+
+  gitleaks:
+    name: Gitleaks full-history secret scan
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out full history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+      - name: Scan repository history
+        run: >-
+          docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges
+          --user "$(id -u):$(id -g)"
+          --volume "$GITHUB_WORKSPACE:/repo:ro" --volume "$RUNNER_TEMP:/reports:rw"
+          ghcr.io/gitleaks/gitleaks:v8.30.1@sha256:c00b6bd0aeb3071cbcb79009cb16a60dd9e0a7c60e2be9ab65d25e6bc8abbb7f git --redact --report-format sarif
+          --report-path /reports/gitleaks.sarif /repo
+      - name: Upload Gitleaks SARIF
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: gitleaks-sarif
+          path: ${{ runner.temp }}/gitleaks.sarif
+          if-no-files-found: error
+
+  supply-chain:
+    name: npm audit, SBOM and license gate
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: '22'
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Check all advisories
+        run: npm audit --audit-level=low
+      - name: Verify license inventory and notices
+        run: npm run licenses:check
+      - name: Generate CycloneDX SBOM
+        run: npm sbom --sbom-format=cyclonedx > postry.cdx.json
+      - name: Upload SBOM
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: postry-sbom-cyclonedx
+          path: postry.cdx.json
+          if-no-files-found: error

@@ -1,0 +1,172 @@
+
+> postry@0.1.0 check
+> node scripts/syntax-check.js && npm run typecheck && npm run lint:security && npm run licenses:check
+
+
+> postry@0.1.0 typecheck
+> tsc -p . && tsc -p test/types
+
+
+> postry@0.1.0 lint:security
+> eslint .
+
+
+/mnt/datos/Proyectos/Postry/audit/tests/helpers.mjs
+  38:9   warning  Generic Object Injection Sink  security/detect-object-injection
+  38:29  warning  Generic Object Injection Sink  security/detect-object-injection
+
+/mnt/datos/Proyectos/Postry/audit/v2/evidence/regex-timing.mjs
+  3:24  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  4:22  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  5:22  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  6:56  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  7:18  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  8:18  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  9:29  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+
+/mnt/datos/Proyectos/Postry/audit/v2/tests/helpers.mjs
+  15:9   warning  Generic Object Injection Sink  security/detect-object-injection
+  15:33  warning  Generic Object Injection Sink  security/detect-object-injection
+
+/mnt/datos/Proyectos/Postry/audit/v2/tests/resilience.audit.mjs
+   23:5   warning  Generic Object Injection Sink                                                  security/detect-object-injection
+   23:23  warning  Generic Object Injection Sink                                                  security/detect-object-injection
+   51:5   warning  Generic Object Injection Sink                                                  security/detect-object-injection
+   51:25  warning  Generic Object Injection Sink                                                  security/detect-object-injection
+  106:16  warning  Found readdirSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  106:54  warning  Found statSync from package "node:fs" with non literal argument at index 0     security/detect-non-literal-fs-filename
+
+/mnt/datos/Proyectos/Postry/audit/v3/evidence/mutate.mjs
+  57:20  warning  Found readFileSync from package "node:fs" with non literal argument at index 0   security/detect-non-literal-fs-filename
+  60:3   warning  Found writeFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  62:3   warning  Found writeFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+/mnt/datos/Proyectos/Postry/audit/v3/tests/access.audit.mjs
+  148:34  warning  Found non-literal argument to RegExp Constructor                                 security/detect-non-literal-regexp
+  220:23  warning  Found stat from package "node:fs/promises" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  222:23  warning  Found stat from package "node:fs/promises" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+/mnt/datos/Proyectos/Postry/audit/v3/tests/delivery.audit.mjs
+  43:68  warning  Generic Object Injection Sink  security/detect-object-injection
+
+/mnt/datos/Proyectos/Postry/audit/v3/tests/gaps.audit.mjs
+  68:9   warning  Found mkdir from package "node:fs/promises" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  69:3   warning  Found writeFileSync from package "node:fs" with non literal argument at index 0   security/detect-non-literal-fs-filename
+  75:14  warning  Found readFileSync from package "node:fs" with non literal argument at index 0    security/detect-non-literal-fs-filename
+
+/mnt/datos/Proyectos/Postry/audit/v3/tests/transport.audit.mjs
+  35:30  warning  Generic Object Injection Sink  security/detect-object-injection
+
+/mnt/datos/Proyectos/Postry/audit/v5/evidence/mutate.mjs
+  68:20  warning  Found readFileSync from package "node:fs" with non literal argument at index 0   security/detect-non-literal-fs-filename
+  71:3   warning  Found writeFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  73:3   warning  Found writeFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+/mnt/datos/Proyectos/Postry/audit/v5/evidence/regex-timing.mjs
+   8:16  warning  Found readFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  11:10  warning  Found non-literal argument to RegExp Constructor                                security/detect-non-literal-regexp
+
+/mnt/datos/Proyectos/Postry/audit/v5/evidence/upgrade-history.mjs
+  61:8  warning  Found existsSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+/mnt/datos/Proyectos/Postry/audit/v5/tests/architecture.audit.mjs
+   6:24  warning  Found readFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  17:19  warning  Found readdirSync from package "node:fs" with non literal argument at index 0   security/detect-non-literal-fs-filename
+  26:24  warning  Found readdirSync from package "node:fs" with non literal argument at index 0   security/detect-non-literal-fs-filename
+  43:47  warning  Generic Object Injection Sink                                                   security/detect-object-injection
+  63:24  warning  Found non-literal argument to RegExp Constructor                                security/detect-non-literal-regexp
+
+/mnt/datos/Proyectos/Postry/audit/v5/tests/contract.audit.mjs
+  43:108  warning  Function Call Object Injection Sink  security/detect-object-injection
+
+/mnt/datos/Proyectos/Postry/scripts/license-audit.js
+  26:17  warning  Found readdirSync from package "node:fs" with non literal argument at index 0   security/detect-non-literal-fs-filename
+  42:40  warning  Found readFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  46:7   warning  Found existsSync from package "node:fs" with non literal argument at index 0    security/detect-non-literal-fs-filename
+  47:20  warning  Found readFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  48:34  warning  Unsafe Regular Expression                                                       security/detect-unsafe-regex
+  53:28  warning  Found readdirSync from package "node:fs" with non literal argument at index 0   security/detect-non-literal-fs-filename
+  55:29  warning  Found readFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  65:7   warning  Found existsSync from package "node:fs" with non literal argument at index 0    security/detect-non-literal-fs-filename
+  66:33  warning  Found readFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+/mnt/datos/Proyectos/Postry/scripts/syntax-check.js
+  7:22  warning  Found readdirSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+/mnt/datos/Proyectos/Postry/src/dkim.js
+  34:9  warning  Generic Object Injection Sink  security/detect-object-injection
+  98:5  warning  Generic Object Injection Sink  security/detect-object-injection
+
+/mnt/datos/Proyectos/Postry/src/domain-auth.js
+   99:30  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+  124:45  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+
+/mnt/datos/Proyectos/Postry/src/domain-diagnostics.js
+  10:94  warning  Unsafe Regular Expression                   security/detect-unsafe-regex
+  29:66  warning  Unsafe Regular Expression                   security/detect-unsafe-regex
+  65:22  warning  Variable Assigned to Object Injection Sink  security/detect-object-injection
+
+/mnt/datos/Proyectos/Postry/src/domain-verification.js
+  10:72  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+
+/mnt/datos/Proyectos/Postry/src/dsn.js
+  12:44  warning  Unsafe Regular Expression  security/detect-unsafe-regex
+
+/mnt/datos/Proyectos/Postry/src/http-api.js
+   71:36  warning  Generic Object Injection Sink                                                   security/detect-object-injection
+  112:29  warning  Found readFileSync from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+/mnt/datos/Proyectos/Postry/src/index.js
+    23:29  warning  Found createReadStream from package "node:fs" with non literal argument at index 0  security/detect-non-literal-fs-filename
+    41:5   warning  Found mkdirSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+    46:17  warning  Found existsSync from package "node:fs" with non literal argument at index 0        security/detect-non-literal-fs-filename
+    46:35  warning  Found chmodSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+    58:10  warning  Found existsSync from package "node:fs" with non literal argument at index 0        security/detect-non-literal-fs-filename
+    61:55  warning  Found existsSync from package "node:fs" with non literal argument at index 0        security/detect-non-literal-fs-filename
+    67:5   warning  Found mkdirSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+    69:11  warning  Found chmodSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+   249:18  warning  Generic Object Injection Sink                                                       security/detect-object-injection
+   356:69  warning  Function Call Object Injection Sink                                                 security/detect-object-injection
+   360:57  warning  Function Call Object Injection Sink                                                 security/detect-object-injection
+   361:47  warning  Function Call Object Injection Sink                                                 security/detect-object-injection
+   538:11  warning  Potential timing attack, right side: true                                           security/detect-possible-timing-attacks
+   612:9   warning  Potential timing attack, right side: true                                           security/detect-possible-timing-attacks
+  1135:9   warning  Found existsSync from package "node:fs" with non literal argument at index 0        security/detect-non-literal-fs-filename
+  1136:5   warning  Found mkdirSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+  1142:7   warning  Found chmodSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+  1143:7   warning  Found linkSync from package "node:fs" with non literal argument at index 0,1        security/detect-non-literal-fs-filename
+  1145:11  warning  Found existsSync from package "node:fs" with non literal argument at index 0        security/detect-non-literal-fs-filename
+  1145:32  warning  Found unlinkSync from package "node:fs" with non literal argument at index 0        security/detect-non-literal-fs-filename
+  1146:7   warning  Found rmdirSync from package "node:fs" with non literal argument at index 0         security/detect-non-literal-fs-filename
+  1148:73  warning  Found statSync from package "node:fs" with non literal argument at index 0          security/detect-non-literal-fs-filename
+
+/mnt/datos/Proyectos/Postry/src/postgres-store.js
+  150:18  warning  Generic Object Injection Sink              security/detect-object-injection
+  230:75  warning  Function Call Object Injection Sink        security/detect-object-injection
+  234:57  warning  Function Call Object Injection Sink        security/detect-object-injection
+  235:47  warning  Function Call Object Injection Sink        security/detect-object-injection
+  704:11  warning  Potential timing attack, right side: true  security/detect-possible-timing-attacks
+
+/mnt/datos/Proyectos/Postry/src/provider-adapters.js
+   8:52  warning  Generic Object Injection Sink  security/detect-object-injection
+  12:16  warning  Generic Object Injection Sink  security/detect-object-injection
+
+/mnt/datos/Proyectos/Postry/src/rules.js
+  71:115  warning  Generic Object Injection Sink  security/detect-object-injection
+  73:69   warning  Generic Object Injection Sink  security/detect-object-injection
+
+/mnt/datos/Proyectos/Postry/src/vault.js
+  38:54  warning  Function Call Object Injection Sink  security/detect-object-injection
+
+/mnt/datos/Proyectos/Postry/test/postry.test.js
+  208:65  warning  Found readFile from package "node:fs/promises" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  416:24  warning  Found readFile from package "node:fs/promises" with non literal argument at index 0  security/detect-non-literal-fs-filename
+  417:25  warning  Found readFile from package "node:fs/promises" with non literal argument at index 0  security/detect-non-literal-fs-filename
+
+✖ 96 problems (0 errors, 96 warnings)
+
+
+> postry@0.1.0 licenses:check
+> node scripts/license-audit.js --check
+
+License audit passed for 144 locked packages; notices match package-lock.json.

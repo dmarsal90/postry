@@ -1,0 +1,80 @@
+TAP version 13
+# (node:13) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: V2-002 DKIM body canonicalization is linear (100 kB of spaces)
+not ok 1 - V2-002 DKIM body canonicalization is linear (100 kB of spaces)
+  ---
+  duration_ms: 7092.367042
+  type: 'test'
+  location: '/w/audit/v2/tests/protocol.audit.mjs:20:1'
+  failureType: 'testCodeFailure'
+  error: '7091 ms of synchronous CPU for a 100 kB body'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v2/tests/protocol.audit.mjs:22:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: V2-005 DKIM verifies a valid simple/simple signature
+not ok 2 - V2-005 DKIM verifies a valid simple/simple signature
+  ---
+  duration_ms: 3.102745
+  type: 'test'
+  location: '/w/audit/v2/tests/protocol.audit.mjs:53:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"status":"fail","reason":"body_hash_mismatch","domain":"a.test","selector":"s"}
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v2/tests/protocol.audit.mjs:59:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: V2-005 DKIM accepts whitespace around the colons of h=
+not ok 3 - V2-005 DKIM accepts whitespace around the colons of h=
+  ---
+  duration_ms: 1.18574
+  type: 'test'
+  location: '/w/audit/v2/tests/protocol.audit.mjs:62:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"status":"fail","reason":"unsupported_signature","domain":"a.test","selector":"s"}
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/v2/tests/protocol.audit.mjs:67:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: V2-016 DKIM verifies a signature produced by another implementation
+ok 4 - V2-016 DKIM verifies a signature produced by another implementation
+  ---
+  duration_ms: 30.006612
+  type: 'test'
+  ...
+1..4
+# tests 4
+# suites 0
+# pass 1
+# fail 3
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7547.749402

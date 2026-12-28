@@ -1,0 +1,821 @@
+v22.24.0
+TAP version 13
+# (node:15) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: POSTRY-001 SPF honours ip4 CIDR prefixes
+not ok 1 - POSTRY-001 SPF honours ip4 CIDR prefixes
+  ---
+  duration_ms: 4.415443
+  type: 'test'
+  location: '/w/audit/tests/domain-auth.audit.mjs:9:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"result":"fail","domain":"x.test","dnsLookups":1}
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/domain-auth.audit.mjs:11:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: POSTRY-002 DMARC does not align unrelated domains under a public suffix
+not ok 2 - POSTRY-002 DMARC does not align unrelated domains under a public suffix
+  ---
+  duration_ms: 0.880225
+  type: 'test'
+  location: '/w/audit/tests/domain-auth.audit.mjs:14:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"result":"pass","policy":"reject","aligned":true,"spfAligned":true,"dkimAligned":false,"recordDomain":"victim.co.uk"}
+    
+    'pass' !== 'fail'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'fail'
+  actual: 'pass'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/domain-auth.audit.mjs:17:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-010 DMARC applies sp= to subdomains
+not ok 3 - POSTRY-010 DMARC applies sp= to subdomains
+  ---
+  duration_ms: 0.477583
+  type: 'test'
+  location: '/w/audit/tests/domain-auth.audit.mjs:20:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"result":"fail","policy":"none","aligned":false,"spfAligned":false,"dkimAligned":false,"recordDomain":"victim.test"}
+    
+    'none' !== 'reject'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'reject'
+  actual: 'none'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/domain-auth.audit.mjs:23:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-011 SPF with no matching mechanism is neutral, not permerror
+not ok 4 - POSTRY-011 SPF with no matching mechanism is neutral, not permerror
+  ---
+  duration_ms: 0.569845
+  type: 'test'
+  location: '/w/audit/tests/domain-auth.audit.mjs:26:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"result":"permerror","domain":"x.test","dnsLookups":1}
+    + actual - expected
+    
+    + 'permerror'
+    - 'neutral'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'neutral'
+  actual: 'permerror'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/domain-auth.audit.mjs:28:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-011 SPF matches IPv4-mapped client addresses against ip4
+not ok 5 - POSTRY-011 SPF matches IPv4-mapped client addresses against ip4
+  ---
+  duration_ms: 5.130838
+  type: 'test'
+  location: '/w/audit/tests/domain-auth.audit.mjs:31:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"result":"fail","domain":"x.test","dnsLookups":1}
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/domain-auth.audit.mjs:33:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-012 DKIM rejects a signature that does not cover From
+not ok 6 - POSTRY-012 DKIM rejects a signature that does not cover From
+  ---
+  duration_ms: 4.586766
+  type: 'test'
+  location: '/w/audit/tests/domain-auth.audit.mjs:52:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"status":"pass","reason":null,"domain":"x.test","selector":"s"}
+    
+    'pass' !== 'fail'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'fail'
+  actual: 'pass'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/domain-auth.audit.mjs:55:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-013 DKIM accepts oversigned (absent) headers as RFC 6376 requires
+not ok 7 - POSTRY-013 DKIM accepts oversigned (absent) headers as RFC 6376 requires
+  ---
+  duration_ms: 1.992815
+  type: 'test'
+  location: '/w/audit/tests/domain-auth.audit.mjs:58:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"status":"fail","reason":"invalid_key_or_signature","domain":"x.test","selector":"s"}
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/domain-auth.audit.mjs:61:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-014 DKIM verifies 8-bit non-UTF-8 bodies on the original bytes
+not ok 8 - POSTRY-014 DKIM verifies 8-bit non-UTF-8 bodies on the original bytes
+  ---
+  duration_ms: 2563.837338
+  type: 'test'
+  location: '/w/audit/tests/domain-auth.audit.mjs:64:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"status":"fail","reason":"body_hash_mismatch","domain":"x.test","selector":"s"}
+    
+    'fail' !== 'pass'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'pass'
+  actual: 'fail'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/domain-auth.audit.mjs:77:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-003 control: a plain spoofed From is rejected
+ok 9 - POSTRY-003 control: a plain spoofed From is rejected
+  ---
+  duration_ms: 2517.727483
+  type: 'test'
+  ...
+# Subtest: POSTRY-003 a second From address cannot bypass DMARC reject
+not ok 10 - POSTRY-003 a second From address cannot bypass DMARC reject
+  ---
+  duration_ms: 2520.413019
+  type: 'test'
+  location: '/w/audit/tests/domain-auth.audit.mjs:94:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    stored: {"spf":{"result":"none","domain":"attacker.test","dnsLookups":1},"dkim":[{"status":"none"}],"dmarc":{"result":"none","policy":"none","aligned":false}}
+    220 localhost ESMTP
+    250-localhost Nice to meet you, [127.0.0.1]
+    250-PIPELINING
+    250-8BITMIME
+    250-SMTPUTF8
+    250 SIZE 1048576
+    250 Accepted
+    250 Accepted
+    354 End data with <CR><LF>.<CR><LF>
+    250 Message stored locally
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/domain-auth.audit.mjs:97:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-003 a duplicate From header cannot bypass DMARC reject
+ok 11 - POSTRY-003 a duplicate From header cannot bypass DMARC reject
+  ---
+  duration_ms: 2520.546715
+  type: 'test'
+  ...
+# Subtest: control: bare-LF dot sequences do not smuggle a second message
+ok 12 - control: bare-LF dot sequences do not smuggle a second message
+  ---
+  duration_ms: 10079.372609
+  type: 'test'
+  ...
+# Subtest: control: the signer and verifier round-trip
+ok 13 - control: the signer and verifier round-trip
+  ---
+  duration_ms: 2.286784
+  type: 'test'
+  ...
+# (node:27) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: POSTRY-004 another tenant cannot break delivery to an alias
+not ok 14 - POSTRY-004 another tenant cannot break delivery to an alias
+  ---
+  duration_ms: 18.577619
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:13:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected exception.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    statusCode: 409
+  operator: 'throws'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:18:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: POSTRY-004 impact: the victim alias still accepts RCPT afterwards
+not ok 15 - POSTRY-004 impact: the victim alias still accepts RCPT afterwards
+  ---
+  duration_ms: 738.563248
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:21:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    220 localhost ESMTP
+    250-localhost Nice to meet you, [127.0.0.1]
+    250-PIPELINING
+    250-8BITMIME
+    250-SMTPUTF8
+    250 SIZE 1048576
+    250 Accepted
+    550 recipient not accepted
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    220 localhost ESMTP
+    250-localhost Nice to meet you, [127.0.0.1]
+    250-PIPELINING
+    250-8BITMIME
+    250-SMTPUTF8
+    250 SIZE 1048576
+    250 Accepted
+    550 recipient not accepted
+    
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:28:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-005 a tenant cannot send as a domain it has not proven
+not ok 16 - POSTRY-005 a tenant cannot send as a domain it has not proven
+  ---
+  duration_ms: 6.920415
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:31:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected exception.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  operator: 'throws'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:34:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-006 graceful close during delivery does not redeliver after restart
+not ok 17 - POSTRY-006 graceful close during delivery does not redeliver after restart
+  ---
+  duration_ms: 619.397264
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:37:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    job=processing sent=1 workerError={"code":"worker_error"}
+    + actual - expected
+    
+    + 'processing'
+    - 'completed_remote_delivery'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'completed_remote_delivery'
+  actual: 'processing'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:49:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-007 a delivery slower than its lease is not sent twice
+not ok 18 - POSTRY-007 a delivery slower than its lease is not sent twice
+  ---
+  duration_ms: 766.764552
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:52:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:59:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-020 100 recipients and a long subject stay within 998-octet lines
+not ok 19 - POSTRY-020 100 recipients and a long subject stay within 998-octet lines
+  ---
+  duration_ms: 1.713795
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:62:1'
+  failureType: 'testCodeFailure'
+  error: 'longest line = 2692'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:66:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-020 non-ASCII addresses are not encoded-word mangled
+not ok 20 - POSTRY-020 non-ASCII addresses are not encoded-word mangled
+  ---
+  duration_ms: 2.315768
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:69:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input was expected to not match the regular expression /^From: =\?UTF-8/m. Input:
+    
+    'From: =?UTF-8?B?am9zw6lAYS50ZXN0?=\r\n' +
+      'To: r@b.test\r\n' +
+      'Subject: s\r\n' +
+      'Date: Sat, 26 Dec 2026 15:27:24 GMT\r\n' +
+      'Message-ID: <aabab5d1-79b0-45b2-bd80-4be461d5f485@postry.local>\r\n' +
+      'X-Postry-Message-ID: aabab5d1-79b0-45b2-bd80-4be461d5f485\r\n' +
+      'MIME-Version: 1.0\r\n' +
+      'Content-Type: text/plain; charset=utf-8\r\n' +
+      'Content-Transfer-Encoding: base64\r\n' +
+      '\r\n' +
+      'dA==\r\n'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    From: =?UTF-8?B?am9zw6lAYS50ZXN0?=
+    To: r@b.test
+    Subject: s
+    Date: Sat, 26 Dec 2026 15:27:24 GMT
+    Message-ID: <aabab5d1-79b0-45b2-bd80-4be461d5f485@postry.local>
+    X-Postry-Message-ID: aabab5d1-79b0-45b2-bd80-4be461d5f485
+    MIME-Version: 1.0
+    Content-Type: text/plain; charset=utf-8
+    Content-Transfer-Encoding: base64
+    
+    dA==
+    
+  operator: 'doesNotMatch'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:71:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-021 a DSN with a folded Content-Type is recognised
+not ok 21 - POSTRY-021 a DSN with a folded Content-Type is recognised
+  ---
+  duration_ms: 10.098948
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:74:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The expression evaluated to a falsy value:
+    
+      assert.ok(parseDeliveryStatusReport(report))
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: ~
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:77:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-018 an SMTP peer cannot grow the client buffer without bound
+not ok 22 - POSTRY-018 an SMTP peer cannot grow the client buffer without bound
+  ---
+  duration_ms: 6634.994209
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:80:1'
+  failureType: 'testCodeFailure'
+  error: 'client accepted 24 MiB without a line terminator (ETIMEDOUT)'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:92:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-022 template rendering bounds its output
+not ok 23 - POSTRY-022 template rendering bounds its output
+  ---
+  duration_ms: 118.672217
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:95:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected exception.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    statusCode: 413
+  operator: 'throws'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:98:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-023 inbound RCPT per transaction is capped
+not ok 24 - POSTRY-023 inbound RCPT per transaction is capped
+  ---
+  duration_ms: 248.863142
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:101:1'
+  failureType: 'testCodeFailure'
+  error: 'accepted 150; stored 150 copies'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:108:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-024 the worker drains a backlog faster than one job per poll interval
+not ok 25 - POSTRY-024 the worker drains a backlog faster than one job per poll interval
+  ---
+  duration_ms: 1014.516794
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:111:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"completed_local_capture":4,"queued":16}
+    
+    4 !== 20
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 20
+  actual: 4
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:116:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-025 queue and listing queries use indexes
+not ok 26 - POSTRY-025 queue and listing queries use indexes
+  ---
+  duration_ms: 6.661928
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:119:1'
+  failureType: 'testCodeFailure'
+  error: 'SCAN jobs | USE TEMP B-TREE FOR ORDER BY || SCAN inbound_messages | USE TEMP B-TREE FOR ORDER BY'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: 'SCAN jobs | USE TEMP B-TREE FOR ORDER BY || SCAN inbound_messages | USE TEMP B-TREE FOR ORDER BY'
+  operator: 'doesNotMatch'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:124:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-030 the documented README quick start runs
+not ok 27 - POSTRY-030 the documented README quick start runs
+  ---
+  duration_ms: 6.126237
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:127:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Got unwanted exception.
+    Actual message: "tenant not found"
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  actual:
+  error: 'tenant not found'
+  stack: |-
+    Postry.createProject (file:///w/src/index.js:206:97)
+    file:///w/audit/tests/engine.audit.mjs:129:34
+    getActual (node:assert:609:5)
+    Function.doesNotThrow (node:assert:777:32)
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:129:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  operator: 'doesNotThrow'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:129:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-031 OpenAPI Event shape matches the response
+not ok 28 - POSTRY-031 OpenAPI Event shape matches the response
+  ---
+  duration_ms: 7.497036
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:132:1'
+  failureType: 'testCodeFailure'
+  error: 'keys=id,type,payload,status,attempts,createdAt,deliveredAt'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:137:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-040 malformed percent-encoding is a 400, not a 500
+not ok 29 - POSTRY-040 malformed percent-encoding is a 400, not a 500
+  ---
+  duration_ms: 29.855721
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:140:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    500 !== 400
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 400
+  actual: 500
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:144:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# (node:39) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: POSTRY-004 PostgreSQL: another tenant cannot alias an existing mailbox address
+not ok 30 - POSTRY-004 PostgreSQL: another tenant cannot alias an existing mailbox address
+  ---
+  duration_ms: 125.832545
+  type: 'test'
+  location: '/w/audit/tests/postgres.audit.mjs:36:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected rejection: alias over a foreign mailbox was accepted'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  operator: 'rejects'
+  stack: |-
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async TestContext.<anonymous> (file:///w/audit/tests/postgres.audit.mjs:43:3)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: POSTRY-008 PostgreSQL pool survives a dropped idle connection
+not ok 31 - POSTRY-008 PostgreSQL pool survives a dropped idle connection
+  ---
+  duration_ms: 305.974077
+  type: 'test'
+  location: '/w/audit/tests/postgres.audit.mjs:46:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    node:events:497
+          throw er; // Unhandled 'error' event
+          ^
+    
+    error: terminating connection due to administrator command
+        at parseErrorMessage (/w/node_modules/pg-protocol/dist/parser.js:306:11)
+        at Parser.handlePacket (/w/node_modules/pg-protocol/dist/parser.js:143:27)
+        at Parser.parse (/w/node_modules/pg-protocol/dist/parser.js:37:38)
+        at Socket.<anonymous> (/w/node_modules/pg-protocol/dist/index.js:12:42)
+        at Socket.emit (node:events:519:28)
+        at addChunk (node:internal/streams/readable:561:12)
+        at readableAddChunkPushByteMode (node:internal/streams/readable:512:3)
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    parseErrorMessage (/w/node_modules/pg-protocol/dist/parser.js:306:11)
+    Parser.handlePacket (/w/node_modules/pg-protocol/dist/parser.js:143:27)
+    Parser.parse (/w/node_modules/pg-protocol/dist/parser.js:37:38)
+    Socket.<anonymous> (/w/node_modules/pg-protocol/dist/index.js:12:42)
+    Socket.emit (node:events:519:28)
+    addChunk (node:internal/streams/readable:561:12)
+    readableAddChunkPushByteMode (node:internal/streams/readable:512:3)
+    TestContext.<anonymous> (file:///w/audit/tests/postgres.audit.mjs:54:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: POSTRY-009 PostgreSQL API survives a malformed request target
+not ok 32 - POSTRY-009 PostgreSQL API survives a malformed request target
+  ---
+  duration_ms: 333.668103
+  type: 'test'
+  location: '/w/audit/tests/postgres.audit.mjs:57:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    node:internal/url:818
+          href = bindingUrl.parse(input, base, true);
+                            ^
+    
+    TypeError: Invalid URL
+        at new URL (node:internal/url:818:25)
+        at Server.<anonymous> (file:///w/src/postgres-store.js:679:19)
+        at Server.emit (node:events:519:28)
+        at parserOnIncoming (node:_http_server:1199:12)
+        at HTTPParser.parserOnHeadersComplete (node:_http_common:125:17) {
+      code: 'ERR_INVALID_URL',
+      input: '//[',
+      base: 'http://127.0.0.1'
+    }
+    
+    Node.js v22.24.0
+    
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    new URL (node:internal/url:818:25)
+    Server.<anonymous> (file:///w/src/postgres-store.js:679:19)
+    Server.emit (node:events:519:28)
+    parserOnIncoming (node:_http_server:1199:12)
+    HTTPParser.parserOnHeadersComplete (node:_http_common:125:17) {
+    TestContext.<anonymous> (file:///w/audit/tests/postgres.audit.mjs:66:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-015 PostgreSQL inbound multi-recipient storage is atomic
+not ok 33 - POSTRY-015 PostgreSQL inbound multi-recipient storage is atomic
+  ---
+  duration_ms: 3062.893258
+  type: 'test'
+  location: '/w/audit/tests/postgres.audit.mjs:69:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    partial commit: the retry will duplicate
+    
+    1 !== 0
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 0
+  actual: 1
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/postgres.audit.mjs:80:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-016 PostgreSQL: a 550 on every recipient ends as bounced without retries
+not ok 34 - POSTRY-016 PostgreSQL: a 550 on every recipient ends as bounced without retries
+  ---
+  duration_ms: 55.292091
+  type: 'test'
+  location: '/w/audit/tests/postgres.audit.mjs:83:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    status after permanent rejection: queued (4ebe9f7f-82c5-425f-851c-049fd4d01b53)
+    + actual - expected
+    
+    + 'queued'
+    - 'bounced'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'bounced'
+  actual: 'queued'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/postgres.audit.mjs:89:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-017 PostgreSQL: concurrent sendDraft sends once
+not ok 35 - POSTRY-017 PostgreSQL: concurrent sendDraft sends once
+  ---
+  duration_ms: 92.240253
+  type: 'test'
+  location: '/w/audit/tests/postgres.audit.mjs:92:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    5 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 5
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/postgres.audit.mjs:97:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: control: PostgreSQL cross-tenant reads are refused
+ok 36 - control: PostgreSQL cross-tenant reads are refused
+  ---
+  duration_ms: 41.564614
+  type: 'test'
+  ...
+1..36
+# tests 36
+# suites 0
+# pass 5
+# fail 31
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 35619.528193

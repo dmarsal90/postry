@@ -21,4 +21,6 @@ flowchart LR
   Inbound --> Events[Outbox de eventos y webhooks HMAC]
 ```
 
+El diagrama nombra SQLite; con `PostgresStore` el flujo es el mismo sobre PostgreSQL.
+
 El worker conserva estado por destinatario, reintenta 4xx y registra 5xx como rebotes. El receptor responde 250 después de persistir el MIME. La validación funcional usa dos instancias locales; interoperabilidad pública y entregabilidad real se validan por separado en staging.

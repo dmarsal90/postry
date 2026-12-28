@@ -1,0 +1,13 @@
+exports [["postry","Postry"],["postry/client","PostryClient"],["postry/dkim","createDkimSigner,verifyDkim"],["postry/providers","assertProviderAdapter,providerAdapterContracts"],["postry/postgres-queue","PostgresQueue"],["postry/postgres-store","PostgresStore"],["postry/s3-object-store","S3ObjectStore"]]
+(Use `node --trace-warnings ...` to show where the warning was created)
+version postry 0.1.0
+(Use `node --trace-warnings ...` to show where the warning was created)
+doctor {"node":"v22.22.2","sqlite":"node:sqlite","supported":true}
+(Use `node --trace-warnings ...` to show where the warning was created)
+init mailbox inbox@local.test
+(Use `node --trace-warnings ...` to show where the warning was created)
+Postry sqlite API listening at http://127.0.0.1:3311
+Postry local SMTP receiver listening at 127.0.0.1:2611
+outbound status captured_local | mailbox messages after capture: 0
+smtp send accepted_by_smtp | mailbox messages: 1
+synchronous {"synchronous":2} {"journal_mode":"wal"}

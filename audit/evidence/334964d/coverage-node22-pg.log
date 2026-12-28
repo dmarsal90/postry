@@ -1,0 +1,189 @@
+TAP version 13
+# (node:13) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: PostgreSQL queue claims jobs across independent workers and enforces scope and leases
+ok 1 - PostgreSQL queue claims jobs across independent workers and enforces scope and leases
+  ---
+  duration_ms: 372.522429
+  type: 'test'
+  ...
+# Subtest: PostgreSQL store persists scoped messages and atomically enqueues durable work
+ok 2 - PostgreSQL store persists scoped messages and atomically enqueues durable work
+  ---
+  duration_ms: 242.745582
+  type: 'test'
+  ...
+# Subtest: PostgreSQL store delivers queued mail through a local Postry SMTP receiver
+ok 3 - PostgreSQL store delivers queued mail through a local Postry SMTP receiver
+  ---
+  duration_ms: 254.082437
+  type: 'test'
+  ...
+# Subtest: PostgreSQL SMTP receiver persists mail and rejects unknown recipients
+ok 4 - PostgreSQL SMTP receiver persists mail and rejects unknown recipients
+  ---
+  duration_ms: 263.073205
+  type: 'test'
+  ...
+# Subtest: PostgresStore.close stops an API listener it owns
+ok 5 - PostgresStore.close stops an API listener it owns
+  ---
+  duration_ms: 6.677652
+  type: 'test'
+  ...
+# (node:14) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: domain diagnostics report MX, SPF and DMARC from injected DNS results
+ok 6 - domain diagnostics report MX, SPF and DMARC from injected DNS results
+  ---
+  duration_ms: 6.387176
+  type: 'test'
+  ...
+# Subtest: domain diagnostics distinguish missing and temporary DNS errors
+ok 7 - domain diagnostics distinguish missing and temporary DNS errors
+  ---
+  duration_ms: 1.626075
+  type: 'test'
+  ...
+# Subtest: domain diagnostics reject invalid DNS names before lookup
+ok 8 - domain diagnostics reject invalid DNS names before lookup
+  ---
+  duration_ms: 1.59772
+  type: 'test'
+  ...
+# Subtest: creates tenant, project and key; key secret is not stored in the database
+ok 9 - creates tenant, project and key; key secret is not stored in the database
+  ---
+  duration_ms: 24.13914
+  type: 'test'
+  ...
+# Subtest: migrates the original completed-job schema without losing data
+ok 10 - migrates the original completed-job schema without losing data
+  ---
+  duration_ms: 10.792568
+  type: 'test'
+  ...
+# Subtest: durable queue survives restart and captures idempotently
+ok 11 - durable queue survives restart and captures idempotently
+  ---
+  duration_ms: 13.056796
+  type: 'test'
+  ...
+# Subtest: SQLite backup restores a consistent snapshot with a matching checksum
+ok 12 - SQLite backup restores a consistent snapshot with a matching checksum
+  ---
+  duration_ms: 32.325951
+  type: 'test'
+  ...
+# Subtest: rejects a revoked key and rejects a key scoped to another project
+ok 13 - rejects a revoked key and rejects a key scoped to another project
+  ---
+  duration_ms: 7.393538
+  type: 'test'
+  ...
+# Subtest: validates message header injection and payload size
+ok 14 - validates message header injection and payload size
+  ---
+  duration_ms: 14.260043
+  type: 'test'
+  ...
+# Subtest: rejects deterministic header injection corpus without persisting messages
+ok 15 - rejects deterministic header injection corpus without persisting messages
+  ---
+  duration_ms: 13.730637
+  type: 'test'
+  ...
+# Subtest: drafts, templates and provider contracts are scoped to the authenticated project
+ok 16 - drafts, templates and provider contracts are scoped to the authenticated project
+  ---
+  duration_ms: 12.124466
+  type: 'test'
+  ...
+# Subtest: loopback API exposes scoped mailbox, queue and message flows
+ok 17 - loopback API exposes scoped mailbox, queue and message flows
+  ---
+  duration_ms: 125.884029
+  type: 'test'
+  ...
+# Subtest: expired queue lease is reclaimed and stale worker cannot complete it
+ok 18 - expired queue lease is reclaimed and stale worker cannot complete it
+  ---
+  duration_ms: 16.012185
+  type: 'test'
+  ...
+# Subtest: background worker drains the persistent queue
+ok 19 - background worker drains the persistent queue
+  ---
+  duration_ms: 8.819794
+  type: 'test'
+  ...
+# Subtest: queue backpressure and bounded retry exhaustion are visible
+ok 20 - queue backpressure and bounded retry exhaustion are visible
+  ---
+  duration_ms: 8.814137
+  type: 'test'
+  ...
+# Subtest: loopback SMTP receiver rejects relay and durably stores accepted MIME before 250
+ok 21 - loopback SMTP receiver rejects relay and durably stores accepted MIME before 250
+  ---
+  duration_ms: 460.390502
+  type: 'test'
+  ...
+# Subtest: independent Postry instances deliver through STARTTLS and persist acceptance
+ok 22 - independent Postry instances deliver through STARTTLS and persist acceptance # SKIP OpenSSL is required to create the ephemeral STARTTLS certificate
+  ---
+  duration_ms: 4.812226
+  type: 'test'
+  ...
+# Subtest: inbound delivery stays isolated across domains and tenants
+ok 23 - inbound delivery stays isolated across domains and tenants
+  ---
+  duration_ms: 128.151541
+  type: 'test'
+  ...
+# Subtest: public SMTP requires explicit opt-in, TLS material and domain authentication
+ok 24 - public SMTP requires explicit opt-in, TLS material and domain authentication
+  ---
+  duration_ms: 10.033029
+  type: 'test'
+  ...
+# Subtest: S3-compatible object store signs requests and round-trips objects against a loopback fixture
+ok 25 - S3-compatible object store signs requests and round-trips objects against a loopback fixture
+  ---
+  duration_ms: 105.926506
+  type: 'test'
+  ...
+1..25
+# tests 25
+# suites 0
+# pass 24
+# fail 0
+# cancelled 0
+# skipped 1
+# todo 0
+# duration_ms 1660.971035
+# start of coverage report
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# file                     | line % | branch % | funcs % | uncovered lines
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# src                      |        |          |         | 
+#  client.js               | 100.00 |    87.50 |  100.00 | 
+#  dkim.js                 |  11.70 |   100.00 |    0.00 | 4-15 17-21 23-25 27-37 39-44 47-65 68-94
+#  domain-auth.js          |  10.27 |   100.00 |    0.00 | 6-8 12-14 16-28 30-39 41-44 47-116 119-146
+#  domain-diagnostics.js   |  97.18 |    80.39 |  100.00 | 6-7
+#  dsn.js                  |  91.67 |    14.29 |  100.00 | 3
+#  index.js                |  84.73 |    60.33 |   90.83 | 34-35 171-177 280-281 376-377 419-421 438-440 471-473 487-489 500-502 512-514 532-548 558-563 600-615 645-646 679-711 716-744 807-809 864-866 875-877 905-907 924-926 935-937 939 991-992 1003-1004 1008-1010 1040-1046 1069-1071 1077
+#  mime.js                 |  66.67 |    40.00 |  100.00 | 27-42 50
+#  postgres-queue.js       |  76.64 |    50.00 |   90.00 | 6-7 20-37 60-62 70-71
+#  postgres-store.js       |  87.29 |    47.58 |   76.04 | 39-40 57-58 165-168 213-214 301-302 391 477-481 511-514 538-549 555-563 571-576 579-582 610-611 641-642 647-650 675-677 700-701 703-704 706-708 710-711 713-715 717-719 721-724 726-729 731-732 734-735 737-739 749-752
+#  provider-adapters.js    | 100.00 |    75.00 |  100.00 | 
+#  s3-object-store.js      |  97.75 |    76.74 |   85.71 | 45-46
+#  smtp-transport.js       |  74.52 |    57.38 |   79.31 | 91-94 117-118 133-134 136-145 148-152 179-208
+# test                     |        |          |         | 
+#  postgres-queue.test.js  |  99.25 |    73.33 |   55.56 | 141-142
+#  postry.test.js          |  71.79 |    97.40 |   73.86 | 333-477
+#  s3-object-store.test.js | 100.00 |    93.75 |  100.00 | 
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# all files                |  79.77 |    62.02 |   79.49 | 
+# ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+# end of coverage report

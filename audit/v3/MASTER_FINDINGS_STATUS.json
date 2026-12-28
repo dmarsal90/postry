@@ -1,0 +1,546 @@
+{
+  "date": "2026-12-26",
+  "branch": "remediation/v3",
+  "total": 59,
+  "summary": {
+    "FIXED_VERIFIED": 53,
+    "PENDING_EXTERNAL": 2,
+    "ACCEPTED": 1,
+    "PARTIAL": 2,
+    "OUT_OF_SCOPE": 1
+  },
+  "newFindingsFile": "NEW_FINDINGS.json",
+  "findings": [
+    {
+      "id": "POSTRY-001",
+      "severity": "HIGH",
+      "title": "SPF ignora el prefijo CIDR de ip4/ip6",
+      "origin": "V1",
+      "v2ReauditStatus": "FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Corrección previa comprobada de nuevo: pruebas V1/V2 en verde sobre el árbol final (035/036 por inspección de .gitignore y npm pack)."
+    },
+    {
+      "id": "POSTRY-002",
+      "severity": "HIGH",
+      "title": "Alineación DMARC entre dominios no relacionados bajo sufijos públicos",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Corrección previa comprobada de nuevo: pruebas V1/V2 en verde sobre el árbol final (035/036 por inspección de .gitignore y npm pack)."
+    },
+    {
+      "id": "POSTRY-003",
+      "severity": "HIGH",
+      "title": "DMARC p=reject se esquiva con dos direcciones en From",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Corrección previa comprobada de nuevo: pruebas V1/V2 en verde sobre el árbol final (035/036 por inspección de .gitignore y npm pack)."
+    },
+    {
+      "id": "POSTRY-004",
+      "severity": "HIGH",
+      "title": "Otro tenant puede romper la entrega a una dirección ajena",
+      "origin": "V1",
+      "v2ReauditStatus": "FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "La segunda prueba V1-004 (el alias de la víctima sigue recibiendo) pasa. La primera espera 409 y ahora responde 403 por V2-020."
+    },
+    {
+      "id": "POSTRY-005",
+      "severity": "HIGH",
+      "title": "Sin verificación de dominio ni de remitente autorizado",
+      "origin": "V1",
+      "v2ReauditStatus": "FIXED_WITH_REGRESSION",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "V1/V2 y access.audit: dominio verificado obligatorio, revalidación y bypass .test solo en captura."
+    },
+    {
+      "id": "POSTRY-008",
+      "severity": "HIGH",
+      "title": "El proceso muere al caerse una conexión inactiva de PostgreSQL",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "V1/V2 en verde."
+    },
+    {
+      "id": "POSTRY-038",
+      "severity": "HIGH",
+      "title": "No hay licencia de distribución aprobada",
+      "origin": "V1",
+      "v2ReauditStatus": "PENDING_EXTERNAL",
+      "v3Status": "PENDING_EXTERNAL",
+      "evidence": "Licencia sin aprobación legal; el paquete sigue private/UNLICENSED."
+    },
+    {
+      "id": "POSTRY-046",
+      "severity": "HIGH",
+      "title": "Errores temporales se convierten en rebote definitivo en segundos",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Corrección previa; lógica de entrega unificada en src/delivery.js y cubierta por delivery.audit y resilience.audit."
+    },
+    {
+      "id": "POSTRY-009",
+      "severity": "MEDIUM",
+      "title": "Una request-target malformada tumba la API sin autenticación",
+      "origin": "V1",
+      "v2ReauditStatus": "FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Corrección previa comprobada de nuevo: pruebas V1/V2 en verde sobre el árbol final (035/036 por inspección de .gitignore y npm pack)."
+    },
+    {
+      "id": "POSTRY-036",
+      "severity": "MEDIUM",
+      "title": "Sin lista blanca \"files\": npm pack incluye lo que haya en el árbol",
+      "origin": "V1",
+      "v2ReauditStatus": "FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Corrección previa comprobada de nuevo: pruebas V1/V2 en verde sobre el árbol final (035/036 por inspección de .gitignore y npm pack)."
+    },
+    {
+      "id": "POSTRY-037",
+      "severity": "MEDIUM",
+      "title": "El commit auditado no tiene SAST en CI",
+      "origin": "V1",
+      "v2ReauditStatus": "PENDING_EXTERNAL",
+      "v3Status": "PENDING_EXTERNAL",
+      "evidence": "CI/CodeQL nunca ejecutados sobre este contenido (no hay push autorizado)."
+    },
+    {
+      "id": "POSTRY-006",
+      "severity": "MEDIUM",
+      "title": "close() durante un envío provoca reenvío tras reiniciar",
+      "origin": "V1",
+      "v2ReauditStatus": "FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Corrección previa; lógica de entrega unificada en src/delivery.js y cubierta por delivery.audit y resilience.audit."
+    },
+    {
+      "id": "POSTRY-007",
+      "severity": "MEDIUM",
+      "title": "Una entrega más lenta que su lease se envía dos veces",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Corrección previa; lógica de entrega unificada en src/delivery.js y cubierta por delivery.audit y resilience.audit."
+    },
+    {
+      "id": "POSTRY-010",
+      "severity": "MEDIUM",
+      "title": "DMARC ignora sp= (y pct=)",
+      "origin": "V1",
+      "v2ReauditStatus": "FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Corrección previa comprobada de nuevo: pruebas V1/V2 en verde sobre el árbol final (035/036 por inspección de .gitignore y npm pack)."
+    },
+    {
+      "id": "POSTRY-011",
+      "severity": "MEDIUM",
+      "title": "Resultados SPF no conformes",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "V1/V2 en verde; DKIM comprobado además contra mailauth."
+    },
+    {
+      "id": "POSTRY-013",
+      "severity": "MEDIUM",
+      "title": "DKIM falla con oversigning y con canonicalización distinta de relaxed/relaxed",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "DKIM corregido en V3 (dkim.audit contra mailauth y Nodemailer). Las pruebas V1 originales fallan porque firman DKIM-Signature con CRLF final, que mailauth también rechaza: ver corrected.audit."
+    },
+    {
+      "id": "POSTRY-014",
+      "severity": "MEDIUM",
+      "title": "El cuerpo se convierte a UTF-8 antes de verificar DKIM",
+      "origin": "V1",
+      "v2ReauditStatus": "FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "DKIM corregido en V3 (dkim.audit contra mailauth y Nodemailer). Las pruebas V1 originales fallan porque firman DKIM-Signature con CRLF final, que mailauth también rechaza: ver corrected.audit."
+    },
+    {
+      "id": "POSTRY-015",
+      "severity": "MEDIUM",
+      "title": "Recepción multi-destinatario no atómica",
+      "origin": "V1",
+      "v2ReauditStatus": "FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Corrección previa comprobada de nuevo: pruebas V1/V2 en verde sobre el árbol final (035/036 por inspección de .gitignore y npm pack)."
+    },
+    {
+      "id": "POSTRY-016",
+      "severity": "MEDIUM",
+      "title": "Rechazo permanente 5xx se reintenta y acaba como failed",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "partial_bounce y rebote permanente en ambos backends (delivery.audit)."
+    },
+    {
+      "id": "POSTRY-017",
+      "severity": "MEDIUM",
+      "title": "sendDraft concurrente envía varias veces",
+      "origin": "V1",
+      "v2ReauditStatus": "FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "V1/V2 en verde."
+    },
+    {
+      "id": "POSTRY-018",
+      "severity": "MEDIUM",
+      "title": "Buffer sin límite ante respuestas del peer",
+      "origin": "V1",
+      "v2ReauditStatus": "FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Corrección previa comprobada de nuevo: pruebas V1/V2 en verde sobre el árbol final (035/036 por inspección de .gitignore y npm pack)."
+    },
+    {
+      "id": "POSTRY-019",
+      "severity": "MEDIUM",
+      "title": "Entrega directa sin filtro de destinos internos",
+      "origin": "V1",
+      "v2ReauditStatus": "NOT_FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Lista de bloqueo completada, IP fijada, sin puerta trasera de loopback (transport.audit)."
+    },
+    {
+      "id": "POSTRY-020",
+      "severity": "MEDIUM",
+      "title": "Cabeceras salientes no conformes",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "V1/V2 en verde; DKIM comprobado además contra mailauth."
+    },
+    {
+      "id": "POSTRY-021",
+      "severity": "MEDIUM",
+      "title": "Rebotes asíncronos ignorados o falsificables",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "DSN autenticado con token HMAC por mensaje en ambos backends (delivery.audit, gaps.audit). PostgreSQL ignoraba los DSN hasta V3-022."
+    },
+    {
+      "id": "POSTRY-022",
+      "severity": "MEDIUM",
+      "title": "Amplificación de memoria al renderizar plantillas",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Corrección previa comprobada de nuevo: pruebas V1/V2 en verde sobre el árbol final (035/036 por inspección de .gitignore y npm pack)."
+    },
+    {
+      "id": "POSTRY-023",
+      "severity": "MEDIUM",
+      "title": "Sin límites de abuso en recepción",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Tope de conexiones por IP, cuota de almacenamiento y límites por proyecto (access.audit)."
+    },
+    {
+      "id": "POSTRY-029",
+      "severity": "MEDIUM",
+      "title": "Sin estado de entrega incierta; resultados por destinatario no atómicos",
+      "origin": "V1",
+      "v2ReauditStatus": "NOT_FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Seguía abierto: modo directo reenviaba y el CHECK de PostgreSQL rechazaba delivery_uncertain. Estado resoluble y probado con SIGKILL."
+    },
+    {
+      "id": "POSTRY-030",
+      "severity": "MEDIUM",
+      "title": "El inicio rápido del README falla y el ejemplo no muestra mensajes",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Seguía parcial: la captura no llegaba a ningún buzón. README y ejemplo ejecutados desde el tarball."
+    },
+    {
+      "id": "POSTRY-024",
+      "severity": "MEDIUM",
+      "title": "Un job por cada intervalo de sondeo",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "El worker PostgreSQL drena hasta 50 trabajos por sondeo."
+    },
+    {
+      "id": "POSTRY-025",
+      "severity": "MEDIUM",
+      "title": "Faltan índices para cola y listados",
+      "origin": "V1",
+      "v2ReauditStatus": "FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Corrección previa comprobada de nuevo: pruebas V1/V2 en verde sobre el árbol final (035/036 por inspección de .gitignore y npm pack)."
+    },
+    {
+      "id": "POSTRY-026",
+      "severity": "MEDIUM",
+      "title": "Sin borrado, retención ni paginación",
+      "origin": "V1",
+      "v2ReauditStatus": "NOT_FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Borrado, purge y paginación por before en ambos backends. La retención no es automática."
+    },
+    {
+      "id": "POSTRY-027",
+      "severity": "MEDIUM",
+      "title": "Cuerpos y MIME sin cifrar; permisos solo por directorio",
+      "origin": "V1",
+      "v2ReauditStatus": "NOT_FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Cifrado AES-256-GCM opcional de cuerpos/MIME con rotación; base y backup 0600. Direcciones y asuntos quedan en claro."
+    },
+    {
+      "id": "POSTRY-031",
+      "severity": "MEDIUM",
+      "title": "OpenAPI y API real divergen",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "YAML tenía una clave duplicada. Rutas, estados y parámetros añadidos; la prueba comprueba que cada operación existe, no valida esquemas de respuesta."
+    },
+    {
+      "id": "POSTRY-035",
+      "severity": "LOW",
+      "title": ".env no estaba en .gitignore",
+      "origin": "V1",
+      "v2ReauditStatus": "FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Corrección previa comprobada de nuevo: pruebas V1/V2 en verde sobre el árbol final (035/036 por inspección de .gitignore y npm pack)."
+    },
+    {
+      "id": "POSTRY-012",
+      "severity": "LOW",
+      "title": "Se acepta una firma que no cubre From",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "V1/V2 en verde; DKIM comprobado además contra mailauth."
+    },
+    {
+      "id": "POSTRY-028",
+      "severity": "LOW",
+      "title": "Sin expiración, scopes, rotación ni revocación desde CLI/API",
+      "origin": "V1",
+      "v2ReauditStatus": "NOT_FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Permisos, expiración normalizada, rotación y CLI."
+    },
+    {
+      "id": "POSTRY-032",
+      "severity": "LOW",
+      "title": "El re-claim por lease vencido ignora maxAttempts",
+      "origin": "V1",
+      "v2ReauditStatus": "NOT_FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Un trabajo cuyo lease vence en el último intento pasa a failed o delivery_uncertain."
+    },
+    {
+      "id": "POSTRY-033",
+      "severity": "LOW",
+      "title": "Migraciones sin control real de versión",
+      "origin": "V1",
+      "v2ReauditStatus": "NOT_FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Migración SQLite 11; PostgreSQL con tabla de versiones, bloqueo consultivo y rechazo de esquema más nuevo. Las marcas v7/v8 vacías son históricas."
+    },
+    {
+      "id": "POSTRY-034",
+      "severity": "LOW",
+      "title": "restore no verifica checksum ni ficheros -wal residuales",
+      "origin": "V1",
+      "v2ReauditStatus": "NOT_FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "restore verifica SHA-256 opcional y rechaza journals residuales."
+    },
+    {
+      "id": "POSTRY-039",
+      "severity": "LOW",
+      "title": "Nodemailer en runtime contra AGENTS.md",
+      "origin": "V1",
+      "v2ReauditStatus": "NOT_FIXED",
+      "v3Status": "ACCEPTED",
+      "evidence": "Nodemailer transitivo de mailparser/smtp-server, autorizado por el propietario. La prueba dkim.audit lo usa como verificador externo."
+    },
+    {
+      "id": "POSTRY-040",
+      "severity": "LOW",
+      "title": "Entradas malformadas devuelven 500; se lee el cuerpo antes de autenticar",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Autenticación antes de leer el cuerpo; cuerpo no objeto responde 400."
+    },
+    {
+      "id": "POSTRY-041",
+      "severity": "LOW",
+      "title": "Documentos desactualizados",
+      "origin": "V1",
+      "v2ReauditStatus": "NOT_VERIFIED",
+      "v3Status": "PARTIAL",
+      "evidence": "Actualizados README, API, operación, seguridad, amenazas, riesgos y matriz. No se revisaron línea a línea COMPARATIVE_ANALYSIS, EVIDENCE_INDEX, DATA_SCHEMA, ARCHITECTURE ni STATUS histórico."
+    },
+    {
+      "id": "POSTRY-042",
+      "severity": "LOW",
+      "title": "Sin separación por capas; lógica duplicada entre backends; sin tipos",
+      "origin": "V1",
+      "v2ReauditStatus": "NOT_FIXED",
+      "v3Status": "PARTIAL",
+      "evidence": "Paridad probada en ambos backends y lógica compartida (delivery, access, vault, webhook). Sin separación por capas, con duplicación SQL entre backends y sin tipos (.d.ts). Deuda interna abierta."
+    },
+    {
+      "id": "POSTRY-044",
+      "severity": "LOW",
+      "title": "Firma sin timestamp; solo loopback y un destino",
+      "origin": "V1",
+      "v2ReauditStatus": "NOT_FIXED",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Firma con marca de tiempo, verificador con ventana de 5 min y webhooks en PostgreSQL. Siguen limitados a loopback y un destino (decisión de alcance)."
+    },
+    {
+      "id": "POSTRY-045",
+      "severity": "LOW",
+      "title": "Las pruebas omiten casos y se saltan en silencio",
+      "origin": "V1",
+      "v2ReauditStatus": "PARTIAL",
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Fallo en CI si falta PostgreSQL u openssl; el workflow ejecuta las regresiones V3 (el workflow no se ha ejecutado)."
+    },
+    {
+      "id": "POSTRY-043",
+      "severity": "INFO",
+      "title": "Funciones pedidas no implementadas",
+      "origin": "V1",
+      "v2ReauditStatus": "NOT_FIXED",
+      "v3Status": "OUT_OF_SCOPE",
+      "evidence": "Funciones no implementadas; ahora declaradas en la matriz de capacidades del README."
+    },
+    {
+      "id": "V2-001",
+      "severity": "HIGH",
+      "title": "Cualquier tenant puede secuestrar un dominio sin demostrar propiedad",
+      "origin": "V2",
+      "v2ReauditStatus": null,
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Comprobado con las pruebas V2 y V3."
+    },
+    {
+      "id": "V2-002",
+      "severity": "HIGH",
+      "title": "Un solo mensaje entrante congela el motor (ReDoS)",
+      "origin": "V2",
+      "v2ReauditStatus": null,
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Comprobado con las pruebas V2 y V3."
+    },
+    {
+      "id": "V2-016",
+      "severity": "HIGH",
+      "title": "La firma y verificación DKIM no son interoperables",
+      "origin": "V2",
+      "v2ReauditStatus": null,
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "La corrección V2 no era interoperable en sangrías, cuerpo vacío y modo simple; rehecho contra mailauth."
+    },
+    {
+      "id": "V2-018",
+      "severity": "HIGH",
+      "title": "El modo local por CLI, API y ejemplo ya no puede usarse",
+      "origin": "V2",
+      "v2ReauditStatus": null,
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Comprobado con las pruebas V2 y V3."
+    },
+    {
+      "id": "V2-007",
+      "severity": "MEDIUM",
+      "title": "Sin plazo absoluto de sesión SMTP",
+      "origin": "V2",
+      "v2ReauditStatus": null,
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Comprobado con las pruebas V2 y V3."
+    },
+    {
+      "id": "V2-008",
+      "severity": "MEDIUM",
+      "title": "Un asunto aceptado por la API nunca se entrega",
+      "origin": "V2",
+      "v2ReauditStatus": null,
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Comprobado con las pruebas V2 y V3."
+    },
+    {
+      "id": "V2-010",
+      "severity": "MEDIUM",
+      "title": "Direcciones UTF-8 enviadas sin SMTPUTF8",
+      "origin": "V2",
+      "v2ReauditStatus": null,
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "El código SMTPUTF8 de la corrección V2 era inalcanzable; reimplementado y probado."
+    },
+    {
+      "id": "V2-011",
+      "severity": "MEDIUM",
+      "title": "Un rechazo de configuración del relay rebota el correo definitivamente",
+      "origin": "V2",
+      "v2ReauditStatus": null,
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Comprobado con las pruebas V2 y V3."
+    },
+    {
+      "id": "V2-014",
+      "severity": "MEDIUM",
+      "title": "Una base afectada por POSTRY-004 ya no arranca",
+      "origin": "V2",
+      "v2ReauditStatus": null,
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Comprobado con las pruebas V2 y V3."
+    },
+    {
+      "id": "V2-015",
+      "severity": "LOW",
+      "title": "sendDraft en PostgreSQL rechaza una idempotency key que SQLite reutiliza",
+      "origin": "V2",
+      "v2ReauditStatus": null,
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Comprobado con las pruebas V2 y V3."
+    },
+    {
+      "id": "V2-019",
+      "severity": "LOW",
+      "title": "Cualquier TypeError interno se devuelve como 400 con su mensaje",
+      "origin": "V2",
+      "v2ReauditStatus": null,
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "TypeError interno responde 500 sin mensaje."
+    },
+    {
+      "id": "V2-020",
+      "severity": "LOW",
+      "title": "Un tenant puede averiguar si una dirección existe",
+      "origin": "V2",
+      "v2ReauditStatus": null,
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Propiedad comprobada antes del registro global: 403 exista o no."
+    },
+    {
+      "id": "V2-021",
+      "severity": "LOW",
+      "title": "La propiedad de dominio no caduca ni se revalida",
+      "origin": "V2",
+      "v2ReauditStatus": null,
+      "v3Status": "FIXED_VERIFIED",
+      "evidence": "Revalidación diaria; se revoca tras 3 ausencias, los fallos DNS no cuentan."
+    }
+  ]
+}

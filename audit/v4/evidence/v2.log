@@ -1,0 +1,91 @@
+TAP version 13
+# Subtest: audit/v2/tests/delivery.audit.mjs
+not ok 1 - audit/v2/tests/delivery.audit.mjs
+  ---
+  duration_ms: 293.008135
+  type: 'test'
+  location: '/mnt/datos/Proyectos/Postry/audit/v2/tests/delivery.audit.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: audit/v2/tests/parity.audit.mjs
+ok 2 - audit/v2/tests/parity.audit.mjs
+  ---
+  duration_ms: 246.758424
+  type: 'test'
+  ...
+# Subtest: audit/v2/tests/postgres.audit.mjs
+ok 3 - audit/v2/tests/postgres.audit.mjs
+  ---
+  duration_ms: 261.525935
+  type: 'test'
+  ...
+# Subtest: audit/v2/tests/protocol.audit.mjs
+not ok 4 - audit/v2/tests/protocol.audit.mjs
+  ---
+  duration_ms: 714.863204
+  type: 'test'
+  location: '/mnt/datos/Proyectos/Postry/audit/v2/tests/protocol.audit.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: audit/v2/tests/resilience.audit.mjs
+not ok 5 - audit/v2/tests/resilience.audit.mjs
+  ---
+  duration_ms: 5485.545476
+  type: 'test'
+  location: '/mnt/datos/Proyectos/Postry/audit/v2/tests/resilience.audit.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: audit/v2/tests/tenancy.audit.mjs
+ok 6 - audit/v2/tests/tenancy.audit.mjs
+  ---
+  duration_ms: 267.68865
+  type: 'test'
+  ...
+# node:internal/modules/esm/resolve:275
+#     throw new ERR_MODULE_NOT_FOUND(
+#           ^
+# Error [ERR_MODULE_NOT_FOUND]: Cannot find module '/mnt/datos/Proyectos/Postry/base/src/index.js' imported from /mnt/datos/Proyectos/Postry/audit/v2/tests/upgrade.audit.mjs
+#     at finalizeResolution (node:internal/modules/esm/resolve:275:11)
+#     at moduleResolve (node:internal/modules/esm/resolve:861:10)
+#     at defaultResolve (node:internal/modules/esm/resolve:985:11)
+#     at \#cachedDefaultResolve (node:internal/modules/esm/loader:731:20)
+#     at ModuleLoader.resolve (node:internal/modules/esm/loader:708:38)
+#     at ModuleLoader.getModuleJobForImport (node:internal/modules/esm/loader:310:38)
+#     at ModuleJob._link (node:internal/modules/esm/module_job:182:49) {
+#   code: 'ERR_MODULE_NOT_FOUND',
+#   url: 'file:///mnt/datos/Proyectos/Postry/base/src/index.js'
+# }
+# Node.js v22.22.2
+# Subtest: audit/v2/tests/upgrade.audit.mjs
+not ok 7 - audit/v2/tests/upgrade.audit.mjs
+  ---
+  duration_ms: 149.540605
+  type: 'test'
+  location: '/mnt/datos/Proyectos/Postry/audit/v2/tests/upgrade.audit.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..7
+# tests 7
+# suites 0
+# pass 3
+# fail 4
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 7431.22144

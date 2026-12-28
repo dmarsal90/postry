@@ -1,0 +1,184 @@
+TAP version 13
+# Subtest: a definitive 5xx after DATA is a permanent rejection, not an uncertain delivery
+ok 1 - a definitive 5xx after DATA is a permanent rejection, not an uncertain delivery
+  ---
+  duration_ms: 19.400289
+  type: 'test'
+  ...
+# Subtest: a definitive 4xx after DATA is retryable, not uncertain
+ok 2 - a definitive 4xx after DATA is retryable, not uncertain
+  ---
+  duration_ms: 4.743809
+  type: 'test'
+  ...
+# Subtest: a lost reply after DATA is uncertain
+ok 3 - a lost reply after DATA is uncertain
+  ---
+  duration_ms: 3.053168
+  type: 'test'
+  ...
+# Subtest: an uncertain delivery is never retried on the next MX
+ok 4 - an uncertain delivery is never retried on the next MX
+  ---
+  duration_ms: 2.866522
+  type: 'test'
+  ...
+# Subtest: beforeData runs before the message leaves, and its failure prevents sending
+ok 5 - beforeData runs before the message leaves, and its failure prevents sending
+  ---
+  duration_ms: 3.208942
+  type: 'test'
+  ...
+# Subtest: a 5xx at greeting does not permanently bounce
+ok 6 - a 5xx at greeting does not permanently bounce
+  ---
+  duration_ms: 2.031575
+  type: 'test'
+  ...
+# Subtest: a 5xx at EHLO does not permanently bounce
+ok 7 - a 5xx at EHLO does not permanently bounce
+  ---
+  duration_ms: 1.713654
+  type: 'test'
+  ...
+# Subtest: direct delivery blocks 127.0.0.1 even with an injected resolver
+ok 8 - direct delivery blocks 127.0.0.1 even with an injected resolver
+  ---
+  duration_ms: 0.477306
+  type: 'test'
+  ...
+# Subtest: direct delivery blocks 10.1.2.3 even with an injected resolver
+ok 9 - direct delivery blocks 10.1.2.3 even with an injected resolver
+  ---
+  duration_ms: 0.233165
+  type: 'test'
+  ...
+# Subtest: direct delivery blocks 169.254.169.254 even with an injected resolver
+ok 10 - direct delivery blocks 169.254.169.254 even with an injected resolver
+  ---
+  duration_ms: 0.342561
+  type: 'test'
+  ...
+# Subtest: direct delivery blocks 100.64.0.1 even with an injected resolver
+ok 11 - direct delivery blocks 100.64.0.1 even with an injected resolver
+  ---
+  duration_ms: 0.129575
+  type: 'test'
+  ...
+# Subtest: direct delivery blocks ::1 even with an injected resolver
+ok 12 - direct delivery blocks ::1 even with an injected resolver
+  ---
+  duration_ms: 0.124973
+  type: 'test'
+  ...
+# Subtest: direct delivery blocks 0:0:0:0:0:0:0:1 even with an injected resolver
+ok 13 - direct delivery blocks 0:0:0:0:0:0:0:1 even with an injected resolver
+  ---
+  duration_ms: 0.196487
+  type: 'test'
+  ...
+# Subtest: direct delivery blocks ::ffff:169.254.169.254 even with an injected resolver
+ok 14 - direct delivery blocks ::ffff:169.254.169.254 even with an injected resolver
+  ---
+  duration_ms: 0.137223
+  type: 'test'
+  ...
+# Subtest: direct delivery blocks ::ffff:7f00:1 even with an injected resolver
+ok 15 - direct delivery blocks ::ffff:7f00:1 even with an injected resolver
+  ---
+  duration_ms: 0.132832
+  type: 'test'
+  ...
+# Subtest: direct delivery blocks ::ffff:a00:1 even with an injected resolver
+ok 16 - direct delivery blocks ::ffff:a00:1 even with an injected resolver
+  ---
+  duration_ms: 0.236634
+  type: 'test'
+  ...
+# Subtest: direct delivery blocks 64:ff9b::a00:1 even with an injected resolver
+ok 17 - direct delivery blocks 64:ff9b::a00:1 even with an injected resolver
+  ---
+  duration_ms: 0.124265
+  type: 'test'
+  ...
+# Subtest: direct delivery blocks fd00::1 even with an injected resolver
+ok 18 - direct delivery blocks fd00::1 even with an injected resolver
+  ---
+  duration_ms: 0.116264
+  type: 'test'
+  ...
+# Subtest: direct delivery blocks fe80::1 even with an injected resolver
+ok 19 - direct delivery blocks fe80::1 even with an injected resolver
+  ---
+  duration_ms: 0.115627
+  type: 'test'
+  ...
+# Subtest: direct delivery blocks 2002:7f00:1::1 even with an injected resolver
+ok 20 - direct delivery blocks 2002:7f00:1::1 even with an injected resolver
+  ---
+  duration_ms: 0.114423
+  type: 'test'
+  ...
+# Subtest: a blocked first MX does not prevent trying a public second MX
+ok 21 - a blocked first MX does not prevent trying a public second MX
+  ---
+  duration_ms: 302.332697
+  type: 'test'
+  ...
+# Subtest: bare CR cannot smuggle a second end of data
+ok 22 - bare CR cannot smuggle a second end of data
+  ---
+  duration_ms: 2.875585
+  type: 'test'
+  ...
+# Subtest: a message without a final newline still terminates DATA
+ok 23 - a message without a final newline still terminates DATA
+  ---
+  duration_ms: 3.350058
+  type: 'test'
+  ...
+# Subtest: SMTPUTF8 is used when the peer offers it and refused when it does not
+ok 24 - SMTPUTF8 is used when the peer offers it and refused when it does not
+  ---
+  duration_ms: 3.957789
+  type: 'test'
+  ...
+# Subtest: the session deadline is separate from the idle timeout
+ok 25 - the session deadline is separate from the idle timeout
+  ---
+  duration_ms: 909.212659
+  type: 'test'
+  ...
+# Subtest: every multicast and reserved IPv4 block is refused
+ok 26 - every multicast and reserved IPv4 block is refused
+  ---
+  duration_ms: 0.734823
+  type: 'test'
+  ...
+# Subtest: after a lost reply the next MX is not contacted
+ok 27 - after a lost reply the next MX is not contacted
+  ---
+  duration_ms: 4.753481
+  type: 'test'
+  ...
+# Subtest: a relay that demands authentication keeps the mail queued
+ok 28 - a relay that demands authentication keeps the mail queued
+  ---
+  duration_ms: 7.838182
+  type: 'test'
+  ...
+# Subtest: by default a peer that trickles replies is cut off after ten idle timeouts
+ok 29 - by default a peer that trickles replies is cut off after ten idle timeouts
+  ---
+  duration_ms: 2003.539557
+  type: 'test'
+  ...
+1..29
+# tests 29
+# suites 0
+# pass 29
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 3348.959205

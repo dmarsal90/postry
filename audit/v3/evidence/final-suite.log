@@ -1,0 +1,232 @@
+TAP version 13
+# Subtest: CI provides everything the optional tests need
+ok 1 - CI provides everything the optional tests need # SKIP only enforced in CI
+  ---
+  duration_ms: 0.974479
+  type: 'test'
+  ...
+# (node:20) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: PostgreSQL queue claims jobs across independent workers and enforces scope and leases
+ok 2 - PostgreSQL queue claims jobs across independent workers and enforces scope and leases
+  ---
+  duration_ms: 420.755014
+  type: 'test'
+  ...
+# Subtest: PostgreSQL store persists scoped messages and atomically enqueues durable work
+ok 3 - PostgreSQL store persists scoped messages and atomically enqueues durable work
+  ---
+  duration_ms: 272.454472
+  type: 'test'
+  ...
+# Subtest: PostgreSQL store delivers queued mail through a local Postry SMTP receiver
+ok 4 - PostgreSQL store delivers queued mail through a local Postry SMTP receiver
+  ---
+  duration_ms: 264.570217
+  type: 'test'
+  ...
+# Subtest: PostgreSQL SMTP receiver persists mail and rejects unknown recipients
+ok 5 - PostgreSQL SMTP receiver persists mail and rejects unknown recipients
+  ---
+  duration_ms: 451.980854
+  type: 'test'
+  ...
+# Subtest: PostgresStore.close stops an API listener it owns
+ok 6 - PostgresStore.close stops an API listener it owns
+  ---
+  duration_ms: 5.697615
+  type: 'test'
+  ...
+# (node:32) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: domain diagnostics report MX, SPF and DMARC from injected DNS results
+ok 7 - domain diagnostics report MX, SPF and DMARC from injected DNS results
+  ---
+  duration_ms: 4.482729
+  type: 'test'
+  ...
+# Subtest: domain diagnostics distinguish missing and temporary DNS errors
+ok 8 - domain diagnostics distinguish missing and temporary DNS errors
+  ---
+  duration_ms: 0.959951
+  type: 'test'
+  ...
+# Subtest: domain diagnostics reject invalid DNS names before lookup
+ok 9 - domain diagnostics reject invalid DNS names before lookup
+  ---
+  duration_ms: 0.95143
+  type: 'test'
+  ...
+# Subtest: creates tenant, project and key; key secret is not stored in the database
+ok 10 - creates tenant, project and key; key secret is not stored in the database
+  ---
+  duration_ms: 37.530362
+  type: 'test'
+  ...
+# Subtest: domain ownership requires the project TXT challenge before mailbox or sender use
+ok 11 - domain ownership requires the project TXT challenge before mailbox or sender use
+  ---
+  duration_ms: 19.289822
+  type: 'test'
+  ...
+# Subtest: migrates the original completed-job schema without losing data
+ok 12 - migrates the original completed-job schema without losing data
+  ---
+  duration_ms: 12.943137
+  type: 'test'
+  ...
+# Subtest: address registry migration preserves global mailbox and alias uniqueness after restart
+ok 13 - address registry migration preserves global mailbox and alias uniqueness after restart
+  ---
+  duration_ms: 15.3676
+  type: 'test'
+  ...
+# Subtest: durable queue survives restart and captures idempotently
+ok 14 - durable queue survives restart and captures idempotently
+  ---
+  duration_ms: 16.485052
+  type: 'test'
+  ...
+# Subtest: SQLite backup restores a consistent snapshot with a matching checksum
+ok 15 - SQLite backup restores a consistent snapshot with a matching checksum
+  ---
+  duration_ms: 28.926143
+  type: 'test'
+  ...
+# Subtest: rejects a revoked key and rejects a key scoped to another project
+ok 16 - rejects a revoked key and rejects a key scoped to another project
+  ---
+  duration_ms: 12.082436
+  type: 'test'
+  ...
+# Subtest: validates message header injection and payload size
+ok 17 - validates message header injection and payload size
+  ---
+  duration_ms: 17.747293
+  type: 'test'
+  ...
+# Subtest: rejects deterministic header injection corpus without persisting messages
+ok 18 - rejects deterministic header injection corpus without persisting messages
+  ---
+  duration_ms: 18.835829
+  type: 'test'
+  ...
+# Subtest: drafts, templates and provider contracts are scoped to the authenticated project
+ok 19 - drafts, templates and provider contracts are scoped to the authenticated project
+  ---
+  duration_ms: 16.704715
+  type: 'test'
+  ...
+# Subtest: sending the same SQLite draft repeatedly atomically creates one message
+ok 20 - sending the same SQLite draft repeatedly atomically creates one message
+  ---
+  duration_ms: 12.461276
+  type: 'test'
+  ...
+# Subtest: loopback API exposes scoped mailbox, queue and message flows
+ok 21 - loopback API exposes scoped mailbox, queue and message flows
+  ---
+  duration_ms: 123.958726
+  type: 'test'
+  ...
+# Subtest: expired queue lease is reclaimed and stale worker cannot complete it
+ok 22 - expired queue lease is reclaimed and stale worker cannot complete it
+  ---
+  duration_ms: 18.249829
+  type: 'test'
+  ...
+# Subtest: background worker drains the persistent queue
+ok 23 - background worker drains the persistent queue
+  ---
+  duration_ms: 13.910701
+  type: 'test'
+  ...
+# Subtest: queue backpressure and bounded retry exhaustion are visible
+ok 24 - queue backpressure and bounded retry exhaustion are visible
+  ---
+  duration_ms: 12.479086
+  type: 'test'
+  ...
+# Subtest: loopback SMTP receiver rejects relay and durably stores accepted MIME before 250
+ok 25 - loopback SMTP receiver rejects relay and durably stores accepted MIME before 250
+  ---
+  duration_ms: 454.011635
+  type: 'test'
+  ...
+# Subtest: independent Postry instances deliver through STARTTLS and persist acceptance
+ok 26 - independent Postry instances deliver through STARTTLS and persist acceptance # SKIP OpenSSL is required to create the ephemeral STARTTLS certificate
+  ---
+  duration_ms: 4.066732
+  type: 'test'
+  ...
+# Subtest: inbound delivery stays isolated across domains and tenants
+ok 27 - inbound delivery stays isolated across domains and tenants
+  ---
+  duration_ms: 135.622711
+  type: 'test'
+  ...
+# Subtest: public SMTP requires explicit opt-in, TLS material and domain authentication
+ok 28 - public SMTP requires explicit opt-in, TLS material and domain authentication
+  ---
+  duration_ms: 8.605127
+  type: 'test'
+  ...
+# Subtest: S3-compatible object store signs requests and round-trips objects against a loopback fixture
+ok 29 - S3-compatible object store signs requests and round-trips objects against a loopback fixture
+  ---
+  duration_ms: 63.412022
+  type: 'test'
+  ...
+# (node:53) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: DKIM signer and verifier preserve simple/simple bytes and reject changed body
+ok 30 - DKIM signer and verifier preserve simple/simple bytes and reject changed body
+  ---
+  duration_ms: 38.004257
+  type: 'test'
+  ...
+# Subtest: Postry DKIM signatures verify with mailauth strict mode
+ok 31 - Postry DKIM signatures verify with mailauth strict mode
+  ---
+  duration_ms: 72.471766
+  type: 'test'
+  ...
+# Subtest: Postry verifies a mailauth DKIM signature
+ok 32 - Postry verifies a mailauth DKIM signature
+  ---
+  duration_ms: 26.785457
+  type: 'test'
+  ...
+# Subtest: SPF redirect is the fallback modifier after mechanisms
+ok 33 - SPF redirect is the fallback modifier after mechanisms
+  ---
+  duration_ms: 1.440625
+  type: 'test'
+  ...
+# Subtest: DMARC organizational alignment observes private public suffixes
+ok 34 - DMARC organizational alignment observes private public suffixes
+  ---
+  duration_ms: 1.136589
+  type: 'test'
+  ...
+# Subtest: pending domain claims do not block the tenant that proves ownership
+ok 35 - pending domain claims do not block the tenant that proves ownership
+  ---
+  duration_ms: 24.237787
+  type: 'test'
+  ...
+# Subtest: local tenant can use .test mailboxes without DNS and only captures messages
+ok 36 - local tenant can use .test mailboxes without DNS and only captures messages
+  ---
+  duration_ms: 14.560259
+  type: 'test'
+  ...
+1..36
+# tests 36
+# suites 0
+# pass 34
+# fail 0
+# cancelled 0
+# skipped 2
+# todo 0
+# duration_ms 3918.590981

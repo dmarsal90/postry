@@ -1,13 +1,28 @@
 # Arquitectura de seguridad
 
-## Límites iniciales
+## Límites comprobados
 
-La base y sus cuerpos permanecen en el directorio indicado. HTTP solo escucha en loopback y exige API key ligada a un proyecto. SMTP loopback acepta `RCPT TO` solo para mailbox configurados sin ambigüedad y persiste MIME antes de 250. El listener público requiere opt-in, certificado TLS, validación SPF/DMARC y el mismo allowlist de destinatarios; AUTH está deshabilitado. El transporte saliente es propio, resuelve MX y usa STARTTLS oportunista o requerido según configuración. Las filas de entrega y eventos llevan tenant/proyecto. Webhooks HMAC se limitan al tenant/proyecto configurado y a URL loopback en esta fase. No se registran secretos ni cuerpos.
+- HTTP y SMTP se enlazan a loopback por defecto. La suite local usa instancias de Postry separadas; no se habilitó un listener público.
+- SMTP entrante usa allowlist de destinatarios, límite de tamaño y límite de 100 RCPT. SQLite confirma la persistencia antes de contestar; la persistencia multi-destinatario PostgreSQL usa una transacción.
+- Las lecturas y escrituras se filtran por tenant/proyecto autenticado y por permiso de la clave. Enviar o crear direcciones exige un dominio verificado por TXT, revalidado a diario. SQLite y PostgreSQL reservan globalmente direcciones mailbox/alias.
+- El transporte saliente SMTP es código propio. `nodemailer@11.2.0` es dependencia auxiliar transitiva de `mailparser` y `smtp-server`, permitida por decisión explícita del propietario.
+- No se registran bodies ni credenciales. Gitleaks se ejecuta sobre el árbol y el historial; ver evidencias en `audit/v5/evidence/`.
 
-## Limitaciones
+## Controles
 
-API keys solo se hashean; cuerpos y MIME no están cifrados en reposo. El límite de cola es local por proyecto y el parser SMTP tiene límite de 1 MiB por defecto. No hay MFA, rate limit por IP, escáner de malware ni auditoría inmutable. La interoperabilidad pública, reputación e inbox placement no están verificados. El MVP no es apto para datos de producción sensibles sin controles adicionales.
+- Entrega directa: solo direcciones públicas (MX fijado a la IP validada); el acceso a redes privadas requiere `allowPrivateMx`.
+- Entrega incierta: estado `delivery_uncertain`, sin reenvío automático. Errores temporales se reintentan dentro de una ventana de 72 h.
+- Abuso: límites por proyecto, cuota de almacenamiento entrante, tope de conexiones por IP y de mensajes por minuto.
+- Reposo: cifrado AES-256-GCM opcional de cuerpos y MIME (ver [API.md](API.md)); archivos de base y backup con modo 0600.
 
-## Estándares
+## Limitaciones abiertas
 
-Se usarán como referencias de requisitos verificables OWASP ASVS 5.0, NIST SSDF, ISO/IEC 27001:2022 e ISO/IEC 5055:2021. No se afirma conformidad ni certificación.
+- Direcciones, asuntos, metadatos y eventos no se cifran; sin `encryption`, tampoco los cuerpos. No hay retención automática: `purge` se invoca explícitamente.
+- La API HTTP no implementa TLS ni rate limiting propio; publicarla requiere un proxy que los aporte.
+- No hay antimalware, DNSBL, reputación ni lista de supresión.
+- Los webhooks admiten un único destino en loopback.
+- CI remoto, CodeQL e interoperabilidad con proveedores reales no se han ejecutado; la licencia no está aprobada.
+
+## Referencias
+
+OWASP ASVS, NIST SSDF, ISO/IEC 27001 e ISO/IEC 5055 se usan como referencias de diseño. No se afirma conformidad ni certificación. Estado y evidencia: [`COMPLIANCE_MATRIX.md`](COMPLIANCE_MATRIX.md), [`STATUS.md`](STATUS.md) y [`audit/v5/`](../audit/v5/).

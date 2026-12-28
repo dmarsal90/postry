@@ -1,16 +1,18 @@
 # Índice de evidencias
 
-| Evidencia | Ruta/artefacto | Resultado conocido | Alcance |
-|---|---|---|---|
-| Unit/integration local | `npm test` | 16/16 aprobadas | migración, SQLite, SMTP entre instancias, STARTTLS, DKIM/SPF/DMARC, DSN, retry/restart, open relay, tenant/domain y webhooks |
-| Parseo JS | `npm run check` | pasa | runtime, cliente, CLI, módulos SMTP/auth y tests |
-| Empaquetado | `npm_config_cache=/tmp/postry-npm-cache npm run pack:check` | pasa, 41 archivos | dry-run, no publicación; caché predeterminado read-only |
-| Instalación tarball | `/tmp/postry-0.1.0.tgz` en prefijo limpio offline | instala 16 paquetes; flujo `queued → captured_local` | Node 22.22.2 |
-| npm audit | `npm audit --audit-level=high` | 0 vulnerabilidades | advisories consultados en registro npm |
-| SBOM | `npm sbom --sbom-format=cyclonedx` | CycloneDX 1.5, 15 componentes | generación local; artifact workflow pendiente de PR #2 |
-| CI remoto | PR #1, workflow run 51828608823 | Node 22, 24, 26: 3/3 success | [PR #1](https://github.com/dmarsal90/postry/pull/1) |
-| `node:sqlite` en Node 22 | comando de import y suite | disponible, warning experimental | Node 22.22.2 local |
-| Disponibilidad del nombre npm | consulta npm | no verificada: DNS `EAI_AGAIN` | no publicar |
-| Licencias transitivas/SAST | pendiente | no evaluado completamente | dependencias declaradas; revisar antes de release |
+Actualizado: 2026-12-27. Candidato V5; identidad en [`audit/v5/CANDIDATE_ID.txt`](../audit/v5/CANDIDATE_ID.txt).
 
-No se midió cobertura, rendimiento ni conformidad.
+| Qué | Dónde |
+|---|---|
+| Resumen y veredicto | `audit/v5/EXECUTIVE_SUMMARY.md`, `RELEASE_VERDICT.md` |
+| Hallazgos y reclasificación | `audit/v5/MASTER_FINDINGS_STATUS.json`, `EXTERNAL_VALIDATION_RECLASSIFICATION.md` |
+| Pruebas y regresiones | `audit/v5/TEST_RESULTS.md`, `REGRESSION_REPORT.md`, `evidence/tests/` |
+| Mutaciones | `audit/v5/evidence/mutate.mjs`, `mutate.log` |
+| SAST y secretos | `audit/v5/ESLINT_SECURITY_REVIEW.md`, `evidence/semgrep.json`, `gitleaks.json` |
+| Dependencias | `audit/v5/evidence/npm-audit.json`, `sbom.cdx.json`, `licenses.log` |
+| Calidad | `audit/v5/evidence/complexity.json`, `jscpd.json`, `typecheck.log`, `explain.json` |
+| Instalación limpia | `audit/v5/evidence/clean-install.mjs`, `clean-install.log` |
+| Rendimiento local | `audit/v5/evidence/perf.json` |
+| Auditorías anteriores (intactas) | `audit/`, `audit/v2/`, `audit/v3/`, `audit/v4/`, `docs/remediation/` |
+
+No se envió correo real ni se accedió a SMTP público.

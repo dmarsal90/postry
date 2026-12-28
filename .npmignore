@@ -2,8 +2,10 @@
 .env.*
 !.env.example
 node_modules/
+.phase6-sandbox/
 pnpm-workspace.yaml
 postry-data/
+docs/remediation/
 *.sqlite
 *.sqlite-*
 coverage/

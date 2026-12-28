@@ -1,0 +1,18 @@
+TAP version 13
+# (node:13) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: POSTRY-005 a tenant cannot send as a domain it has not proven
+ok 1 - POSTRY-005 a tenant cannot send as a domain it has not proven
+  ---
+  duration_ms: 21.912916
+  type: 'test'
+  ...
+1..1
+# tests 1
+# suites 0
+# pass 1
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 330.762126

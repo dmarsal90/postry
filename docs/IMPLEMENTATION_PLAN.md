@@ -4,7 +4,7 @@
 
 1. Registrar toolchain y decisión de runtime/SQLite en ADR.
 2. Crear estructura, instrucciones, documentación de producto/técnica, límites de seguridad y plan de pruebas.
-3. Preparar empaquetado reproducible sin dependencias de runtime y quality gates locales.
+3. Preparar empaquetado reproducible con dependencias exactas y quality gates locales.
 4. Dejar explícitos los bloqueos de red/permisos y tareas sin evidencia.
 
 **Salida:** instalación reproducible desde tarball, comandos de verificación ejecutables, decisiones y riesgos registrados. Sin publicación.
@@ -71,7 +71,7 @@ Gate funcional local: suite con PostgreSQL 17.12 y SQLite, `npm run check`, `npm
 
 ## Fase 6 — Hardening y release candidate
 
-Revisión independiente, regresión/fuzz, SBOM, documentación operativa y gates completos. Publicación requiere autorización aparte.
+Revisión independiente, regresión/fuzz, SBOM, documentación operativa y gates completos. Publicación requiere autorización aparte. La revisión técnica de dependencias está en [DEPENDENCY_REVIEW.md](DEPENDENCY_REVIEW.md), el texto propietario está en borrador en [LICENCIA_PROPIETARIA_BORRADOR.md](LICENCIA_PROPIETARIA_BORRADOR.md) y el gate SAST se especifica en [SAST_SETUP.md](SAST_SETUP.md). Siguen pendientes la ejecución SAST, revisión legal y revisión independiente.
 
 ## Backlog abierto
 

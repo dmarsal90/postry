@@ -1,0 +1,132 @@
+TAP version 13
+# (node:9) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: domain diagnostics report MX, SPF and DMARC from injected DNS results
+ok 1 - domain diagnostics report MX, SPF and DMARC from injected DNS results
+  ---
+  duration_ms: 8.421412
+  type: 'test'
+  ...
+# Subtest: domain diagnostics distinguish missing and temporary DNS errors
+ok 2 - domain diagnostics distinguish missing and temporary DNS errors
+  ---
+  duration_ms: 0.74124
+  type: 'test'
+  ...
+# Subtest: domain diagnostics reject invalid DNS names before lookup
+ok 3 - domain diagnostics reject invalid DNS names before lookup
+  ---
+  duration_ms: 0.654215
+  type: 'test'
+  ...
+# Subtest: creates tenant, project and key; key secret is not stored in the database
+ok 4 - creates tenant, project and key; key secret is not stored in the database
+  ---
+  duration_ms: 15.667512
+  type: 'test'
+  ...
+# Subtest: migrates the original completed-job schema without losing data
+ok 5 - migrates the original completed-job schema without losing data
+  ---
+  duration_ms: 6.504581
+  type: 'test'
+  ...
+# Subtest: durable queue survives restart and captures idempotently
+ok 6 - durable queue survives restart and captures idempotently
+  ---
+  duration_ms: 8.827616
+  type: 'test'
+  ...
+# Subtest: SQLite backup restores a consistent snapshot with a matching checksum
+ok 7 - SQLite backup restores a consistent snapshot with a matching checksum
+  ---
+  duration_ms: 12.986813
+  type: 'test'
+  ...
+# Subtest: rejects a revoked key and rejects a key scoped to another project
+ok 8 - rejects a revoked key and rejects a key scoped to another project
+  ---
+  duration_ms: 5.20942
+  type: 'test'
+  ...
+# Subtest: validates message header injection and payload size
+ok 9 - validates message header injection and payload size
+  ---
+  duration_ms: 11.330915
+  type: 'test'
+  ...
+# Subtest: rejects deterministic header injection corpus without persisting messages
+ok 10 - rejects deterministic header injection corpus without persisting messages
+  ---
+  duration_ms: 9.989169
+  type: 'test'
+  ...
+# Subtest: drafts, templates and provider contracts are scoped to the authenticated project
+ok 11 - drafts, templates and provider contracts are scoped to the authenticated project
+  ---
+  duration_ms: 9.191147
+  type: 'test'
+  ...
+# Subtest: loopback API exposes scoped mailbox, queue and message flows
+ok 12 - loopback API exposes scoped mailbox, queue and message flows
+  ---
+  duration_ms: 94.740307
+  type: 'test'
+  ...
+# Subtest: expired queue lease is reclaimed and stale worker cannot complete it
+ok 13 - expired queue lease is reclaimed and stale worker cannot complete it
+  ---
+  duration_ms: 9.74032
+  type: 'test'
+  ...
+# Subtest: background worker drains the persistent queue
+ok 14 - background worker drains the persistent queue
+  ---
+  duration_ms: 6.668502
+  type: 'test'
+  ...
+# Subtest: queue backpressure and bounded retry exhaustion are visible
+ok 15 - queue backpressure and bounded retry exhaustion are visible
+  ---
+  duration_ms: 6.257618
+  type: 'test'
+  ...
+# Subtest: loopback SMTP receiver rejects relay and durably stores accepted MIME before 250
+ok 16 - loopback SMTP receiver rejects relay and durably stores accepted MIME before 250
+  ---
+  duration_ms: 441.420631
+  type: 'test'
+  ...
+# Subtest: independent Postry instances deliver through STARTTLS and persist acceptance
+ok 17 - independent Postry instances deliver through STARTTLS and persist acceptance
+  ---
+  duration_ms: 719.495688
+  type: 'test'
+  ...
+# Subtest: inbound delivery stays isolated across domains and tenants
+ok 18 - inbound delivery stays isolated across domains and tenants
+  ---
+  duration_ms: 117.152241
+  type: 'test'
+  ...
+# Subtest: public SMTP requires explicit opt-in, TLS material and domain authentication
+ok 19 - public SMTP requires explicit opt-in, TLS material and domain authentication
+  ---
+  duration_ms: 4.372007
+  type: 'test'
+  ...
+# Subtest: S3-compatible object store signs requests and round-trips objects against a loopback fixture
+ok 20 - S3-compatible object store signs requests and round-trips objects against a loopback fixture
+  ---
+  duration_ms: 53.638073
+  type: 'test'
+  ...
+1..20
+# tests 20
+# suites 0
+# pass 20
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 1756.082455

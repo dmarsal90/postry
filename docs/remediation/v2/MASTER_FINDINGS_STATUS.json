@@ -1,0 +1,1643 @@
+{
+  "schemaVersion": 1,
+  "updated": "2026-12-26",
+  "source": {
+    "head": "334964d54c127eae773303a9f1f87dc9466a26f5",
+    "branch": "fix/independent-security-audit",
+    "v2ManifestSha256": "da7776e67456652789d8fbdb200f2cc48a476577219baae086921534552506ce",
+    "checkpoint": "BLOCKED_READ_ONLY_GIT_METADATA"
+  },
+  "counts": {
+    "sourceFindings": 59,
+    "original": 46,
+    "newV2": 13,
+    "eslintWarnings": 42,
+    "semgrep": 1
+  },
+  "findings": [
+    {
+      "id": "POSTRY-001",
+      "sourceAudit": "V1",
+      "severity": "HIGH",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "La expresión separa el /24 en un grupo aparte y la rama ip4/ip6 solo mira el argumento, así que todo rango se compara como /32 (o /128).",
+      "status": "NOT_FIXED",
+      "solution": "Aplicar cidr4/cidr6 capturados en la rama ip4/ip6.",
+      "evidence": "audit/tests/domain-auth.audit.mjs \"POSTRY-001\": 192.0.2.55 contra ip4:192.0.2.0/24 da fail.",
+      "test": "audit/tests/domain-auth.audit.mjs",
+      "files": [
+        "src/domain-auth.js:69-80"
+      ],
+      "residualRisk": "Correo legítimo falla SPF; si el dominio depende de SPF para DMARC con p=reject, Postry responde 550 y el correo se pierde.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-002",
+      "sourceAudit": "V1",
+      "severity": "HIGH",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "El dominio organizacional se calcula como las dos últimas etiquetas: attacker.co.uk alinea con victim.co.uk. listenSmtp no exige organizationalDomain para escuchar en público.",
+      "status": "NOT_FIXED",
+      "solution": "Usar la Public Suffix List (la dependencia transitiva tlds no es una PSL; fijar una librería PSL) o implementar DNS Tree Walk de DMARCbis.",
+      "evidence": "audit/tests/domain-auth.audit.mjs \"POSTRY-002\" (result=pass, spfAligned=true).",
+      "test": "audit/tests/domain-auth.audit.mjs",
+      "files": [
+        "src/domain-auth.js:125",
+        "src/domain-auth.js:139-145",
+        "src/index.js:973"
+      ],
+      "residualRisk": "Suplantación que pasa DMARC en co.uk, com.ar, com.es, co.ve, etc.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-003",
+      "sourceAudit": "V1",
+      "severity": "HIGH",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Solo se evalúa parsed.from.value[0]. Con \"From: a@atacante, ceo@victima\" se evalúa el dominio del atacante. Si no hay dirección From, DMARC ni se ejecuta.",
+      "status": "NOT_FIXED",
+      "solution": "Rechazar (550) mensajes sin exactamente una cabecera From con una sola dirección cuando verifyDmarc está activo.",
+      "evidence": "audit/tests/domain-auth.audit.mjs \"a second From address\" (mensaje almacenado, dmarc=none).",
+      "test": "audit/tests/domain-auth.audit.mjs",
+      "files": [
+        "src/index.js:1035-1046"
+      ],
+      "residualRisk": "Correo suplantado se acepta y se entrega al buzón como accepted.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-004",
+      "sourceAudit": "V1",
+      "severity": "HIGH",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "createMailbox solo comprueba mailboxes, no mailbox_aliases. En PostgreSQL además createAlias no comprueba mailboxes (dos índices únicos independientes). La dirección queda duplicada y RCPT exige exactamente una coincidencia.",
+      "status": "NOT_FIXED",
+      "solution": "Espacio de nombres único para direcciones (una tabla addresses o comprobación cruzada dentro de la misma transacción/constraint) en ambos backends, con migración que detecte duplicados.",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-004\" (SQLite: 550 en el alias de la víctima); audit/tests/postgres.audit.mjs \"POSTRY-004\".",
+      "test": "audit/tests/engine.audit.mjs; audit/tests/postgres.audit.mjs",
+      "files": [
+        "src/index.js:239-261",
+        "src/postgres-store.js:170-199"
+      ],
+      "residualRisk": "Cualquier API key de otro tenant provoca 550 permanente para el correo entrante de la víctima: denegación dirigida y pérdida de correo.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-005",
+      "sourceAudit": "V1",
+      "severity": "HIGH",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Cualquier API key puede enviar con cualquier From (firmado con la única clave DKIM del transporte, si existe) y registrar como mailbox cualquier dirección de cualquier dominio que nadie haya reclamado antes.",
+      "status": "NOT_FIXED",
+      "solution": "Modelo de dominios verificados por DNS (TXT) por tenant/proyecto; exigirlo en send, sendDraft, createMailbox y createAlias; DKIM por dominio. Si se decide producto mono-tenant, documentarlo y no anunciar aislamiento entre tenants.",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-005\"; inspección: no existe modelo de dominios.",
+      "test": "audit/tests/engine.audit.mjs",
+      "files": [
+        "src/index.js:239-261",
+        "src/index.js:369-404",
+        "src/index.js:529",
+        "src/postgres-store.js:170-181"
+      ],
+      "residualRisk": "En uso multi-tenant: suplantación entre tenants y captura del correo entrante de un dominio ajeno. En uso mono-tenant el riesgo depende de quién tenga la clave.",
+      "relatedIds": [
+        "V2-001",
+        "V2-018",
+        "V2-020",
+        "V2-021"
+      ]
+    },
+    {
+      "id": "POSTRY-008",
+      "sourceAudit": "V1",
+      "severity": "HIGH",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "No se registra pool.on(\"error\"); node-postgres emite error en clientes inactivos y Node lo trata como excepción no capturada.",
+      "status": "NOT_FIXED",
+      "solution": "Registrar pool.on(\"error\") (sin volcar datos) cuando el pool es propio y documentarlo para pools inyectados.",
+      "evidence": "audit/tests/postgres.audit.mjs \"POSTRY-008\": pg_terminate_backend tumba el proceso.",
+      "test": "audit/tests/postgres.audit.mjs",
+      "files": [
+        "src/postgres-store.js:49",
+        "src/postgres-queue.js:14"
+      ],
+      "residualRisk": "Un reinicio o failover de PostgreSQL detiene API, SMTP y worker.",
+      "relatedIds": [
+        "V2-017"
+      ]
+    },
+    {
+      "id": "POSTRY-038",
+      "sourceAudit": "V1",
+      "severity": "HIGH",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "private:true, UNLICENSED y sin LICENSE. El borrador prohíbe ejecutar y copiar, incompatible con distribuir un paquete instalable.",
+      "status": "PENDING_LEGAL_APPROVAL",
+      "solution": "Decidir licencia, revisión legal, incluir LICENSE y avisos de terceros.",
+      "evidence": "package.json; el borrador; tarball-files.txt.",
+      "test": "legal approval",
+      "files": [
+        "package.json",
+        "docs/LICENCIA_PROPIETARIA_BORRADOR.md"
+      ],
+      "residualRisk": "npm no publicará y los usuarios no tendrían derecho de uso.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-046",
+      "sourceAudit": "V1",
+      "severity": "HIGH",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Retardo fijo de 1 s y 5 intentos por defecto, sin backoff. Cualquier greylisting o caída breve agota los intentos.",
+      "status": "NOT_FIXED",
+      "solution": "Backoff exponencial con jitter y ventana total de días (configurable); conservar el mensaje para reenvío manual.",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-046\": bounced tras 6 s de respuestas 451.",
+      "test": "audit/v2/tests/delivery.audit.mjs",
+      "files": [
+        "src/index.js:573-579",
+        "src/index.js:600-601",
+        "src/postgres-store.js:46",
+        "src/postgres-store.js:555-562"
+      ],
+      "residualRisk": "Pérdida de mensajes ya aceptados por la API.",
+      "relatedIds": [
+        "POSTRY-007",
+        "POSTRY-029",
+        "POSTRY-032",
+        "V2-007"
+      ]
+    },
+    {
+      "id": "POSTRY-009",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "new URL() se ejecuta fuera de try dentro del handler async.",
+      "status": "NOT_FIXED",
+      "solution": "Envolver el parseo y responder 400; añadir un catch global al handler en ambos backends.",
+      "evidence": "audit/tests/postgres.audit.mjs \"POSTRY-009\": GET //[ provoca TypeError no capturado.",
+      "test": "audit/tests/postgres.audit.mjs",
+      "files": [
+        "src/postgres-store.js:679"
+      ],
+      "residualRisk": "Cualquier proceso o usuario local (o remoto si se pone un proxy delante) detiene el servicio.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-036",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "En el árbol de trabajo (con cambios concurrentes ajenos) el pack llegó a 454 archivos, 393 de .phase6-sandbox con logs de npm. El commit limpio produce 58 archivos sin secretos pero incluye tests, AGENTS.md, CI y el borrador de licencia.",
+      "status": "NOT_FIXED",
+      "solution": "Añadir \"files\" en package.json y comprobar el listado en CI.",
+      "evidence": "evidence/334964d/pack-realtree.json y pack-dry.log.",
+      "test": "npm pack + tarball inventory",
+      "files": [
+        "package.json",
+        ".npmignore"
+      ],
+      "residualRisk": "Riesgo de publicar datos locales o secretos.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-037",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "El gate está definido pero no configurado ni ejecutado en 334964d. En esta auditoría se ejecutó Semgrep localmente (1 hallazgo); CodeQL no.",
+      "status": "PENDING_EXTERNAL_VALIDATION",
+      "solution": "Fusionar el workflow y conservar una ejecución revisada sobre el commit candidato.",
+      "evidence": "evidence/334964d/semgrep.json.",
+      "test": "CodeQL/Semgrep CI on candidate",
+      "files": [
+        ".github/workflows/ci.yml",
+        "docs/SAST_SETUP.md"
+      ],
+      "residualRisk": "Gate obligatorio sin evidencia.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-006",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "close() marca closed=true antes de esperar a los workers; completeJob llama a #assertOpen y lanza después de que el peer ya aceptó.",
+      "status": "NOT_FIXED",
+      "solution": "Drenar workers antes de marcar cerrado, o no exigir estado abierto en las escrituras de cierre de un job en vuelo.",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-006\": job=processing con 1 envío realizado.",
+      "test": "audit/tests/engine.audit.mjs",
+      "files": [
+        "src/index.js:186",
+        "src/index.js:1112-1116",
+        "src/index.js:517-594"
+      ],
+      "residualRisk": "Correo duplicado en despliegues y apagados.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-007",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "No hay renovación de lease; 30 s por defecto frente a hasta 100 destinatarios con timeout de 10 s por comando.",
+      "status": "NOT_FIXED",
+      "solution": "Heartbeat de lease durante la entrega y persistir cada destinatario aceptado en cuanto responde el peer.",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-007\": 2 entregas.",
+      "test": "audit/tests/engine.audit.mjs",
+      "files": [
+        "src/index.js:406-441",
+        "src/index.js:534-541",
+        "src/postgres-queue.js:49-72"
+      ],
+      "residualRisk": "Duplicados con varios workers o procesos (caso previsto para PostgreSQL).",
+      "relatedIds": [
+        "POSTRY-029",
+        "POSTRY-032",
+        "POSTRY-046",
+        "V2-007"
+      ]
+    },
+    {
+      "id": "POSTRY-010",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Los subdominios heredan p= en lugar de sp=.",
+      "status": "NOT_FIXED",
+      "solution": "Aplicar sp cuando el registro viene del dominio organizacional.",
+      "evidence": "audit/tests/domain-auth.audit.mjs \"POSTRY-010\".",
+      "test": "audit/tests/domain-auth.audit.mjs",
+      "files": [
+        "src/domain-auth.js:131-135"
+      ],
+      "residualRisk": "Se aceptan suplantaciones de subdominios con p=none; sp=reject.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-011",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Sin coincidencia devuelve permerror (debe ser neutral); IPv4 mapeada en IPv6 no coincide con ip4; redirect= se evalúa antes que los mecanismos posteriores.",
+      "status": "NOT_FIXED",
+      "solution": "Corregir los tres casos y añadir la suite openspf.",
+      "evidence": "audit/tests/domain-auth.audit.mjs \"POSTRY-011\" (dos casos); redirect por revisión.",
+      "test": "audit/tests/domain-auth.audit.mjs",
+      "files": [
+        "src/domain-auth.js:62-68",
+        "src/domain-auth.js:105",
+        "src/domain-auth.js:12"
+      ],
+      "residualRisk": "Resultados de autenticación erróneos.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-013",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Una cabecera listada en h= pero ausente lanza error; solo se acepta relaxed/relaxed y la primera firma.",
+      "status": "NOT_FIXED",
+      "solution": "Tratar ausentes como cadena vacía, soportar simple, evaluar todas las firmas.",
+      "evidence": "audit/tests/domain-auth.audit.mjs \"POSTRY-013\"; el resto por revisión.",
+      "test": "audit/tests/domain-auth.audit.mjs",
+      "files": [
+        "src/dkim.js:28-37",
+        "src/dkim.js:73"
+      ],
+      "residualRisk": "Correo legítimo falla DKIM y puede ser rechazado por DMARC.",
+      "relatedIds": [
+        "POSTRY-012",
+        "V2-016"
+      ]
+    },
+    {
+      "id": "POSTRY-014",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "raw.toString(\"utf8\") altera bytes 8-bit no UTF-8.",
+      "status": "NOT_FIXED",
+      "solution": "Verificar sobre Buffer.",
+      "evidence": "audit/tests/domain-auth.audit.mjs \"POSTRY-014\": body_hash_mismatch.",
+      "test": "audit/tests/domain-auth.audit.mjs",
+      "files": [
+        "src/index.js:1040"
+      ],
+      "residualRisk": "Correo legítimo latin1/binario falla DKIM.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-015",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Una transacción por destinatario; si falla el segundo se responde 451 con el primero ya confirmado.",
+      "status": "NOT_FIXED",
+      "solution": "Una sola transacción para todos los destinatarios, como en SQLite.",
+      "evidence": "audit/tests/postgres.audit.mjs \"POSTRY-015\".",
+      "test": "audit/tests/postgres.audit.mjs",
+      "files": [
+        "src/postgres-store.js:339-350"
+      ],
+      "residualRisk": "El reintento del remitente duplica mensajes.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-016",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "error.retryable=false no se usa; el job se reencola con todos los destinatarios ya rebotados; smtpTransport.maxAttempts se ignora.",
+      "status": "NOT_FIXED",
+      "solution": "Compartir la máquina de estados con SQLite.",
+      "evidence": "audit/tests/postgres.audit.mjs \"POSTRY-016\": estado queued tras 550.",
+      "test": "audit/tests/postgres.audit.mjs",
+      "files": [
+        "src/postgres-store.js:531-600"
+      ],
+      "residualRisk": "Estados falsos (failed en vez de bounced/partial_bounce) y reintentos inútiles.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-017",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Leer, encolar y borrar son operaciones separadas (en SQLite tampoco comparten transacción).",
+      "status": "NOT_FIXED",
+      "solution": "Borrar el draft (DELETE ... RETURNING) y encolar en la misma transacción.",
+      "evidence": "audit/tests/postgres.audit.mjs \"POSTRY-017\": 5 mensajes con 5 llamadas.",
+      "test": "audit/tests/postgres.audit.mjs",
+      "files": [
+        "src/postgres-store.js:237-247",
+        "src/index.js:329-337"
+      ],
+      "residualRisk": "Doble clic o reintento HTTP envía duplicados.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-018",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Se acumula todo hasta un salto de línea; el timeout es de inactividad.",
+      "status": "NOT_FIXED",
+      "solution": "Limitar línea y respuesta total (p. ej. 64 KiB) y fijar plazo absoluto por sesión.",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-018\": 24 MiB aceptados sin salto de línea.",
+      "test": "audit/tests/engine.audit.mjs",
+      "files": [
+        "src/smtp-transport.js:21-37"
+      ],
+      "residualRisk": "Un MX hostil (dominio elegido por el remitente) agota memoria/CPU.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-019",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Los MX que apuntan a loopback, redes privadas o link-local se usan tal cual; si hay auth configurado se enviaría a cualquier MX.",
+      "status": "NOT_FIXED",
+      "solution": "Resolver y bloquear rangos no públicos (con opt-in para pruebas), conectar a la IP validada, ignorar auth en modo directo.",
+      "evidence": "Revisión de código; la propia suite entrega por modo directo a un MX 127.0.0.1.",
+      "test": "audit/v2/tests/protocol.audit.mjs",
+      "files": [
+        "src/smtp-transport.js:178-208"
+      ],
+      "residualRisk": "SSRF SMTP hacia la red interna a partir del dominio del destinatario.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-020",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "To y Subject no se pliegan (línea de 2692 octetos), palabras codificadas >75 caracteres y direcciones no ASCII convertidas en encoded-word sin SMTPUTF8.",
+      "status": "NOT_FIXED",
+      "solution": "Plegar cabeceras, trocear encoded-words, rechazar local-part no ASCII o negociar SMTPUTF8.",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-020\" (dos casos).",
+      "test": "audit/tests/engine.audit.mjs; audit/v2/tests/protocol.audit.mjs",
+      "files": [
+        "src/mime.js:3-25"
+      ],
+      "residualRisk": "MTAs rechazan o desfiguran el mensaje.",
+      "relatedIds": [
+        "V2-008",
+        "V2-010"
+      ]
+    },
+    {
+      "id": "POSTRY-021",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Un Content-Type plegado no se reconoce; el backend PostgreSQL no procesa DSN. Un codestinatario conoce el ID del mensaje y puede falsificar el estado de otro (SUSPECTED).",
+      "status": "NOT_FIXED",
+      "solution": "Parsear el DSN por partes MIME, exigir remitente nulo y VERP, implementar en PostgreSQL y añadir supresión.",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-021\"; resto por revisión.",
+      "test": "audit/tests/engine.audit.mjs; audit/v2/tests/delivery.audit.mjs",
+      "files": [
+        "src/dsn.js:2",
+        "src/index.js:714-745",
+        "src/postgres-store.js:331-352"
+      ],
+      "residualRisk": "Rebotes reales no registrados; sin lista de supresión.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-022",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "No se limita el tamaño del resultado.",
+      "status": "NOT_FIXED",
+      "solution": "Calcular y limitar el tamaño antes de sustituir (p. ej. 1 MiB); usar solo propiedades propias.",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-022\": 200 MB desde una plantilla de 10 KB y una variable de 100 KB.",
+      "test": "audit/tests/engine.audit.mjs; audit/v2/tests/parity.audit.mjs",
+      "files": [
+        "src/index.js:352-367",
+        "src/postgres-store.js:263-280"
+      ],
+      "residualRisk": "Un usuario autenticado agota la memoria del proceso.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-023",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Sin tope de RCPT (150 aceptados y 150 copias del MIME), sin rate limit por IP, sin cuotas; 20 conexiones globales monopolizables por un solo cliente.",
+      "status": "NOT_FIXED",
+      "solution": "Tope de RCPT, conexiones y tasa por IP, cuota por buzón y timeouts.",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-023\".",
+      "test": "audit/tests/engine.audit.mjs; audit/v2/tests/delivery.audit.mjs",
+      "files": [
+        "src/index.js:978-1011",
+        "src/postgres-store.js:309-325"
+      ],
+      "residualRisk": "Agotamiento de disco y denegación de servicio en un listener público.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-029",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Si la conexión cae tras enviar DATA y antes del 250 se reintenta sin marcar incertidumbre. En modo directo los aceptados se guardan al final del bucle y las actualizaciones no van en una transacción.",
+      "status": "NOT_FIXED",
+      "solution": "Marcar el destinatario como in_flight antes de DATA, estado uncertain si no llega respuesta, y transacción por resultado.",
+      "evidence": "Revisión de código.",
+      "test": "audit/v2/tests/delivery.audit.mjs",
+      "files": [
+        "src/index.js:528-595",
+        "src/postgres-store.js:531-600"
+      ],
+      "residualRisk": "Duplicados tras caída del proceso; estados inconsistentes.",
+      "relatedIds": [
+        "POSTRY-007",
+        "POSTRY-032",
+        "POSTRY-046",
+        "V2-007"
+      ]
+    },
+    {
+      "id": "POSTRY-030",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "createProject({tenantId:\"local\"}) sin crear el tenant lanza \"tenant not found\". La captura local no llega a ningún buzón, así que el ejemplo y el dashboard quedan vacíos.",
+      "status": "NOT_FIXED",
+      "solution": "Corregir el snippet, ejecutarlo en CI y aclarar o implementar el enrutado de la captura local.",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-030\"; evidence/334964d/tarball-smoke.log (mailbox messages after capture: 0).",
+      "test": "audit/tests/engine.audit.mjs; audit/v2/tests/tenancy.audit.mjs",
+      "files": [
+        "README.md:12-23",
+        "README.es.md",
+        "examples/local-mailbox.mjs:12-22"
+      ],
+      "residualRisk": "Primer uso roto.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-024",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "El worker duerme 250 ms también cuando hay cola: techo aproximado de 4 mensajes/s por worker en SQLite.",
+      "status": "NOT_FIXED",
+      "solution": "Reprogramar de inmediato mientras haya trabajo, con concurrencia configurable.",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-024\": 4 de 20 en 1 s.",
+      "test": "audit/tests/engine.audit.mjs",
+      "files": [
+        "src/index.js:625-655",
+        "src/postgres-store.js:362-385"
+      ],
+      "residualRisk": "Escalabilidad muy limitada.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-025",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Solo hay índices de buzones; claim y listados hacen SCAN con B-TREE temporal.",
+      "status": "NOT_FIXED",
+      "solution": "Migración 6 con índices sobre jobs, messages, inbound_messages, delivery_events y api_keys(digest ya es único; consultar por digest).",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-025\" (EXPLAIN QUERY PLAN).",
+      "test": "audit/tests/engine.audit.mjs",
+      "files": [
+        "src/index.js:65-115"
+      ],
+      "residualRisk": "Degradación lineal con el volumen; bloquea el event loop (SQLite es síncrono).",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-026",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "No hay operaciones para eliminar mensajes, correo entrante, buzones o tenants; los listados solo admiten limit<=100 sin cursor.",
+      "status": "NOT_FIXED",
+      "solution": "Borrado por recurso, política de retención y paginación por cursor.",
+      "evidence": "Revisión de código y OpenAPI.",
+      "test": "inspection; new regression required",
+      "files": [
+        "src/index.js:665-673"
+      ],
+      "residualRisk": "Crecimiento indefinido, datos antiguos inaccesibles y sin forma de atender un borrado de datos personales.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-027",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "La base queda 0644 dentro de un directorio 0700; el backup se crea con el umask antes del chmod. Sin cifrado ni rotación de claves (limitación ya documentada).",
+      "status": "NOT_FIXED",
+      "solution": "chmod 0600 al crear la base, crear el backup con umask restrictivo y definir cifrado.",
+      "evidence": "ls de postry-data (postry.sqlite -rw-r--r--); revisión de código.",
+      "test": "audit/v2/tests/resilience.audit.mjs",
+      "files": [
+        "src/index.js:62-64",
+        "src/index.js:1100-1109"
+      ],
+      "residualRisk": "Quien acceda al fichero o a una copia lee todo el correo.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-031",
+      "sourceAudit": "V1",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Event devuelve payload en vez de data; Message hereda status enum [queued]; Template name 200 vs 100; PostgreSQL responde 202 a duplicados, 500 (no 409) a buzón repetido y crea drafts con id desconocido (SQLite 404); faltan 400/413/503.",
+      "status": "NOT_FIXED",
+      "solution": "Alinear y añadir prueba de contrato contra ambos backends.",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-031\"; resto por revisión.",
+      "test": "audit/tests/engine.audit.mjs; audit/v2/tests/parity.audit.mjs",
+      "files": [
+        "docs/openapi.yaml",
+        "src/index.js:665-673",
+        "src/postgres-store.js:658-760"
+      ],
+      "residualRisk": "Clientes generados fallan.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-035",
+      "sourceAudit": "V1",
+      "severity": "LOW",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "En 334964d .env aparece como no rastreado. .gitignore se modificó durante la auditoría (cambio ajeno, no verificado).",
+      "status": "NOT_FIXED",
+      "solution": "Ignorar .env y .env.*.",
+      "evidence": "git status inicial.",
+      "test": "git check-ignore .env",
+      "files": [
+        ".gitignore"
+      ],
+      "residualRisk": "Riesgo de commit de secretos.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-012",
+      "sourceAudit": "V1",
+      "severity": "LOW",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "h= sin from se valida; x= (caducidad) y longitud mínima de clave no se comprueban.",
+      "status": "NOT_FIXED",
+      "solution": "Exigir from en h=, comprobar x= y claves >=1024 bits.",
+      "evidence": "audit/tests/domain-auth.audit.mjs \"POSTRY-012\".",
+      "test": "audit/tests/domain-auth.audit.mjs",
+      "files": [
+        "src/dkim.js:73"
+      ],
+      "residualRisk": "Una firma reutilizable permitiría alterar From.",
+      "relatedIds": [
+        "POSTRY-013",
+        "V2-016"
+      ]
+    },
+    {
+      "id": "POSTRY-028",
+      "sourceAudit": "V1",
+      "severity": "LOW",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Cada clave tiene acceso total al proyecto y solo se revoca por código.",
+      "status": "NOT_FIXED",
+      "solution": "expires_at, scopes mínimos y comandos de gestión.",
+      "evidence": "Revisión de código.",
+      "test": "audit/v2/tests/tenancy.audit.mjs",
+      "files": [
+        "src/index.js:212-237",
+        "bin/postry.js"
+      ],
+      "residualRisk": "Una clave filtrada vale indefinidamente.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-032",
+      "sourceAudit": "V1",
+      "severity": "LOW",
+      "originalStatus": "SUSPECTED",
+      "rootCause": "Un job que tumba o bloquea al worker se reclama sin fin; en PostgreSQL createMimeMessage (firma DKIM) queda fuera del try.",
+      "status": "NOT_FIXED",
+      "solution": "Comprobar intentos al reclamar y capturar errores de construcción.",
+      "evidence": "Revisión de código.",
+      "test": "audit/v2/tests/postgres.audit.mjs",
+      "files": [
+        "src/index.js:414-424",
+        "src/postgres-queue.js:55-66",
+        "src/postgres-store.js:534"
+      ],
+      "residualRisk": "Mensaje envenenado que bloquea la cabeza de la cola.",
+      "relatedIds": [
+        "POSTRY-007",
+        "POSTRY-029",
+        "POSTRY-046",
+        "V2-007"
+      ]
+    },
+    {
+      "id": "POSTRY-033",
+      "sourceAudit": "V1",
+      "severity": "LOW",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "schema_migrations se rellena sin condicionar nada; PostgreSQL no tiene tabla de versiones y define postry_jobs dos veces (sin FK en PostgresQueue).",
+      "status": "NOT_FIXED",
+      "solution": "Migraciones numeradas y transaccionales.",
+      "evidence": "Revisión de código.",
+      "test": "audit/v2/tests/upgrade.audit.mjs",
+      "files": [
+        "src/index.js:114-139",
+        "src/postgres-store.js:62-126",
+        "src/postgres-queue.js:19-37"
+      ],
+      "residualRisk": "Actualizaciones futuras frágiles.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-034",
+      "sourceAudit": "V1",
+      "severity": "LOW",
+      "originalStatus": "SUSPECTED",
+      "rootCause": "Un -wal antiguo en el destino podría aplicarse sobre la copia restaurada.",
+      "status": "NOT_FIXED",
+      "solution": "Rechazar destinos con -wal/-shm, aceptar sha256 esperado y ejecutar foreign_key_check.",
+      "evidence": "Revisión de código (no reproducido).",
+      "test": "new restore regression required",
+      "files": [
+        "src/index.js:144-160"
+      ],
+      "residualRisk": "Posible corrupción tras restaurar.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-039",
+      "sourceAudit": "V1",
+      "severity": "LOW",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "smtp-server y mailparser lo importan; AGENTS.md lo limita a desarrollo. mailparser 3.15.14 y smtp-server 3.23.4 disponibles.",
+      "status": "NOT_FIXED",
+      "solution": "Actualizar la regla o sustituir dependencias; evaluar las versiones de parche.",
+      "evidence": "npm ls; npm outdated.",
+      "test": "AGENTS.md + npm dependency inventory",
+      "files": [
+        "package.json"
+      ],
+      "residualRisk": "Contradicción documental.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-040",
+      "sourceAudit": "V1",
+      "severity": "LOW",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "%zz o JSON null producen 500; hasta 1 MiB se bufferiza sin API key.",
+      "status": "NOT_FIXED",
+      "solution": "Autenticar primero y mapear URIError/TypeError a 400.",
+      "evidence": "audit/tests/engine.audit.mjs \"POSTRY-040\"; resto por revisión.",
+      "test": "audit/tests/engine.audit.mjs; audit/v2/tests/protocol.audit.mjs",
+      "files": [
+        "src/index.js:835",
+        "src/index.js:885",
+        "src/index.js:918-921"
+      ],
+      "residualRisk": "Ruido y consumo de memoria.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-041",
+      "sourceAudit": "V1",
+      "severity": "LOW",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Dicen que no hay drafts, backups o SBOM, ya implementados.",
+      "status": "NOT_FIXED",
+      "solution": "Actualizar con SHA y fecha.",
+      "evidence": "Lectura cruzada.",
+      "test": "cross-document review",
+      "files": [
+        "docs/COMPARATIVE_ANALYSIS.md",
+        "docs/COMPLIANCE_MATRIX.md",
+        "docs/THREAT_MODEL.md",
+        "docs/EVIDENCE_INDEX.md"
+      ],
+      "residualRisk": "Evidencia poco fiable.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-042",
+      "sourceAudit": "V1",
+      "severity": "LOW",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "No hay dominio/aplicación/puertos; persistencia, HTTP, SMTP y reglas conviven en dos clases. Complejidad hasta 94, 6,21 % duplicado, sin .d.ts ni TypeScript (97 errores checkJs).",
+      "status": "NOT_FIXED",
+      "solution": "Extraer núcleo de estados/validación compartido y un router HTTP único; publicar tipos.",
+      "evidence": "evidence/334964d/eslint.json, tsc.log.",
+      "test": "shared backend contract suite",
+      "files": [
+        "src/index.js",
+        "src/postgres-store.js"
+      ],
+      "residualRisk": "Divergencia de comportamiento (origen de 004, 015, 016, 021).",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-044",
+      "sourceAudit": "V1",
+      "severity": "LOW",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Sin ventana anti-replay; no existen en PostgreSQL.",
+      "status": "NOT_FIXED",
+      "solution": "Firmar timestamp.body y documentar verificación.",
+      "evidence": "Revisión de código.",
+      "test": "webhook replay regression",
+      "files": [
+        "src/index.js:675-712"
+      ],
+      "residualRisk": "Replay por un intermediario local.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-045",
+      "sourceAudit": "V1",
+      "severity": "LOW",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "npm test sale en verde sin PostgreSQL ni OpenSSL (skips). No hay casos negativos de DMARC/SPF, ni concurrencia o crash; la suite existente no detecta 001-003.",
+      "status": "NOT_FIXED",
+      "solution": "Fallar en CI si hay skips; incorporar las pruebas de audit/tests tras corregir.",
+      "evidence": "Cobertura de ramas 62 % con PostgreSQL (STARTTLS omitido).",
+      "test": "CI skips + DKIM interop",
+      "files": [
+        "test/"
+      ],
+      "residualRisk": "Regresiones no detectadas.",
+      "relatedIds": []
+    },
+    {
+      "id": "POSTRY-043",
+      "sourceAudit": "V1",
+      "severity": "INFO",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Gmail API, Microsoft Graph, IMAP, OAuth (renovación/revocación), sincronización, adjuntos en la API, ARC, envío autenticado entrante (submission), lista de supresión, anti-spam/phishing y Redis no existen. provider-adapters solo comprueba nombres de métodos. S3 no está integrado en el motor.",
+      "status": "NOT_FIXED",
+      "solution": "Documentar como no soportado.",
+      "evidence": "Lectura de código.",
+      "test": "capability documentation",
+      "files": [
+        "src/provider-adapters.js"
+      ],
+      "residualRisk": "No se deben anunciar.",
+      "relatedIds": []
+    },
+    {
+      "id": "V2-001",
+      "sourceAudit": "V2",
+      "severity": "HIGH",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "domain es clave primaria global y se reserva al registrar, antes de verificar. No caduca ni puede borrarse.",
+      "status": "NOT_FIXED",
+      "solution": "Unicidad solo para registros verificados; pendientes por (tenant, proyecto, dominio) con caducidad.",
+      "evidence": "tenancy.audit.mjs y postgres.audit.mjs: el propietario recibe 409 \"domain is already registered\".",
+      "test": "audit/v2/tests/ (El propietario real registra y verifica aunque existan reservas ajenas; SQLite y PostgreSQL.)",
+      "files": [
+        "src/index.js:264",
+        "src/postgres-store.js:186"
+      ],
+      "residualRisk": "Denegación permanente entre tenants: nadie más puede usar ese dominio.",
+      "relatedIds": [
+        "POSTRY-005",
+        "V2-018",
+        "V2-020",
+        "V2-021"
+      ]
+    },
+    {
+      "id": "V2-002",
+      "sourceAudit": "V2",
+      "severity": "HIGH",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "replace(/[ \\t]+$/g) por línea es cuadrático ante espacios seguidos de otro carácter. Se ejecuta de forma síncrona antes de consultar DNS y basta una cabecera DKIM-Signature.",
+      "status": "NOT_FIXED",
+      "solution": "Recortar con un bucle lineal o (?<![ \\t])[ \\t]+$, y limitar longitud de línea.",
+      "evidence": "100 kB: 7,4 s; mensaje de 150 kB por SMTP: bucle de eventos bloqueado 16 s. Por ser cuadrático, 1 MiB serían del orden de minutos (extrapolación).",
+      "test": "audit/v2/tests/ (1 MiB hostil verificado en < 1 s.)",
+      "files": [
+        "src/dkim.js:21"
+      ],
+      "residualRisk": "Un remitente sin autenticar detiene API, SMTP y workers en un receptor con DMARC activo (obligatorio para escuchar en público).",
+      "relatedIds": []
+    },
+    {
+      "id": "V2-016",
+      "sourceAudit": "V2",
+      "severity": "HIGH",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "canonicalHeader añade CRLF también a la cabecera DKIM-Signature, contra RFC 6376 §3.7. Postry solo se verifica a sí mismo.",
+      "status": "NOT_FIXED",
+      "solution": "Canonicalizar DKIM-Signature sin CRLF final en firmante y verificador.",
+      "evidence": "evidence/dkim-interop.log: mailauth rechaza la firma de Postry y Postry rechaza la de nodemailer. Quitando ese CRLF las 4 combinaciones pasan (dkim-interop-rootcause.log).",
+      "test": "audit/v2/tests/ (Prueba V2-016 y verificación cruzada con una implementación independiente.)",
+      "files": [
+        "src/dkim.js:26",
+        "src/dkim.js:64",
+        "src/dkim.js:78"
+      ],
+      "residualRisk": "Toda firma saliente falla en el receptor; el correo entrante legítimo falla DKIM y puede rechazarse por DMARC p=reject.",
+      "relatedIds": [
+        "POSTRY-012",
+        "POSTRY-013"
+      ]
+    },
+    {
+      "id": "V2-018",
+      "sourceAudit": "V2",
+      "severity": "HIGH",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Toda dirección exige un TXT real. init propone local.test, que nunca resolverá; la CLI no ofrece otra vía.",
+      "status": "NOT_FIXED",
+      "solution": "Exención explícita y acotada en modo local (dominios .test/.localhost, listeners loopback, sin entrega externa), nunca activa con transporte SMTP real.",
+      "evidence": "evidence/tarball-smoke.log: verify, mailbox y send rechazados en instalación limpia.",
+      "test": "audit/v2/tests/ (init → buzón → envío → lectura funciona desde el tarball sin DNS; con entrega externa sigue exigiendo verificación.)",
+      "files": [
+        "bin/postry.js:38",
+        "examples/local-mailbox.mjs",
+        "src/index.js:282"
+      ],
+      "residualRisk": "El caso de uso principal (captura local de desarrollo) queda roto. Solo funciona inyectando un resolver en código.",
+      "relatedIds": [
+        "POSTRY-005",
+        "V2-001",
+        "V2-020",
+        "V2-021"
+      ]
+    },
+    {
+      "id": "V2-007",
+      "sourceAudit": "V2",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Solo hay timeout de inactividad. Un peer que gotea líneas mantiene la sesión; el heartbeat nuevo renueva el lease indefinidamente.",
+      "status": "NOT_FIXED",
+      "solution": "Plazo absoluto por comando y por sesión.",
+      "evidence": "protocol V2-007: sesión abierta tras 4 s con timeoutMs 300.",
+      "test": "audit/v2/tests/ (Prueba V2-007.)",
+      "files": [
+        "src/smtp-transport.js:90"
+      ],
+      "residualRisk": "Un MX hostil puede detener la cola secuencial de todos los tenants durante horas.",
+      "relatedIds": [
+        "POSTRY-007",
+        "POSTRY-029",
+        "POSTRY-032",
+        "POSTRY-046"
+      ]
+    },
+    {
+      "id": "V2-008",
+      "sourceAudit": "V2",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "foldedHeader lanza si una palabra supera 998 octetos; validateMessage admite asuntos de 998. En PostgreSQL createMimeMessage queda fuera del try.",
+      "status": "NOT_FIXED",
+      "solution": "Codificar o plegar palabras largas, o rechazar en la API; capturar el error en PostgreSQL.",
+      "evidence": "protocol V2-008 (queued con error) y postgres V2-008 (reclamado sin fin).",
+      "test": "audit/v2/tests/ (Pruebas V2-008 en ambos backends.)",
+      "files": [
+        "src/mime.js:29",
+        "src/postgres-store.js:691"
+      ],
+      "residualRisk": "Mensaje aceptado y perdido; en PostgreSQL, trabajo envenenado.",
+      "relatedIds": [
+        "POSTRY-020",
+        "V2-010"
+      ]
+    },
+    {
+      "id": "V2-010",
+      "sourceAudit": "V2",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "addressValue admite cualquier no-espacio y el cliente no negocia SMTPUTF8.",
+      "status": "NOT_FIXED",
+      "solution": "Rechazar en la API o negociar SMTPUTF8.",
+      "evidence": "protocol V2-010.",
+      "test": "audit/v2/tests/ (Prueba V2-010.)",
+      "files": [
+        "src/mime.js:9"
+      ],
+      "residualRisk": "Rechazo o corrupción en el peer.",
+      "relatedIds": [
+        "POSTRY-020",
+        "V2-008"
+      ]
+    },
+    {
+      "id": "V2-011",
+      "sourceAudit": "V2",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Cualquier 5xx en MAIL (p. ej. 530/535) se trata como permanente.",
+      "status": "NOT_FIXED",
+      "solution": "Tratar errores de saludo/AUTH/MAIL del relay como temporales o pausar el transporte.",
+      "evidence": "delivery V2-011: bounced al primer intento.",
+      "test": "audit/v2/tests/ (Prueba V2-011.)",
+      "files": [
+        "src/smtp-transport.js:8"
+      ],
+      "residualRisk": "Una credencial mal puesta vacía la cola como rebotes. Es una decisión de diseño discutible: el mensaje queda registrado como bounced.",
+      "relatedIds": []
+    },
+    {
+      "id": "V2-014",
+      "sourceAudit": "V2",
+      "severity": "MEDIUM",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "La migración 6 aborta ante duplicados sin decir cuáles ni ofrecer herramienta.",
+      "status": "NOT_FIXED",
+      "solution": "Informar las direcciones en conflicto y ofrecer un procedimiento o comando de resolución.",
+      "evidence": "upgrade.audit.mjs V2-014 (base creada con 334964d).",
+      "test": "audit/v2/tests/ (Prueba V2-014 o procedimiento probado.)",
+      "files": [
+        "src/index.js:163"
+      ],
+      "residualRisk": "El servicio no inicia tras actualizar. Es fail-closed, pero sin salida documentada.",
+      "relatedIds": []
+    },
+    {
+      "id": "V2-015",
+      "sourceAudit": "V2",
+      "severity": "LOW",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Inserta sin consultar el mensaje existente.",
+      "status": "NOT_FIXED",
+      "solution": "Misma lógica que send().",
+      "evidence": "postgres V2-015: 409.",
+      "test": "audit/v2/tests/ (Prueba V2-015.)",
+      "files": [
+        "src/postgres-store.js:433"
+      ],
+      "residualRisk": "Divergencia entre backends.",
+      "relatedIds": []
+    },
+    {
+      "id": "V2-019",
+      "sourceAudit": "V2",
+      "severity": "LOW",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "handle() mapea TypeError a 400 y expone error.message.",
+      "status": "NOT_FIXED",
+      "solution": "Mapear solo errores de validación propios.",
+      "evidence": "Inspección.",
+      "test": "audit/v2/tests/ (Un TypeError inducido devuelve 500 genérico.)",
+      "files": [
+        "src/index.js:995"
+      ],
+      "residualRisk": "Fallos internos ocultos como errores del cliente y posible fuga de detalles.",
+      "relatedIds": []
+    },
+    {
+      "id": "V2-020",
+      "sourceAudit": "V2",
+      "severity": "LOW",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "La dirección se inserta en el registro global antes de comprobar el dominio: 409 frente a 403.",
+      "status": "NOT_FIXED",
+      "solution": "Comprobar el dominio antes del registro.",
+      "evidence": "Inspección del orden.",
+      "test": "audit/v2/tests/ (Dirección ajena existente o no devuelve 403.)",
+      "files": [
+        "src/index.js:348",
+        "src/postgres-store.js:260"
+      ],
+      "residualRisk": "Enumeración entre tenants.",
+      "relatedIds": [
+        "POSTRY-005",
+        "V2-001",
+        "V2-018",
+        "V2-021"
+      ]
+    },
+    {
+      "id": "V2-021",
+      "sourceAudit": "V2",
+      "severity": "LOW",
+      "originalStatus": "CONFIRMED",
+      "rootCause": "Una vez verificado, se mantiene aunque el TXT desaparezca o el dominio cambie de dueño.",
+      "status": "NOT_FIXED",
+      "solution": "Revalidación periódica y revocación.",
+      "evidence": "Inspección.",
+      "test": "audit/v2/tests/ (Sin TXT durante el periodo, se suspende el envío.)",
+      "files": [
+        "src/index.js:282"
+      ],
+      "residualRisk": "Un antiguo propietario conserva el envío.",
+      "relatedIds": [
+        "POSTRY-005",
+        "V2-001",
+        "V2-018",
+        "V2-020"
+      ]
+    }
+  ],
+  "qualityFindings": [
+    {
+      "id": "ESLINT-V2-01",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "audit/tests/helpers.mjs",
+      "line": 24,
+      "column": 9,
+      "ruleId": "security/detect-object-injection",
+      "message": "Generic Object Injection Sink",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-02",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "audit/tests/helpers.mjs",
+      "line": 24,
+      "column": 29,
+      "ruleId": "security/detect-object-injection",
+      "message": "Generic Object Injection Sink",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-03",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "scripts/license-audit.js",
+      "line": 25,
+      "column": 17,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found readdirSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-04",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "scripts/license-audit.js",
+      "line": 41,
+      "column": 40,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found readFileSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-05",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "scripts/license-audit.js",
+      "line": 45,
+      "column": 7,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found existsSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-06",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "scripts/license-audit.js",
+      "line": 46,
+      "column": 20,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found readFileSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-07",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "scripts/license-audit.js",
+      "line": 47,
+      "column": 34,
+      "ruleId": "security/detect-unsafe-regex",
+      "message": "Unsafe Regular Expression",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-08",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "scripts/license-audit.js",
+      "line": 52,
+      "column": 28,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found readdirSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-09",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "scripts/license-audit.js",
+      "line": 54,
+      "column": 29,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found readFileSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-10",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/dkim.js",
+      "line": 37,
+      "column": 19,
+      "ruleId": "security/detect-object-injection",
+      "message": "Function Call Object Injection Sink",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-11",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/domain-auth.js",
+      "line": 50,
+      "column": 30,
+      "ruleId": "security/detect-unsafe-regex",
+      "message": "Unsafe Regular Expression",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-12",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/domain-auth.js",
+      "line": 70,
+      "column": 32,
+      "ruleId": "security/detect-unsafe-regex",
+      "message": "Unsafe Regular Expression",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-13",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/domain-diagnostics.js",
+      "line": 10,
+      "column": 94,
+      "ruleId": "security/detect-unsafe-regex",
+      "message": "Unsafe Regular Expression",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-14",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/domain-diagnostics.js",
+      "line": 29,
+      "column": 66,
+      "ruleId": "security/detect-unsafe-regex",
+      "message": "Unsafe Regular Expression",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-15",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/domain-diagnostics.js",
+      "line": 65,
+      "column": 22,
+      "ruleId": "security/detect-object-injection",
+      "message": "Variable Assigned to Object Injection Sink",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-16",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/domain-verification.js",
+      "line": 10,
+      "column": 72,
+      "ruleId": "security/detect-unsafe-regex",
+      "message": "Unsafe Regular Expression",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-17",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/index.js",
+      "line": 36,
+      "column": 29,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found createReadStream from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-18",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/index.js",
+      "line": 68,
+      "column": 5,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found mkdirSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-19",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "MEDIUM",
+      "classification": "POTENTIAL_RISK",
+      "status": "NOT_FIXED",
+      "file": "src/index.js",
+      "line": 69,
+      "column": 11,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found chmodSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-20",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/index.js",
+      "line": 187,
+      "column": 10,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found existsSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-21",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/index.js",
+      "line": 193,
+      "column": 5,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found mkdirSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-22",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "MEDIUM",
+      "classification": "POTENTIAL_RISK",
+      "status": "NOT_FIXED",
+      "file": "src/index.js",
+      "line": 194,
+      "column": 11,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found chmodSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-23",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/index.js",
+      "line": 196,
+      "column": 11,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found chmodSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-24",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/index.js",
+      "line": 518,
+      "column": 107,
+      "ruleId": "security/detect-object-injection",
+      "message": "Generic Object Injection Sink",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-25",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/index.js",
+      "line": 520,
+      "column": 72,
+      "ruleId": "security/detect-object-injection",
+      "message": "Generic Object Injection Sink",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-26",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/index.js",
+      "line": 1003,
+      "column": 24,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found readFileSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-27",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/index.js",
+      "line": 1047,
+      "column": 43,
+      "ruleId": "security/detect-unsafe-regex",
+      "message": "Unsafe Regular Expression",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-28",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/index.js",
+      "line": 1075,
+      "column": 43,
+      "ruleId": "security/detect-unsafe-regex",
+      "message": "Unsafe Regular Expression",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-29",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/index.js",
+      "line": 1308,
+      "column": 9,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found existsSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-30",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/index.js",
+      "line": 1309,
+      "column": 5,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found mkdirSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-31",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "MEDIUM",
+      "classification": "POTENTIAL_RISK",
+      "status": "NOT_FIXED",
+      "file": "src/index.js",
+      "line": 1311,
+      "column": 11,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found chmodSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-32",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/index.js",
+      "line": 1312,
+      "column": 73,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found statSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-33",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "MEDIUM",
+      "classification": "POTENTIAL_RISK",
+      "status": "NOT_FIXED",
+      "file": "src/postgres-store.js",
+      "line": 418,
+      "column": 60,
+      "ruleId": "security/detect-object-injection",
+      "message": "Generic Object Injection Sink",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-34",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/postgres-store.js",
+      "line": 420,
+      "column": 59,
+      "ruleId": "security/detect-object-injection",
+      "message": "Generic Object Injection Sink",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-35",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/postgres-store.js",
+      "line": 849,
+      "column": 29,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found readFileSync from package \"node:fs\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-36",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/provider-adapters.js",
+      "line": 8,
+      "column": 19,
+      "ruleId": "security/detect-object-injection",
+      "message": "Variable Assigned to Object Injection Sink",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-37",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/provider-adapters.js",
+      "line": 12,
+      "column": 16,
+      "ruleId": "security/detect-object-injection",
+      "message": "Generic Object Injection Sink",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-38",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/smtp-transport.js",
+      "line": 88,
+      "column": 121,
+      "ruleId": "security/detect-unsafe-regex",
+      "message": "Unsafe Regular Expression",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-39",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "src/smtp-transport.js",
+      "line": 154,
+      "column": 137,
+      "ruleId": "security/detect-unsafe-regex",
+      "message": "Unsafe Regular Expression",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-40",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "test/postry.test.js",
+      "line": 205,
+      "column": 65,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found readFile from package \"node:fs/promises\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-41",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "test/postry.test.js",
+      "line": 413,
+      "column": 24,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found readFile from package \"node:fs/promises\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    },
+    {
+      "id": "ESLINT-V2-42",
+      "sourceAudit": "V2 ESLint Security",
+      "severity": "LOW",
+      "classification": "FALSE_POSITIVE",
+      "status": "FALSE_POSITIVE_VERIFIED",
+      "file": "test/postry.test.js",
+      "line": 414,
+      "column": 25,
+      "ruleId": "security/detect-non-literal-fs-filename",
+      "message": "Found readFile from package \"node:fs/promises\" with non literal argument at index 0",
+      "reviewEvidence": "audit/v2/ESLINT_SECURITY_REVIEW.md"
+    }
+  ],
+  "additionalSastFindings": [
+    {
+      "id": "SEMGREP-V2-001",
+      "sourceAudit": "V2 Semgrep CE",
+      "severity": "MEDIUM",
+      "status": "NOT_FIXED",
+      "file": ".npmrc",
+      "rootCause": "No minimum dependency release age is configured; Semgrep reports a supply-chain policy gap.",
+      "evidence": "audit/v2/evidence/semgrep.json",
+      "verificationCaveat": "The report lists 119 scanned paths but its JSON has targets=[] and total_bytes=0; rerun required."
+    }
+  ]
+}

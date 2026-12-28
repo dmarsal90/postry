@@ -1,0 +1,36 @@
+✔ PostgreSQL queue claims jobs across independent workers and enforces scope and leases (357.152187ms)
+✔ PostgreSQL store persists scoped messages and atomically enqueues durable work (219.177536ms)
+✔ PostgreSQL store delivers queued mail through a local Postry SMTP receiver (261.933411ms)
+✔ PostgreSQL SMTP receiver persists mail and rejects unknown recipients (326.387913ms)
+✔ PostgresStore.close stops an API listener it owns (5.825734ms)
+✔ domain diagnostics report MX, SPF and DMARC from injected DNS results (4.316691ms)
+✔ domain diagnostics distinguish missing and temporary DNS errors (0.74635ms)
+✔ domain diagnostics reject invalid DNS names before lookup (0.757805ms)
+✔ creates tenant, project and key; key secret is not stored in the database (28.51635ms)
+✔ domain ownership requires the project TXT challenge before mailbox or sender use (17.37502ms)
+✔ migrates the original completed-job schema without losing data (10.125104ms)
+✔ address registry migration preserves global mailbox and alias uniqueness after restart (11.207681ms)
+✔ durable queue survives restart and captures idempotently (12.183118ms)
+✔ SQLite backup restores a consistent snapshot with a matching checksum (20.172959ms)
+✔ rejects a revoked key and rejects a key scoped to another project (8.044179ms)
+✔ validates message header injection and payload size (11.061778ms)
+✔ rejects deterministic header injection corpus without persisting messages (14.388573ms)
+✔ drafts, templates and provider contracts are scoped to the authenticated project (14.628905ms)
+✔ sending the same SQLite draft repeatedly atomically creates one message (10.19823ms)
+✔ loopback API exposes scoped mailbox, queue and message flows (112.71497ms)
+✔ expired queue lease is reclaimed and stale worker cannot complete it (13.211636ms)
+✔ background worker drains the persistent queue (9.602672ms)
+✔ queue backpressure and bounded retry exhaustion are visible (9.185216ms)
+✔ loopback SMTP receiver rejects relay and durably stores accepted MIME before 250 (451.149593ms)
+﹣ independent Postry instances deliver through STARTTLS and persist acceptance (4.815724ms) # OpenSSL is required to create the ephemeral STARTTLS certificate
+✔ inbound delivery stays isolated across domains and tenants (125.254641ms)
+✔ public SMTP requires explicit opt-in, TLS material and domain authentication (5.677665ms)
+✔ S3-compatible object store signs requests and round-trips objects against a loopback fixture (60.218271ms)
+ℹ tests 28
+ℹ suites 0
+ℹ pass 27
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 1
+ℹ todo 0
+ℹ duration_ms 2931.490316

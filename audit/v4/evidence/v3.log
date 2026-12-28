@@ -1,0 +1,106 @@
+TAP version 13
+# Subtest: audit/v3/tests/access.audit.mjs
+not ok 1 - audit/v3/tests/access.audit.mjs
+  ---
+  duration_ms: 419.239835
+  type: 'test'
+  location: '/mnt/datos/Proyectos/Postry/audit/v3/tests/access.audit.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: audit/v3/tests/capture.audit.mjs
+ok 2 - audit/v3/tests/capture.audit.mjs
+  ---
+  duration_ms: 263.390618
+  type: 'test'
+  ...
+# Subtest: audit/v3/tests/corrected.audit.mjs
+not ok 3 - audit/v3/tests/corrected.audit.mjs
+  ---
+  duration_ms: 387.625041
+  type: 'test'
+  location: '/mnt/datos/Proyectos/Postry/audit/v3/tests/corrected.audit.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: audit/v3/tests/delivery.audit.mjs
+not ok 4 - audit/v3/tests/delivery.audit.mjs
+  ---
+  duration_ms: 269.391322
+  type: 'test'
+  location: '/mnt/datos/Proyectos/Postry/audit/v3/tests/delivery.audit.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: audit/v3/tests/dkim.audit.mjs
+ok 5 - audit/v3/tests/dkim.audit.mjs
+  ---
+  duration_ms: 607.204338
+  type: 'test'
+  ...
+# Subtest: audit/v3/tests/fuzz.audit.mjs
+not ok 6 - audit/v3/tests/fuzz.audit.mjs
+  ---
+  duration_ms: 833.341644
+  type: 'test'
+  location: '/mnt/datos/Proyectos/Postry/audit/v3/tests/fuzz.audit.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: audit/v3/tests/gaps.audit.mjs
+not ok 7 - audit/v3/tests/gaps.audit.mjs
+  ---
+  duration_ms: 542.634718
+  type: 'test'
+  location: '/mnt/datos/Proyectos/Postry/audit/v3/tests/gaps.audit.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: audit/v3/tests/resilience.audit.mjs
+not ok 8 - audit/v3/tests/resilience.audit.mjs
+  ---
+  duration_ms: 679.088209
+  type: 'test'
+  location: '/mnt/datos/Proyectos/Postry/audit/v3/tests/resilience.audit.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+# Subtest: audit/v3/tests/transport.audit.mjs
+not ok 9 - audit/v3/tests/transport.audit.mjs
+  ---
+  duration_ms: 99.336337
+  type: 'test'
+  location: '/mnt/datos/Proyectos/Postry/audit/v3/tests/transport.audit.mjs:1:1'
+  failureType: 'testCodeFailure'
+  exitCode: 1
+  signal: ~
+  error: 'test failed'
+  code: 'ERR_TEST_FAILURE'
+  ...
+1..9
+# tests 9
+# suites 0
+# pass 2
+# fail 7
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 4114.518412

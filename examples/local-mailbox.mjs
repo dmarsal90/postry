@@ -19,4 +19,11 @@ const sent = await client.send({
 }, { idempotencyKey: 'postry-local-mailbox-example-v1' });
 
 console.log(`Queued ${sent.id} for ${mailbox.address}; status: ${sent.status}`);
-console.log((await client.listMailboxMessages(mailbox.id)).data);
+// The queue worker of `postry start` delivers in the background.
+let received = [];
+for (let attempt = 0; attempt < 50 && !received.length; attempt += 1) {
+  await new Promise((resolve) => setTimeout(resolve, 100));
+  received = (await client.listMailboxMessages(mailbox.id)).data;
+}
+if (!received.length) throw new Error('The message did not reach the local mailbox.');
+console.log(received.map(({ from, subject, text }) => ({ from, subject, text })));

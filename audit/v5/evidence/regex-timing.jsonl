@@ -1,0 +1,16 @@
+{"name":"spf term","sizes":[10000,40000],"ms":[0.23,0.94],"growth":4.1}
+{"name":"ipv4-mapped","sizes":[10000,40000],"ms":[0.01,0.04],"growth":2.8}
+{"name":"dns label (callers cap at 63)","sizes":[63,252],"ms":[0,0],"growth":0.2}
+{"name":"license readme section","sizes":[2000,8000],"ms":[0.01,0.02],"growth":2}
+{"name":"dsn envelope id","sizes":[50000,200000],"ms":[0.34,1.52],"growth":4.5}
+{"name":"dsn envelope id long line","sizes":[50000,200000],"ms":[0.49,1.87],"growth":3.9}
+{"name":"dsn message id","sizes":[50000,200000],"ms":[0.46,1.66],"growth":3.6}
+{"name":"dsn message id long line","sizes":[50000,200000],"ms":[0.24,0.97],"growth":4}
+{"name":"dsn recipient","sizes":[50000,200000],"ms":[0.51,2.09],"growth":4.1}
+{"name":"dsn recipient long line","sizes":[50000,200000],"ms":[0.21,0.92],"growth":4.4}
+{"name":"dsn action","sizes":[50000,200000],"ms":[0.49,2.34],"growth":4.8}
+{"name":"dsn action long line","sizes":[50000,200000],"ms":[0.31,1.32],"growth":4.3}
+{"name":"dsn blank lines","sizes":[50000,200000],"ms":[0.25,1.06],"growth":4.3}
+{"name":"dsn blank lines long line","sizes":[50000,200000],"ms":[0.03,0.21],"growth":6.3}
+{"name":"dsn spaces","sizes":[50000,200000],"ms":[0.3,1.28],"growth":4.3}
+{"name":"dsn spaces long line","sizes":[50000,200000],"ms":[0.28,1.22],"growth":4.4}

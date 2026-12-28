@@ -1,0 +1,592 @@
+bin/postry.js(7,17): error TS7006: Parameter 'name' implicitly has an 'any' type.
+bin/postry.js(7,23): error TS7006: Parameter 'fallback' implicitly has an 'any' type.
+bin/postry.js(18,39): error TS2353: Object literal may only specify known properties, and 'connectionString' does not exist in type '{ maxPendingJobs?: number | undefined; maxAttempts?: number | undefined; smtpTransport?: null | undefined; domainResolver?: { resolveTxt: (hostname: string) => Promise<string[][]>; } | undefined; }'.
+bin/postry.js(37,67): error TS2322: Type 'string[]' is not assignable to type 'never[]'.
+  Type 'string' is not assignable to type 'never'.
+bin/postry.js(56,55): error TS2339: Property 'listenApi' does not exist on type 'Postry | PostgresStore'.
+  Property 'listenApi' does not exist on type 'Postry'.
+bin/postry.js(56,83): error TS2339: Property 'listen' does not exist on type 'Postry | PostgresStore'.
+  Property 'listen' does not exist on type 'PostgresStore'.
+bin/postry.js(63,36): error TS7031: Binding element 'code' implicitly has an 'any' type.
+bin/postry.js(73,17): error TS18046: 'error' is of type 'unknown'.
+src/client.js(2,52): error TS2339: Property 'apiKey' does not exist on type '{ baseUrl?: string | undefined; fetchImpl?: { (input: RequestInfo | URL, init?: RequestInit | undefined): Promise<Response>; (input: string | ... 1 more ... | URL, init?: RequestInit | undefined): Promise<...>; } | undefined; timeoutMs?: number | undefined; }'.
+src/client.js(14,18): error TS7006: Parameter 'path' implicitly has an 'any' type.
+src/client.js(17,70): error TS2339: Property 'headers' does not exist on type '{}'.
+src/client.js(23,13): error TS2339: Property 'status' does not exist on type 'Error'.
+src/client.js(24,13): error TS2339: Property 'code' does not exist on type 'Error'.
+src/client.js(30,8): error TS7006: Parameter 'message' implicitly has an 'any' type.
+src/client.js(30,19): error TS2339: Property 'idempotencyKey' does not exist on type '{}'.
+src/client.js(38,16): error TS7006: Parameter 'domain' implicitly has an 'any' type.
+src/client.js(44,16): error TS7006: Parameter 'domain' implicitly has an 'any' type.
+src/client.js(56,17): error TS7006: Parameter 'address' implicitly has an 'any' type.
+src/client.js(68,22): error TS7006: Parameter 'mailboxId' implicitly has an 'any' type.
+src/client.js(68,33): error TS7006: Parameter 'address' implicitly has an 'any' type.
+src/client.js(74,23): error TS7006: Parameter 'mailboxId' implicitly has an 'any' type.
+src/client.js(78,15): error TS7006: Parameter 'mailboxId' implicitly has an 'any' type.
+src/client.js(82,13): error TS7006: Parameter 'draft' implicitly has an 'any' type.
+src/client.js(90,13): error TS7006: Parameter 'id' implicitly has an 'any' type.
+src/client.js(90,19): error TS2339: Property 'idempotencyKey' does not exist on type '{}'.
+src/client.js(96,16): error TS7006: Parameter 'template' implicitly has an 'any' type.
+src/client.js(100,18): error TS7006: Parameter 'name' implicitly has an 'any' type.
+src/dkim.js(4,23): error TS7006: Parameter 'raw' implicitly has an 'any' type.
+src/dkim.js(19,24): error TS7006: Parameter 'body' implicitly has an 'any' type.
+src/dkim.js(26,26): error TS7006: Parameter 'header' implicitly has an 'any' type.
+src/dkim.js(30,24): error TS7006: Parameter 'headers' implicitly has an 'any' type.
+src/dkim.js(30,33): error TS7006: Parameter 'names' implicitly has an 'any' type.
+src/dkim.js(34,42): error TS7006: Parameter 'header' implicitly has an 'any' type.
+src/dkim.js(34,50): error TS7006: Parameter 'candidate' implicitly has an 'any' type.
+src/dkim.js(42,17): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/dkim.js(43,51): error TS7006: Parameter 'part' implicitly has an 'any' type.
+src/dkim.js(43,94): error TS7006: Parameter 'part' implicitly has an 'any' type.
+src/dkim.js(49,36): error TS7031: Binding element 'domain' implicitly has an 'any' type.
+src/dkim.js(49,44): error TS7031: Binding element 'selector' implicitly has an 'any' type.
+src/dkim.js(49,54): error TS7031: Binding element 'privateKey' implicitly has an 'any' type.
+src/dkim.js(56,10): error TS7006: Parameter 'raw' implicitly has an 'any' type.
+src/dkim.js(71,34): error TS7006: Parameter 'raw' implicitly has an 'any' type.
+src/dkim.js(73,49): error TS18047: 'header' is possibly 'null'.
+src/dkim.js(77,17): error TS7006: Parameter 'reason' implicitly has an 'any' type.
+src/dkim.js(82,101): error TS18046: 'error' is of type 'unknown'.
+src/dkim.js(89,62): error TS7006: Parameter 'name' implicitly has an 'any' type.
+src/domain-auth.js(6,19): error TS7006: Parameter 'address' implicitly has an 'any' type.
+src/domain-auth.js(11,21): error TS7006: Parameter 'records' implicitly has an 'any' type.
+src/domain-auth.js(11,46): error TS7006: Parameter 'parts' implicitly has an 'any' type.
+src/domain-auth.js(13,21): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/domain-auth.js(14,35): error TS7006: Parameter 'result' implicitly has an 'any' type.
+src/domain-auth.js(14,43): error TS7006: Parameter 'part' implicitly has an 'any' type.
+src/domain-auth.js(17,21): error TS7006: Parameter 'input' implicitly has an 'any' type.
+src/domain-auth.js(28,25): error TS7006: Parameter 'result' implicitly has an 'any' type.
+src/domain-auth.js(28,33): error TS7006: Parameter 'group' implicitly has an 'any' type.
+src/domain-auth.js(31,17): error TS7006: Parameter 'candidate' implicitly has an 'any' type.
+src/domain-auth.js(31,28): error TS7006: Parameter 'network' implicitly has an 'any' type.
+src/domain-auth.js(31,37): error TS7006: Parameter 'prefix' implicitly has an 'any' type.
+src/domain-auth.js(42,23): error TS7006: Parameter 'resolver' implicitly has an 'any' type.
+src/domain-auth.js(42,33): error TS7006: Parameter 'name' implicitly has an 'any' type.
+src/domain-auth.js(44,57): error TS18046: 'error' is of type 'unknown'.
+src/domain-auth.js(47,37): error TS7031: Binding element 'ip' implicitly has an 'any' type.
+src/domain-auth.js(47,41): error TS7031: Binding element 'mailFrom' implicitly has an 'any' type.
+src/domain-auth.js(52,16): error TS7006: Parameter 'name' implicitly has an 'any' type.
+src/domain-auth.js(53,26): error TS7006: Parameter 'name' implicitly has an 'any' type.
+src/domain-auth.js(53,252): error TS18046: 'error' is of type 'unknown'.
+src/domain-auth.js(54,26): error TS7006: Parameter 'name' implicitly has an 'any' type.
+src/domain-auth.js(54,252): error TS18046: 'error' is of type 'unknown'.
+src/domain-auth.js(56,9): error TS7023: 'evaluate' implicitly has return type 'any' because it does not have a return type annotation and is referenced directly or indirectly in one of its return expressions.
+src/domain-auth.js(56,27): error TS7006: Parameter 'domain' implicitly has an 'any' type.
+src/domain-auth.js(59,49): error TS7006: Parameter 'record' implicitly has an 'any' type.
+src/domain-auth.js(60,28): error TS18046: 'error' is of type 'unknown'.
+src/domain-auth.js(92,13): error TS7034: Variable 'mxRecords' implicitly has type 'any[]' in some locations where its type cannot be determined.
+src/domain-auth.js(94,63): error TS18046: 'error' is of type 'unknown'.
+src/domain-auth.js(96,26): error TS7005: Variable 'mxRecords' implicitly has an 'any[]' type.
+src/domain-auth.js(104,15): error TS7022: 'included' implicitly has type 'any' because it does not have a type annotation and is referenced directly or indirectly in its own initializer.
+src/domain-auth.js(122,39): error TS7031: Binding element 'fromDomain' implicitly has an 'any' type.
+src/domain-auth.js(122,51): error TS7031: Binding element 'envelopeDomain' implicitly has an 'any' type.
+src/domain-auth.js(122,67): error TS7031: Binding element 'spfResult' implicitly has an 'any' type.
+src/domain-auth.js(122,78): error TS7031: Binding element 'dkimResults' implicitly has an 'any[]' type.
+src/domain-auth.js(122,124): error TS7031: Binding element 'organizationalDomain' implicitly has an 'any' type.
+src/domain-auth.js(124,61): error TS7006: Parameter 'name' implicitly has an 'any' type.
+src/domain-auth.js(127,78): error TS7006: Parameter 'record' implicitly has an 'any' type.
+src/domain-auth.js(128,57): error TS18046: 'error' is of type 'unknown'.
+src/domain-auth.js(131,80): error TS7006: Parameter 'record' implicitly has an 'any' type.
+src/domain-auth.js(132,59): error TS18046: 'error' is of type 'unknown'.
+src/domain-auth.js(136,62): error TS7006: Parameter 'part' implicitly has an 'any' type.
+src/domain-auth.js(136,105): error TS7006: Parameter 'part' implicitly has an 'any' type.
+src/domain-auth.js(141,20): error TS7006: Parameter 'authDomain' implicitly has an 'any' type.
+src/domain-auth.js(141,32): error TS7006: Parameter 'strict' implicitly has an 'any' type.
+src/domain-diagnostics.js(4,26): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/domain-diagnostics.js(16,30): error TS7006: Parameter 'query' implicitly has an 'any' type.
+src/domain-diagnostics.js(21,9): error TS18046: 'error' is of type 'unknown'.
+src/domain-diagnostics.js(21,37): error TS18046: 'error' is of type 'unknown'.
+src/domain-diagnostics.js(22,44): error TS18046: 'error' is of type 'unknown'.
+src/domain-diagnostics.js(22,70): error TS18046: 'error' is of type 'unknown'.
+src/domain-diagnostics.js(26,29): error TS7006: Parameter 'selectors' implicitly has an 'any' type.
+src/domain-diagnostics.js(36,38): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/domain-diagnostics.js(36,62): error TS7031: Binding element 'dkimSelectors' implicitly has an 'any[]' type.
+src/domain-diagnostics.js(39,29): error TS2339: Property 'resolveMx' does not exist on type '{}'.
+src/domain-diagnostics.js(40,30): error TS2339: Property 'resolveTxt' does not exist on type '{}'.
+src/domain-diagnostics.js(48,39): error TS7006: Parameter 'parts' implicitly has an 'any' type.
+src/domain-diagnostics.js(48,73): error TS7006: Parameter 'record' implicitly has an 'any' type.
+src/domain-diagnostics.js(49,46): error TS7006: Parameter 'parts' implicitly has an 'any' type.
+src/domain-diagnostics.js(49,80): error TS7006: Parameter 'record' implicitly has an 'any' type.
+src/domain-diagnostics.js(50,25): error TS7006: Parameter 'records' implicitly has an 'any' type.
+src/domain-diagnostics.js(60,57): error TS7031: Binding element 'exchange' implicitly has an 'any' type.
+src/domain-diagnostics.js(60,67): error TS7031: Binding element 'priority' implicitly has an 'any' type.
+src/domain-diagnostics.js(60,114): error TS7006: Parameter 'a' implicitly has an 'any' type.
+src/domain-diagnostics.js(60,117): error TS7006: Parameter 'b' implicitly has an 'any' type.
+src/domain-diagnostics.js(66,43): error TS7006: Parameter 'parts' implicitly has an 'any' type.
+src/domain-diagnostics.js(66,77): error TS7006: Parameter 'record' implicitly has an 'any' type.
+src/domain-verification.js(4,37): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/domain-verification.js(16,33): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/domain-verification.js(21,42): error TS7006: Parameter 'domain' implicitly has an 'any' type.
+src/domain-verification.js(21,50): error TS7006: Parameter 'token' implicitly has an 'any' type.
+src/dsn.js(1,43): error TS7006: Parameter 'raw' implicitly has an 'any' type.
+src/index.js(24,17): error TS7006: Parameter 'secret' implicitly has an 'any' type.
+src/index.js(25,15): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/index.js(26,21): error TS7006: Parameter 'message' implicitly has an 'any' type.
+src/index.js(27,29): error TS7006: Parameter 'transport' implicitly has an 'any' type.
+src/index.js(27,40): error TS7006: Parameter 'attempts' implicitly has an 'any' type.
+src/index.js(34,27): error TS7006: Parameter 'path' implicitly has an 'any' type.
+src/index.js(40,26): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/index.js(40,33): error TS7006: Parameter 'field' implicitly has an 'any' type.
+src/index.js(47,26): error TS7006: Parameter 'input' implicitly has an 'any' type.
+src/index.js(66,17): error TS2339: Property 'mode' does not exist on type '{}'.
+src/index.js(66,33): error TS2339: Property 'mode' does not exist on type '{}'.
+src/index.js(67,37): error TS2339: Property 'dataDir' does not exist on type '{}'.
+src/index.js(70,51): error TS2339: Property 'databaseFile' does not exist on type '{}'.
+src/index.js(178,76): error TS2339: Property 'queue' does not exist on type '{}'.
+src/index.js(178,130): error TS2339: Property 'smtpTransport' does not exist on type '{}'.
+src/index.js(179,24): error TS2339: Property 'webhook' does not exist on type '{}'.
+src/index.js(179,66): error TS2339: Property 'allowPublicSmtp' does not exist on type '{}'.
+src/index.js(179,116): error TS2339: Property 'domainResolver' does not exist on type '{}'.
+src/index.js(182,26): error TS2339: Property 'backupPath' does not exist on type '{}'.
+src/index.js(182,38): error TS2339: Property 'dataDir' does not exist on type '{}'.
+src/index.js(186,47): error TS2339: Property 'databaseFile' does not exist on type '{}'.
+src/index.js(197,82): error TS2339: Property 'databaseFile' does not exist on type '{}'.
+src/index.js(200,15): error TS7006: Parameter 'db' implicitly has an 'any' type.
+src/index.js(200,19): error TS7006: Parameter 'dataDir' implicitly has an 'any' type.
+src/index.js(200,28): error TS7006: Parameter 'databasePath' implicitly has an 'any' type.
+src/index.js(200,44): error TS7031: Binding element 'maxPendingJobs' implicitly has an 'any' type.
+src/index.js(200,60): error TS7031: Binding element 'smtpTransport' implicitly has an 'any' type.
+src/index.js(200,75): error TS7031: Binding element 'webhook' implicitly has an 'any' type.
+src/index.js(200,84): error TS7031: Binding element 'allowPublicSmtp' implicitly has an 'any' type.
+src/index.js(200,101): error TS7031: Binding element 'domainResolver' implicitly has an 'any' type.
+src/index.js(227,18): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/index.js(227,28): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/index.js(227,57): error TS7031: Binding element 'type' implicitly has an 'any' type.
+src/index.js(227,63): error TS7031: Binding element 'data' implicitly has an 'any' type.
+src/index.js(236,37): error TS7031: Binding element 'name' implicitly has an 'any' type.
+src/index.js(243,19): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/index.js(243,48): error TS7031: Binding element 'name' implicitly has an 'any' type.
+src/index.js(247,27): error TS2322: Type '"local"' is not assignable to type '`${string}-${string}-${string}-${string}-${string}`'.
+src/index.js(254,18): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/index.js(254,28): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/index.js(254,39): error TS7031: Binding element 'name' implicitly has an 'any' type.
+src/index.js(264,18): error TS7031: Binding element 'apiKey' implicitly has an 'any' type.
+src/index.js(264,26): error TS7031: Binding element 'domain' implicitly has an 'any' type.
+src/index.js(274,11): error TS18046: 'error' is of type 'unknown'.
+src/index.js(274,80): error TS18046: 'error' is of type 'unknown'.
+src/index.js(282,24): error TS2339: Property 'apiKey' does not exist on type '{ resolver?: any; }'.
+src/index.js(282,32): error TS2339: Property 'domain' does not exist on type '{ resolver?: any; }'.
+src/index.js(294,45): error TS18046: 'error' is of type 'unknown'.
+src/index.js(297,29): error TS7006: Parameter 'parts' implicitly has an 'any' type.
+src/index.js(298,32): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/index.js(309,17): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/index.js(313,52): error TS7006: Parameter 'row' implicitly has an 'any' type.
+src/index.js(316,26): error TS7006: Parameter 'owner' implicitly has an 'any' type.
+src/index.js(316,33): error TS7006: Parameter 'address' implicitly has an 'any' type.
+src/index.js(316,42): error TS7006: Parameter 'resource' implicitly has an 'any' type.
+src/index.js(323,18): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/index.js(323,28): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/index.js(323,39): error TS7031: Binding element 'keyId' implicitly has an 'any' type.
+src/index.js(330,17): error TS7006: Parameter 'secret' implicitly has an 'any' type.
+src/index.js(340,19): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/index.js(340,29): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/index.js(340,40): error TS7031: Binding element 'address' implicitly has an 'any' type.
+src/index.js(340,49): error TS7031: Binding element 'apiKey' implicitly has an 'any' type.
+src/index.js(354,11): error TS18046: 'error' is of type 'unknown'.
+src/index.js(354,80): error TS18046: 'error' is of type 'unknown'.
+src/index.js(357,11): error TS18046: 'error' is of type 'unknown'.
+src/index.js(363,19): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number | undefined; }'.
+src/index.js(372,17): error TS7031: Binding element 'apiKey' implicitly has an 'any' type.
+src/index.js(372,25): error TS7031: Binding element 'mailboxId' implicitly has an 'any' type.
+src/index.js(372,36): error TS7031: Binding element 'address' implicitly has an 'any' type.
+src/index.js(389,11): error TS18046: 'error' is of type 'unknown'.
+src/index.js(389,80): error TS18046: 'error' is of type 'unknown'.
+src/index.js(397,13): error TS7006: Parameter 'input' implicitly has an 'any' type.
+src/index.js(421,16): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number | undefined; }'.
+src/index.js(426,59): error TS7006: Parameter 'row' implicitly has an 'any' type.
+src/index.js(429,14): error TS7031: Binding element 'apiKey' implicitly has an 'any' type.
+src/index.js(429,22): error TS7031: Binding element 'id' implicitly has an 'any' type.
+src/index.js(438,15): error TS7031: Binding element 'apiKey' implicitly has an 'any' type.
+src/index.js(438,23): error TS7031: Binding element 'id' implicitly has an 'any' type.
+src/index.js(438,27): error TS7031: Binding element 'idempotencyKey' implicitly has an 'any' type.
+src/index.js(496,18): error TS7031: Binding element 'apiKey' implicitly has an 'any' type.
+src/index.js(496,26): error TS7031: Binding element 'name' implicitly has an 'any' type.
+src/index.js(496,32): error TS7031: Binding element 'subject' implicitly has an 'any' type.
+src/index.js(509,20): error TS7031: Binding element 'apiKey' implicitly has an 'any' type.
+src/index.js(509,28): error TS7031: Binding element 'name' implicitly has an 'any' type.
+src/index.js(517,26): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/index.js(517,33): error TS7006: Parameter 'escape' implicitly has an 'any' type.
+src/index.js(517,95): error TS7006: Parameter '_' implicitly has an 'any' type.
+src/index.js(517,98): error TS7006: Parameter 'key' implicitly has an 'any' type.
+src/index.js(518,42): error TS7006: Parameter 'object' implicitly has an 'any' type.
+src/index.js(518,50): error TS7006: Parameter 'part' implicitly has an 'any' type.
+src/index.js(520,71): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Type 'string | undefined' is not assignable to type 'string'.
+      Type 'undefined' is not assignable to type 'string'.
+src/index.js(530,8): error TS7006: Parameter 'input' implicitly has an 'any' type.
+src/index.js(612,17): error TS7031: Binding element 'jobId' implicitly has an 'any' type.
+src/index.js(612,24): error TS7031: Binding element 'workerId' implicitly has an 'any' type.
+src/index.js(645,13): error TS7031: Binding element 'jobId' implicitly has an 'any' type.
+src/index.js(645,20): error TS7031: Binding element 'workerId' implicitly has an 'any' type.
+src/index.js(691,29): error TS2339: Property 'leaseMs' does not exist on type '{}'.
+src/index.js(704,61): error TS7006: Parameter 'row' implicitly has an 'any' type.
+src/index.js(706,82): error TS2353: Object literal may only specify known properties, and 'dkim' does not exist in type '{ messageId?: `${string}-${string}-${string}-${string}-${string}` | undefined; date?: Date | undefined; }'.
+src/index.js(716,46): error TS18046: 'error' is of type 'unknown'.
+src/index.js(716,69): error TS18046: 'error' is of type 'unknown'.
+src/index.js(743,30): error TS18046: 'error' is of type 'unknown'.
+src/index.js(753,20): error TS18046: 'error' is of type 'unknown'.
+src/index.js(754,23): error TS18046: 'error' is of type 'unknown'.
+src/index.js(755,22): error TS18046: 'error' is of type 'unknown'.
+src/index.js(767,51): error TS18046: 'error' is of type 'unknown'.
+src/index.js(769,97): error TS18046: 'error' is of type 'unknown'.
+src/index.js(775,22): error TS7006: Parameter 'job' implicitly has an 'any' type.
+src/index.js(775,27): error TS7006: Parameter 'accepted' implicitly has an 'any' type.
+src/index.js(775,37): error TS7006: Parameter 'rejected' implicitly has an 'any' type.
+src/index.js(808,9): error TS7034: Variable 'timer' implicitly has type 'any' in some locations where its type cannot be determined.
+src/index.js(809,9): error TS7034: Variable 'inFlight' implicitly has type 'any' in some locations where its type cannot be determined.
+src/index.js(812,20): error TS7005: Variable 'timer' implicitly has an 'any' type.
+src/index.js(814,14): error TS7005: Variable 'inFlight' implicitly has an 'any' type.
+src/index.js(829,25): error TS2554: Expected 0 arguments, but got 1.
+src/index.js(829,58): error TS18046: 'error' is of type 'unknown'.
+src/index.js(829,78): error TS18046: 'error' is of type 'unknown'.
+src/index.js(842,16): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/index.js(847,52): error TS7006: Parameter 'row' implicitly has an 'any' type.
+src/index.js(850,16): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number | undefined; }'.
+src/index.js(857,59): error TS7006: Parameter 'row' implicitly has an 'any' type.
+src/index.js(902,13): error TS7006: Parameter 'report' implicitly has an 'any' type.
+src/index.js(902,21): error TS7006: Parameter 'tenantId' implicitly has an 'any' type.
+src/index.js(902,31): error TS7006: Parameter 'projectId' implicitly has an 'any' type.
+src/index.js(935,25): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number | undefined; }'.
+src/index.js(935,33): error TS2339: Property 'mailboxId' does not exist on type '{ limit?: number | undefined; }'.
+src/index.js(944,13): error TS7006: Parameter 'row' implicitly has an 'any' type.
+src/index.js(947,17): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number | undefined; }'.
+src/index.js(947,25): error TS2339: Property 'mailboxId' does not exist on type '{ limit?: number | undefined; }'.
+src/index.js(949,49): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number | undefined; }'.
+src/index.js(962,18): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number | undefined; }'.
+src/index.js(968,59): error TS7006: Parameter 'row' implicitly has an 'any' type.
+src/index.js(976,25): error TS7006: Parameter 'status' implicitly has an 'any' type.
+src/index.js(976,33): error TS7006: Parameter 'body' implicitly has an 'any' type.
+src/index.js(991,11): error TS18048: 'req.headers.authorization' is possibly 'undefined'.
+src/index.js(992,29): error TS7006: Parameter 'operation' implicitly has an 'any' type.
+src/index.js(995,26): error TS18046: 'error' is of type 'unknown'.
+src/index.js(996,149): error TS18046: 'error' is of type 'unknown'.
+src/index.js(999,49): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string'.
+  Type 'undefined' is not assignable to type 'string'.
+src/index.js(1012,49): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ resolver?: any; }'.
+src/index.js(1016,31): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string | URL'.
+  Type 'undefined' is not assignable to type 'string | URL'.
+src/index.js(1017,47): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number | undefined; }'.
+src/index.js(1022,31): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string | URL'.
+  Type 'undefined' is not assignable to type 'string | URL'.
+src/index.js(1023,44): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number | undefined; }'.
+src/index.js(1050,31): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string | URL'.
+  Type 'undefined' is not assignable to type 'string | URL'.
+src/index.js(1051,45): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number | undefined; }'.
+src/index.js(1060,26): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1061,149): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1069,58): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number | undefined; }'.
+src/index.js(1071,26): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1072,149): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1080,31): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string | URL'.
+  Type 'undefined' is not assignable to type 'string | URL'.
+src/index.js(1081,67): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number | undefined; }'.
+src/index.js(1083,26): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1084,149): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1099,51): error TS2345: Argument of type '{ address: any; apiKey: string | undefined; }' is not assignable to parameter of type '{ tenantId: any; projectId: any; address: any; apiKey: any; }'.
+  Type '{ address: any; apiKey: string | undefined; }' is missing the following properties from type '{ tenantId: any; projectId: any; address: any; apiKey: any; }': tenantId, projectId
+src/index.js(1101,26): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1102,149): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1120,26): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1121,149): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1128,31): error TS2345: Argument of type 'string | undefined' is not assignable to parameter of type 'string | URL'.
+  Type 'undefined' is not assignable to type 'string | URL'.
+src/index.js(1129,60): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number | undefined; }'.
+src/index.js(1131,26): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1132,149): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1146,20): error TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+src/index.js(1152,18): error TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+src/index.js(1158,17): error TS2531: Object is possibly 'null'.
+src/index.js(1158,34): error TS2339: Property 'port' does not exist on type 'string | AddressInfo'.
+  Property 'port' does not exist on type 'string'.
+src/index.js(1165,83): error TS2339: Property 'key' does not exist on type '{ host?: string | undefined; port?: number | undefined; maxMessageBytes?: number | undefined; requireTls?: boolean | undefined; domainAuth?: {} | undefined; onError?: (() => void) | undefined; }'.
+src/index.js(1165,88): error TS2339: Property 'cert' does not exist on type '{ host?: string | undefined; port?: number | undefined; maxMessageBytes?: number | undefined; requireTls?: boolean | undefined; domainAuth?: {} | undefined; onError?: (() => void) | undefined; }'.
+src/index.js(1169,52): error TS2339: Property 'verifySpf' does not exist on type '{}'.
+src/index.js(1169,77): error TS2339: Property 'verifyDmarc' does not exist on type '{}'.
+src/index.js(1204,25): error TS2339: Property 'verifySpf' does not exist on type '{}'.
+src/index.js(1205,136): error TS2339: Property 'resolver' does not exist on type '{}'.
+src/index.js(1206,39): error TS2339: Property 'postrySpf' does not exist on type 'SMTPServerSession'.
+src/index.js(1207,34): error TS2339: Property 'postrySpf' does not exist on type 'SMTPServerSession'.
+src/index.js(1210,15): error TS7034: Variable 'chunks' implicitly has type 'any[]' in some locations where its type cannot be determined.
+src/index.js(1214,25): error TS7019: Rest parameter 'args' implicitly has an 'any[]' type.
+src/index.js(1230,37): error TS7005: Variable 'chunks' implicitly has an 'any[]' type.
+src/index.js(1234,63): error TS2339: Property 'address' does not exist on type 'false | SMTPServerAddress'.
+  Property 'address' does not exist on type 'false'.
+src/index.js(1235,48): error TS2339: Property 'postrySpf' does not exist on type 'SMTPServerSession'.
+src/index.js(1239,28): error TS2339: Property 'verifyDmarc' does not exist on type '{}'.
+src/index.js(1242,28): error TS2339: Property 'verifyDmarc' does not exist on type '{}'.
+src/index.js(1243,35): error TS2322: Type '{ status: string; reason: any; domain: any; selector: any; } | { status: string; }' is not assignable to type 'never'.
+  Type '{ status: string; reason: any; domain: any; selector: any; }' is not assignable to type 'never'.
+src/index.js(1243,82): error TS2339: Property 'resolver' does not exist on type '{}'.
+src/index.js(1245,69): error TS2339: Property 'resolver' does not exist on type '{}'.
+src/index.js(1245,112): error TS2339: Property 'organizationalDomain' does not exist on type '{}'.
+src/index.js(1261,119): error TS2339: Property 'address' does not exist on type 'false | SMTPServerAddress'.
+  Property 'address' does not exist on type 'false'.
+src/index.js(1273,46): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1273,67): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1273,127): error TS18046: 'error' is of type 'unknown'.
+src/index.js(1280,21): error TS2554: Expected 0 arguments, but got 1.
+src/index.js(1280,60): error TS2339: Property 'code' does not exist on type 'Error'.
+src/index.js(1280,80): error TS2339: Property 'code' does not exist on type 'Error'.
+src/index.js(1283,31): error TS7006: Parameter 'error' implicitly has an 'any' type.
+src/index.js(1289,30): error TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+src/index.js(1291,23): error TS7006: Parameter 'error' implicitly has an 'any' type.
+src/index.js(1294,18): error TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+src/index.js(1298,37): error TS2531: Object is possibly 'null'.
+src/index.js(1298,59): error TS2339: Property 'port' does not exist on type 'string | AddressInfo'.
+  Property 'port' does not exist on type 'string'.
+src/index.js(1303,18): error TS2339: Property 'destination' does not exist on type '{}'.
+src/mime.js(3,22): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/mime.js(9,23): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/mime.js(15,23): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/mime.js(29,23): error TS7006: Parameter 'name' implicitly has an 'any' type.
+src/mime.js(29,29): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/mime.js(44,21): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/mime.js(46,35): error TS7006: Parameter 'message' implicitly has an 'any' type.
+src/mime.js(46,91): error TS2339: Property 'dkim' does not exist on type '{ messageId?: `${string}-${string}-${string}-${string}-${string}` | undefined; date?: Date | undefined; }'.
+src/postgres-queue.js(2,22): error TS7016: Could not find a declaration file for module 'pg'. '/tmp/claude-1000/s/503941984873/scratchpad/v2/src/node_modules/pg/esm/index.mjs' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/pg` if it exists or add a new declaration (.d.ts) file containing `declare module 'pg';`
+src/postgres-queue.js(4,26): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/postgres-queue.js(4,36): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/postgres-queue.js(11,17): error TS2339: Property 'connectionString' does not exist on type '{ maxAttempts?: number | undefined; }'.
+src/postgres-queue.js(11,35): error TS2339: Property 'pool' does not exist on type '{ maxAttempts?: number | undefined; }'.
+src/postgres-queue.js(39,19): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/postgres-queue.js(39,29): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/postgres-queue.js(39,40): error TS7031: Binding element 'payload' implicitly has an 'any' type.
+src/postgres-queue.js(75,20): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/postgres-queue.js(75,30): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/postgres-queue.js(75,41): error TS7031: Binding element 'jobId' implicitly has an 'any' type.
+src/postgres-queue.js(75,48): error TS7031: Binding element 'workerId' implicitly has an 'any' type.
+src/postgres-queue.js(83,16): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/postgres-queue.js(83,26): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/postgres-queue.js(83,37): error TS7031: Binding element 'jobId' implicitly has an 'any' type.
+src/postgres-queue.js(83,44): error TS7031: Binding element 'workerId' implicitly has an 'any' type.
+src/postgres-queue.js(97,17): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/postgres-queue.js(97,27): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/postgres-queue.js(101,48): error TS7006: Parameter 'row' implicitly has an 'any' type.
+src/postgres-store.js(5,22): error TS7016: Could not find a declaration file for module 'pg'. '/tmp/claude-1000/s/503941984873/scratchpad/v2/src/node_modules/pg/esm/index.mjs' implicitly has an 'any' type.
+  Try `npm i --save-dev @types/pg` if it exists or add a new declaration (.d.ts) file containing `declare module 'pg';`
+src/postgres-store.js(14,20): error TS7006: Parameter 'secret' implicitly has an 'any' type.
+src/postgres-store.js(15,18): error TS7006: Parameter 'message' implicitly has an 'any' type.
+src/postgres-store.js(17,29): error TS7006: Parameter 'transport' implicitly has an 'any' type.
+src/postgres-store.js(17,40): error TS7006: Parameter 'attempts' implicitly has an 'any' type.
+src/postgres-store.js(29,18): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/postgres-store.js(29,25): error TS7006: Parameter 'field' implicitly has an 'any' type.
+src/postgres-store.js(34,25): error TS7006: Parameter 'input' implicitly has an 'any' type.
+src/postgres-store.js(38,28): error TS7006: Parameter 'recipient' implicitly has an 'any' type.
+src/postgres-store.js(53,17): error TS2339: Property 'connectionString' does not exist on type '{ maxPendingJobs?: number | undefined; maxAttempts?: number | undefined; smtpTransport?: null | undefined; domainResolver?: { resolveTxt: (hostname: string) => Promise<string[][]>; } | undefined; }'.
+src/postgres-store.js(53,35): error TS2339: Property 'pool' does not exist on type '{ maxPendingJobs?: number | undefined; maxAttempts?: number | undefined; smtpTransport?: null | undefined; domainResolver?: { resolveTxt: (hostname: string) => Promise<string[][]>; } | undefined; }'.
+src/postgres-store.js(63,38): error TS2353: Object literal may only specify known properties, and 'pool' does not exist in type '{ maxAttempts?: number | undefined; }'.
+src/postgres-store.js(66,70): error TS2339: Property 'direct' does not exist on type 'never'.
+src/postgres-store.js(66,101): error TS2339: Property 'host' does not exist on type 'never'.
+src/postgres-store.js(69,5): error TS7008: Member 'smtpTransport' implicitly has an 'any' type.
+src/postgres-store.js(157,43): error TS7031: Binding element 'name' implicitly has an 'any' type.
+src/postgres-store.js(163,25): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/postgres-store.js(163,54): error TS7031: Binding element 'name' implicitly has an 'any' type.
+src/postgres-store.js(170,24): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/postgres-store.js(170,34): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/postgres-store.js(170,45): error TS7031: Binding element 'name' implicitly has an 'any' type.
+src/postgres-store.js(179,23): error TS7006: Parameter 'apiKey' implicitly has an 'any' type.
+src/postgres-store.js(186,24): error TS7031: Binding element 'apiKey' implicitly has an 'any' type.
+src/postgres-store.js(186,32): error TS7031: Binding element 'domain' implicitly has an 'any' type.
+src/postgres-store.js(195,11): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(201,24): error TS2339: Property 'apiKey' does not exist on type '{ resolver?: { resolveTxt: (hostname: string) => Promise<string[][]>; } | undefined; }'.
+src/postgres-store.js(201,32): error TS2339: Property 'domain' does not exist on type '{ resolver?: { resolveTxt: (hostname: string) => Promise<string[][]>; } | undefined; }'.
+src/postgres-store.js(212,45): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(228,23): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/postgres-store.js(233,29): error TS7006: Parameter 'row' implicitly has an 'any' type.
+src/postgres-store.js(236,32): error TS7006: Parameter 'owner' implicitly has an 'any' type.
+src/postgres-store.js(236,39): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/postgres-store.js(236,46): error TS7006: Parameter 'resource' implicitly has an 'any' type.
+src/postgres-store.js(243,24): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/postgres-store.js(243,34): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/postgres-store.js(243,63): error TS7031: Binding element 'type' implicitly has an 'any' type.
+src/postgres-store.js(243,69): error TS7031: Binding element 'data' implicitly has an 'any' type.
+src/postgres-store.js(250,24): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/postgres-store.js(250,34): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/postgres-store.js(250,45): error TS7031: Binding element 'keyId' implicitly has an 'any' type.
+src/postgres-store.js(256,25): error TS7031: Binding element 'apiKey' implicitly has an 'any' type.
+src/postgres-store.js(256,42): error TS7031: Binding element 'mailboxAddress' implicitly has an 'any' type.
+src/postgres-store.js(272,11): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(277,25): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number | undefined; }'.
+src/postgres-store.js(287,23): error TS7031: Binding element 'apiKey' implicitly has an 'any' type.
+src/postgres-store.js(287,31): error TS7031: Binding element 'mailboxId' implicitly has an 'any' type.
+src/postgres-store.js(287,51): error TS7031: Binding element 'aliasAddress' implicitly has an 'any' type.
+src/postgres-store.js(305,11): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(310,19): error TS7006: Parameter 'input' implicitly has an 'any' type.
+src/postgres-store.js(336,22): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number | undefined; }'.
+src/postgres-store.js(346,21): error TS7031: Binding element 'apiKey' implicitly has an 'any' type.
+src/postgres-store.js(346,29): error TS7031: Binding element 'id' implicitly has an 'any' type.
+src/postgres-store.js(346,33): error TS7031: Binding element 'idempotencyKey' implicitly has an 'any' type.
+src/postgres-store.js(392,11): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(397,24): error TS7031: Binding element 'apiKey' implicitly has an 'any' type.
+src/postgres-store.js(397,32): error TS7031: Binding element 'name' implicitly has an 'any' type.
+src/postgres-store.js(397,38): error TS7031: Binding element 'subject' implicitly has an 'any' type.
+src/postgres-store.js(410,26): error TS7031: Binding element 'apiKey' implicitly has an 'any' type.
+src/postgres-store.js(410,34): error TS7031: Binding element 'name' implicitly has an 'any' type.
+src/postgres-store.js(417,26): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/postgres-store.js(417,33): error TS7006: Parameter 'escape' implicitly has an 'any' type.
+src/postgres-store.js(417,95): error TS7006: Parameter '_' implicitly has an 'any' type.
+src/postgres-store.js(417,98): error TS7006: Parameter 'path' implicitly has an 'any' type.
+src/postgres-store.js(418,43): error TS7006: Parameter 'object' implicitly has an 'any' type.
+src/postgres-store.js(418,51): error TS7006: Parameter 'part' implicitly has an 'any' type.
+src/postgres-store.js(420,58): error TS2769: No overload matches this call.
+  The last overload gave the following error.
+    Type 'string | undefined' is not assignable to type 'string'.
+      Type 'undefined' is not assignable to type 'string'.
+src/postgres-store.js(427,24): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/postgres-store.js(427,34): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/postgres-store.js(427,45): error TS7031: Binding element 'mailboxId' implicitly has an 'any' type.
+src/postgres-store.js(427,113): error TS7031: Binding element 'rawMime' implicitly has an 'any' type.
+src/postgres-store.js(427,197): error TS7031: Binding element 'references' implicitly has an 'any[]' type.
+src/postgres-store.js(454,52): error TS2339: Property 'key' does not exist on type '{ host?: string | undefined; port?: number | undefined; requireTls?: boolean | undefined; maxMessageBytes?: number | undefined; }'.
+src/postgres-store.js(454,57): error TS2339: Property 'cert' does not exist on type '{ host?: string | undefined; port?: number | undefined; requireTls?: boolean | undefined; maxMessageBytes?: number | undefined; }'.
+src/postgres-store.js(469,18): error TS7006: Parameter 'result' implicitly has an 'any' type.
+src/postgres-store.js(473,15): error TS7034: Variable 'chunks' implicitly has type 'any[]' in some locations where its type cannot be determined.
+src/postgres-store.js(484,41): error TS7005: Variable 'chunks' implicitly has an 'any[]' type.
+src/postgres-store.js(497,58): error TS2339: Property 'address' does not exist on type 'false | SMTPServerAddress'.
+  Property 'address' does not exist on type 'false'.
+src/postgres-store.js(498,84): error TS2322: Type 'string | null' is not assignable to type 'null | undefined'.
+  Type 'string' is not assignable to type 'null | undefined'.
+src/postgres-store.js(499,17): error TS2322: Type 'string | null' is not assignable to type 'null | undefined'.
+  Type 'string' is not assignable to type 'null | undefined'.
+src/postgres-store.js(500,17): error TS2322: Type 'string[]' is not assignable to type 'never[]'.
+  Type 'string' is not assignable to type 'never'.
+src/postgres-store.js(513,24): error TS7006: Parameter 'error' implicitly has an 'any' type.
+src/postgres-store.js(519,30): error TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+src/postgres-store.js(521,23): error TS7006: Parameter 'error' implicitly has an 'any' type.
+src/postgres-store.js(523,42): error TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+src/postgres-store.js(527,37): error TS2531: Object is possibly 'null'.
+src/postgres-store.js(527,59): error TS2339: Property 'port' does not exist on type 'string | AddressInfo'.
+  Property 'port' does not exist on type 'string'.
+src/postgres-store.js(535,9): error TS7034: Variable 'timer' implicitly has type 'any' in some locations where its type cannot be determined.
+src/postgres-store.js(536,9): error TS7034: Variable 'inFlight' implicitly has type 'any' in some locations where its type cannot be determined.
+src/postgres-store.js(537,72): error TS7005: Variable 'timer' implicitly has an 'any' type.
+src/postgres-store.js(537,115): error TS7005: Variable 'inFlight' implicitly has an 'any' type.
+src/postgres-store.js(547,23): error TS2554: Expected 0 arguments, but got 1.
+src/postgres-store.js(558,31): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number | undefined; }'.
+src/postgres-store.js(558,39): error TS2339: Property 'mailboxId' does not exist on type '{ limit?: number | undefined; }'.
+src/postgres-store.js(572,23): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number | undefined; }'.
+src/postgres-store.js(572,31): error TS2339: Property 'mailboxId' does not exist on type '{ limit?: number | undefined; }'.
+src/postgres-store.js(574,55): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number | undefined; }'.
+src/postgres-store.js(586,22): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number | undefined; }'.
+src/postgres-store.js(595,14): error TS7006: Parameter 'input' implicitly has an 'any' type.
+src/postgres-store.js(633,11): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(643,24): error TS2339: Property 'apiKey' does not exist on type '{ limit?: number | undefined; }'.
+src/postgres-store.js(652,22): error TS7031: Binding element 'apiKey' implicitly has an 'any' type.
+src/postgres-store.js(652,30): error TS7031: Binding element 'id' implicitly has an 'any' type.
+src/postgres-store.js(682,24): error TS7006: Parameter 'job' implicitly has an 'any' type.
+src/postgres-store.js(691,65): error TS2353: Object literal may only specify known properties, and 'dkim' does not exist in type '{ messageId?: `${string}-${string}-${string}-${string}-${string}` | undefined; date?: Date | undefined; }'.
+src/postgres-store.js(701,78): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(701,101): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(709,41): error TS7006: Parameter 'row' implicitly has an 'any' type.
+src/postgres-store.js(712,30): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(719,23): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(720,22): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(721,25): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(722,69): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(750,27): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/postgres-store.js(750,37): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/postgres-store.js(750,48): error TS7031: Binding element 'jobId' implicitly has an 'any' type.
+src/postgres-store.js(750,55): error TS7031: Binding element 'workerId' implicitly has an 'any' type.
+src/postgres-store.js(775,23): error TS7031: Binding element 'tenantId' implicitly has an 'any' type.
+src/postgres-store.js(775,33): error TS7031: Binding element 'projectId' implicitly has an 'any' type.
+src/postgres-store.js(775,44): error TS7031: Binding element 'jobId' implicitly has an 'any' type.
+src/postgres-store.js(775,51): error TS7031: Binding element 'workerId' implicitly has an 'any' type.
+src/postgres-store.js(809,22): error TS2339: Property 'apiKey' does not exist on type '{}'.
+src/postgres-store.js(819,25): error TS7006: Parameter 'status' implicitly has an 'any' type.
+src/postgres-store.js(819,33): error TS7006: Parameter 'body' implicitly has an 'any' type.
+src/postgres-store.js(824,11): error TS18048: 'request.headers.authorization' is possibly 'undefined'.
+src/postgres-store.js(835,26): error TS7006: Parameter 'operation' implicitly has an 'any' type.
+src/postgres-store.js(838,24): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(839,136): error TS18046: 'error' is of type 'unknown'.
+src/postgres-store.js(860,46): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ resolver?: { resolveTxt: (hostname: string) => Promise<string[][]>; } | undefined; }'.
+src/postgres-store.js(863,68): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number | undefined; }'.
+src/postgres-store.js(872,67): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number | undefined; }'.
+src/postgres-store.js(878,65): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number | undefined; }'.
+src/postgres-store.js(896,74): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number | undefined; }'.
+src/postgres-store.js(901,66): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number | undefined; }'.
+src/postgres-store.js(909,65): error TS2353: Object literal may only specify known properties, and 'apiKey' does not exist in type '{ limit?: number | undefined; }'.
+src/postgres-store.js(917,21): error TS7006: Parameter 'error' implicitly has an 'any' type.
+src/postgres-store.js(926,20): error TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+src/postgres-store.js(932,18): error TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+src/postgres-store.js(936,37): error TS2531: Object is possibly 'null'.
+src/postgres-store.js(936,54): error TS2339: Property 'port' does not exist on type 'string | AddressInfo'.
+  Property 'port' does not exist on type 'string'.
+src/provider-adapters.js(7,39): error TS7006: Parameter 'kind' implicitly has an 'any' type.
+src/provider-adapters.js(7,45): error TS7006: Parameter 'adapter' implicitly has an 'any' type.
+src/provider-adapters.js(8,19): error TS7053: Element implicitly has an 'any' type because expression of type 'any' can't be used to index type '{ smtp: string[]; imap: string[]; oauth: string[]; }'.
+src/s3-object-store.js(3,17): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/s3-object-store.js(4,15): error TS7006: Parameter 'key' implicitly has an 'any' type.
+src/s3-object-store.js(4,20): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/s3-object-store.js(5,21): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/s3-object-store.js(7,22): error TS2339: Property 'tenantId' does not exist on type '{}'.
+src/s3-object-store.js(7,32): error TS2339: Property 'projectId' does not exist on type '{}'.
+src/s3-object-store.js(7,43): error TS2339: Property 'key' does not exist on type '{}'.
+src/s3-object-store.js(17,21): error TS7006: Parameter 'secret' implicitly has an 'any' type.
+src/s3-object-store.js(17,29): error TS7006: Parameter 'date' implicitly has an 'any' type.
+src/s3-object-store.js(17,35): error TS7006: Parameter 'region' implicitly has an 'any' type.
+src/s3-object-store.js(25,17): error TS2339: Property 'endpoint' does not exist on type '{ region?: string | undefined; fetchImpl?: { (input: RequestInfo | URL, init?: RequestInit | undefined): Promise<Response>; (input: string | ... 1 more ... | URL, init?: RequestInit | undefined): Promise<...>; } | undefined; clock?: (() => Date) | undefined; }'.
+src/s3-object-store.js(25,49): error TS2339: Property 'bucket' does not exist on type '{ region?: string | undefined; fetchImpl?: { (input: RequestInfo | URL, init?: RequestInit | undefined): Promise<Response>; (input: string | ... 1 more ... | URL, init?: RequestInit | undefined): Promise<...>; } | undefined; clock?: (() => Date) | undefined; }'.
+src/s3-object-store.js(25,57): error TS2339: Property 'accessKeyId' does not exist on type '{ region?: string | undefined; fetchImpl?: { (input: RequestInfo | URL, init?: RequestInit | undefined): Promise<Response>; (input: string | ... 1 more ... | URL, init?: RequestInit | undefined): Promise<...>; } | undefined; clock?: (() => Date) | undefined; }'.
+src/s3-object-store.js(25,70): error TS2339: Property 'secretAccessKey' does not exist on type '{ region?: string | undefined; fetchImpl?: { (input: RequestInfo | URL, init?: RequestInit | undefined): Promise<Response>; (input: string | ... 1 more ... | URL, init?: RequestInit | undefined): Promise<...>; } | undefined; clock?: (() => Date) | undefined; }'.
+src/s3-object-store.js(43,12): error TS7006: Parameter 'method' implicitly has an 'any' type.
+src/s3-object-store.js(43,20): error TS7006: Parameter 'key' implicitly has an 'any' type.
+src/s3-object-store.js(43,25): error TS7006: Parameter 'body' implicitly has an 'any' type.
+src/s3-object-store.js(65,13): error TS2339: Property 'authorization' does not exist on type '{ 'content-type': string; host: string; 'x-amz-content-sha256': string; 'x-amz-date': string; }'.
+src/s3-object-store.js(69,13): error TS7006: Parameter 'object' implicitly has an 'any' type.
+src/s3-object-store.js(69,21): error TS7006: Parameter 'body' implicitly has an 'any' type.
+src/s3-object-store.js(76,13): error TS7006: Parameter 'object' implicitly has an 'any' type.
+src/s3-object-store.js(83,16): error TS7006: Parameter 'object' implicitly has an 'any' type.
+src/smtp-transport.js(5,20): error TS7006: Parameter 'response' implicitly has an 'any' type.
+src/smtp-transport.js(7,9): error TS2339: Property 'responseCode' does not exist on type 'Error'.
+src/smtp-transport.js(8,9): error TS2339: Property 'retryable' does not exist on type 'Error'.
+src/smtp-transport.js(8,27): error TS2339: Property 'responseCode' does not exist on type 'Error'.
+src/smtp-transport.js(8,56): error TS2339: Property 'responseCode' does not exist on type 'Error'.
+src/smtp-transport.js(9,9): error TS2339: Property 'code' does not exist on type 'Error'.
+src/smtp-transport.js(9,22): error TS2339: Property 'retryable' does not exist on type 'Error'.
+src/smtp-transport.js(14,15): error TS7006: Parameter 'socket' implicitly has an 'any' type.
+src/smtp-transport.js(17,5): error TS7008: Member 'lines' implicitly has an 'any[]' type.
+src/smtp-transport.js(18,5): error TS7008: Member 'pending' implicitly has an 'any[]' type.
+src/smtp-transport.js(23,20): error TS7006: Parameter 'chunk' implicitly has an 'any' type.
+src/smtp-transport.js(48,21): error TS7006: Parameter 'error' implicitly has an 'any' type.
+src/smtp-transport.js(57,9): error TS7006: Parameter 'data' implicitly has an 'any' type.
+src/smtp-transport.js(59,70): error TS7006: Parameter 'error' implicitly has an 'any' type.
+src/smtp-transport.js(59,104): error TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+src/smtp-transport.js(62,17): error TS7006: Parameter 'line' implicitly has an 'any' type.
+src/smtp-transport.js(79,17): error TS7006: Parameter 'lines' implicitly has an 'any' type.
+src/smtp-transport.js(79,24): error TS7006: Parameter 'accepted' implicitly has an 'any' type.
+src/smtp-transport.js(85,30): error TS7006: Parameter 'options' implicitly has an 'any' type.
+src/smtp-transport.js(85,39): error TS7006: Parameter 'useTls' implicitly has an 'any' type.
+src/smtp-transport.js(93,22): error TS7006: Parameter 'error' implicitly has an 'any' type.
+src/smtp-transport.js(94,70): error TS2810: Expected 1 argument, but got 0. 'new Promise()' needs a JSDoc hint to produce a 'resolve' that can be called without arguments.
+src/smtp-transport.js(101,19): error TS7006: Parameter 'message' implicitly has an 'any' type.
+src/smtp-transport.js(106,22): error TS7006: Parameter 'value' implicitly has an 'any' type.
+src/smtp-transport.js(112,3): error TS7031: Binding element 'host' implicitly has an 'any' type.
+src/smtp-transport.js(114,3): error TS7031: Binding element 'sender' implicitly has an 'any' type.
+src/smtp-transport.js(115,3): error TS7031: Binding element 'recipients' implicitly has an 'any' type.
+src/smtp-transport.js(116,3): error TS7031: Binding element 'message' implicitly has an 'any' type.
+src/smtp-transport.js(118,3): error TS7031: Binding element 'auth' implicitly has an 'any' type.
+src/smtp-transport.js(121,3): error TS7031: Binding element 'servername' implicitly has an 'any' type.
+src/smtp-transport.js(122,3): error TS7031: Binding element 'ca' implicitly has an 'any' type.
+src/smtp-transport.js(124,3): error TS7031: Binding element 'envelopeId' implicitly has an 'any' type.
+src/smtp-transport.js(146,44): error TS7006: Parameter 'line' implicitly has an 'any' type.
+src/smtp-transport.js(161,30): error TS2339: Property 'encrypted' does not exist on type 'Socket | TLSSocket'.
+  Property 'encrypted' does not exist on type 'Socket'.
+src/smtp-transport.js(164,31): error TS7006: Parameter 'line' implicitly has an 'any' type.
+src/smtp-transport.js(168,44): error TS7006: Parameter 'line' implicitly has an 'any' type.
+src/smtp-transport.js(176,56): error TS18046: 'error' is of type 'unknown'.
+src/smtp-transport.js(193,40): error TS7031: Binding element 'sender' implicitly has an 'any' type.
+src/smtp-transport.js(193,48): error TS7031: Binding element 'recipient' implicitly has an 'any' type.
+src/smtp-transport.js(193,59): error TS7031: Binding element 'message' implicitly has an 'any' type.
+src/smtp-transport.js(193,92): error TS7031: Binding element 'mxHost' implicitly has an 'any' type.
+src/smtp-transport.js(196,7): error TS7034: Variable 'mxRecords' implicitly has type 'any[]' in some locations where its type cannot be determined.
+src/smtp-transport.js(199,9): error TS18046: 'error' is of type 'unknown'.
+src/smtp-transport.js(201,5): error TS18046: 'error' is of type 'unknown'.
+src/smtp-transport.js(201,71): error TS18046: 'error' is of type 'unknown'.
+src/smtp-transport.js(202,5): error TS18046: 'error' is of type 'unknown'.
+src/smtp-transport.js(202,18): error TS18046: 'error' is of type 'unknown'.
+src/smtp-transport.js(206,27): error TS7005: Variable 'mxRecords' implicitly has an 'any[]' type.
+src/smtp-transport.js(210,23): error TS7005: Variable 'mxRecords' implicitly has an 'any[]' type.
+src/smtp-transport.js(214,29): error TS2345: Argument of type '{ host: any; sender: any; recipients: any[]; message: any; servername: any; }' is not assignable to parameter of type '{ host: any; port?: number | undefined; sender: any; recipients: any; message: any; secure?: string | undefined; auth: any; timeoutMs?: number | undefined; rejectUnauthorized?: boolean | undefined; servername: any; ca: any; helo?: string | undefined; envelopeId: any; }'.
+  Type '{ host: any; sender: any; recipients: any[]; message: any; servername: any; }' is missing the following properties from type '{ host: any; port?: number | undefined; sender: any; recipients: any; message: any; secure?: string | undefined; auth: any; timeoutMs?: number | undefined; rejectUnauthorized?: boolean | undefined; servername: any; ca: any; helo?: string | undefined; envelopeId: any; }': auth, ca, envelopeId
+src/smtp-transport.js(218,11): error TS18046: 'error' is of type 'unknown'.

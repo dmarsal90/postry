@@ -1,0 +1,87 @@
+ M .github/workflows/ci.yml
+ M .gitignore
+ M .npmignore
+ M README.es.md
+ M README.md
+ M SECURITY.md
+ M bin/postry.js
+ M docs/API.md
+ M docs/COMPARATIVE_ANALYSIS.md
+ M docs/COMPLIANCE_MATRIX.md
+ M docs/DELIVERABILITY.md
+ M docs/DEPENDENCY_REVIEW.md
+ M docs/EVIDENCE_INDEX.md
+ M docs/SECURITY_ARCHITECTURE.md
+ M docs/STATUS.md
+ M docs/THREAT_MODEL.md
+ M docs/openapi.yaml
+ M package-lock.json
+ M package.json
+ M src/client.js
+ M src/dkim.js
+ M src/domain-auth.js
+ M src/dsn.js
+ M src/index.js
+ M src/mime.js
+ M src/postgres-queue.js
+ M src/postgres-store.js
+ M src/smtp-transport.js
+ M test/postgres-queue.test.js
+ M test/postry.test.js
+?? .semgrepignore
+?? THIRD_PARTY_NOTICES.md
+?? audit/.npmignore
+?? audit/AUDIT_REPORT.md
+?? audit/COMPLIANCE_MATRIX.md
+?? audit/EXECUTIVE_SUMMARY.md
+?? audit/FINDINGS.json
+?? audit/RELEASE_VERDICT.md
+?? audit/REMEDIATION_PLAN.md
+?? audit/TEST_RESULTS.md
+?? audit/evidence/334964d/audit-046.log
+?? audit/evidence/334964d/audit-engine.log
+?? audit/evidence/334964d/audit-tests.log
+?? audit/evidence/334964d/check.log
+?? audit/evidence/334964d/coverage-node22-pg.log
+?? audit/evidence/334964d/eslint.json
+?? audit/evidence/334964d/npm-audit.json
+?? audit/evidence/334964d/pack-dry.log
+?? audit/evidence/334964d/pack-realtree.json
+?? audit/evidence/334964d/sbom.cdx.json
+?? audit/evidence/334964d/semgrep.json
+?? audit/evidence/334964d/tarball-files.txt
+?? audit/evidence/334964d/tarball-smoke.log
+?? audit/evidence/334964d/test-22.13.0.log
+?? audit/evidence/334964d/test-22.log
+?? audit/evidence/334964d/test-24.log
+?? audit/evidence/334964d/test-26.log
+?? audit/evidence/334964d/test-host-starttls.log
+?? audit/evidence/334964d/tsc-strict.log
+?? audit/evidence/334964d/tsc.log
+?? audit/tests/domain-auth.audit.mjs
+?? audit/tests/engine.audit.mjs
+?? audit/tests/helpers.mjs
+?? audit/tests/postgres.audit.mjs
+?? docs/remediation/CHECK.log
+?? docs/remediation/DISTRIBUTION_INSTALL.log
+?? docs/remediation/FINDINGS_STATUS.json
+?? docs/remediation/GITLEAKS_HISTORY.json
+?? docs/remediation/GITLEAKS_SOURCE.json
+?? docs/remediation/GITLEAKS_SOURCE.log
+?? docs/remediation/INDEPENDENT_AUDIT_TESTS.log
+?? docs/remediation/NODE24_SMOKE.log
+?? docs/remediation/NODE26_SMOKE.log
+?? docs/remediation/NPM_AUDIT.log
+?? docs/remediation/ORIGINAL_SUITE.log
+?? docs/remediation/PACK_CHECK.log
+?? docs/remediation/REGRESSION_RESULTS.md
+?? docs/remediation/RELEASE_CANDIDATE_STATUS.md
+?? docs/remediation/REMEDIATION_REPORT.md
+?? docs/remediation/SBOM.cdx.json
+?? docs/remediation/SECURITY_EVIDENCE.md
+?? docs/remediation/SEMGREP.log
+?? eslint.config.js
+?? pnpm-lock.yaml
+?? pnpm-workspace.yaml
+?? scripts/license-audit.js
+?? src/domain-verification.js

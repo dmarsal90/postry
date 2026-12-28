@@ -1,0 +1,393 @@
+v22.24.0
+TAP version 13
+# (node:14) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: POSTRY-004 another tenant cannot break delivery to an alias
+not ok 1 - POSTRY-004 another tenant cannot break delivery to an alias
+  ---
+  duration_ms: 19.538224
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:13:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected exception.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    statusCode: 409
+  operator: 'throws'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:18:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async startSubtestAfterBootstrap (node:internal/test_runner/harness:296:3)
+  ...
+# Subtest: POSTRY-004 impact: the victim alias still accepts RCPT afterwards
+not ok 2 - POSTRY-004 impact: the victim alias still accepts RCPT afterwards
+  ---
+  duration_ms: 738.104897
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:21:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    220 localhost ESMTP
+    250-localhost Nice to meet you, [127.0.0.1]
+    250-PIPELINING
+    250-8BITMIME
+    250-SMTPUTF8
+    250 SIZE 1048576
+    250 Accepted
+    550 recipient not accepted
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    220 localhost ESMTP
+    250-localhost Nice to meet you, [127.0.0.1]
+    250-PIPELINING
+    250-8BITMIME
+    250-SMTPUTF8
+    250 SIZE 1048576
+    250 Accepted
+    550 recipient not accepted
+    
+  operator: 'match'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:28:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-005 a tenant cannot send as a domain it has not proven
+not ok 3 - POSTRY-005 a tenant cannot send as a domain it has not proven
+  ---
+  duration_ms: 13.83831
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:31:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected exception.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  operator: 'throws'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:34:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-006 graceful close during delivery does not redeliver after restart
+not ok 4 - POSTRY-006 graceful close during delivery does not redeliver after restart
+  ---
+  duration_ms: 619.611898
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:37:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    job=processing sent=1 workerError={"code":"worker_error"}
+    + actual - expected
+    
+    + 'processing'
+    - 'completed_remote_delivery'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 'completed_remote_delivery'
+  actual: 'processing'
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:49:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-007 a delivery slower than its lease is not sent twice
+not ok 5 - POSTRY-007 a delivery slower than its lease is not sent twice
+  ---
+  duration_ms: 762.82552
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:52:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    2 !== 1
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 1
+  actual: 2
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:59:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-020 100 recipients and a long subject stay within 998-octet lines
+not ok 6 - POSTRY-020 100 recipients and a long subject stay within 998-octet lines
+  ---
+  duration_ms: 0.8027
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:62:1'
+  failureType: 'testCodeFailure'
+  error: 'longest line = 2692'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:66:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-020 non-ASCII addresses are not encoded-word mangled
+not ok 7 - POSTRY-020 non-ASCII addresses are not encoded-word mangled
+  ---
+  duration_ms: 0.852917
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:69:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The input was expected to not match the regular expression /^From: =\?UTF-8/m. Input:
+    
+    'From: =?UTF-8?B?am9zw6lAYS50ZXN0?=\r\n' +
+      'To: r@b.test\r\n' +
+      'Subject: s\r\n' +
+      'Date: Sat, 26 Dec 2026 15:26:53 GMT\r\n' +
+      'Message-ID: <bf0db5c4-072b-459e-afeb-cb4616065759@postry.local>\r\n' +
+      'X-Postry-Message-ID: bf0db5c4-072b-459e-afeb-cb4616065759\r\n' +
+      'MIME-Version: 1.0\r\n' +
+      'Content-Type: text/plain; charset=utf-8\r\n' +
+      'Content-Transfer-Encoding: base64\r\n' +
+      '\r\n' +
+      'dA==\r\n'
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: |-
+    From: =?UTF-8?B?am9zw6lAYS50ZXN0?=
+    To: r@b.test
+    Subject: s
+    Date: Sat, 26 Dec 2026 15:26:53 GMT
+    Message-ID: <bf0db5c4-072b-459e-afeb-cb4616065759@postry.local>
+    X-Postry-Message-ID: bf0db5c4-072b-459e-afeb-cb4616065759
+    MIME-Version: 1.0
+    Content-Type: text/plain; charset=utf-8
+    Content-Transfer-Encoding: base64
+    
+    dA==
+    
+  operator: 'doesNotMatch'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:71:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-021 a DSN with a folded Content-Type is recognised
+not ok 8 - POSTRY-021 a DSN with a folded Content-Type is recognised
+  ---
+  duration_ms: 6.683786
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:74:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    The expression evaluated to a falsy value:
+    
+      assert.ok(parseDeliveryStatusReport(report))
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: ~
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:77:10)
+    Test.runInAsyncScope (node:async_hooks:214:14)
+    Test.run (node:internal/test_runner/test:1047:25)
+    Test.processPendingSubtests (node:internal/test_runner/test:744:18)
+    Test.postRun (node:internal/test_runner/test:1173:19)
+    Test.run (node:internal/test_runner/test:1101:12)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-018 an SMTP peer cannot grow the client buffer without bound
+not ok 9 - POSTRY-018 an SMTP peer cannot grow the client buffer without bound
+  ---
+  duration_ms: 5957.766995
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:80:1'
+  failureType: 'testCodeFailure'
+  error: 'client accepted 24 MiB without a line terminator (ETIMEDOUT)'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:92:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-022 template rendering bounds its output
+not ok 10 - POSTRY-022 template rendering bounds its output
+  ---
+  duration_ms: 126.702305
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:95:1'
+  failureType: 'testCodeFailure'
+  error: 'Missing expected exception.'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+    statusCode: 413
+  operator: 'throws'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:98:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-023 inbound RCPT per transaction is capped
+not ok 11 - POSTRY-023 inbound RCPT per transaction is capped
+  ---
+  duration_ms: 259.257131
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:101:1'
+  failureType: 'testCodeFailure'
+  error: 'accepted 150; stored 150 copies'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:108:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-024 the worker drains a backlog faster than one job per poll interval
+not ok 12 - POSTRY-024 the worker drains a backlog faster than one job per poll interval
+  ---
+  duration_ms: 1015.098484
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:111:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    {"completed_local_capture":4,"queued":16}
+    
+    4 !== 20
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 20
+  actual: 4
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:116:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-025 queue and listing queries use indexes
+not ok 13 - POSTRY-025 queue and listing queries use indexes
+  ---
+  duration_ms: 6.165834
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:119:1'
+  failureType: 'testCodeFailure'
+  error: 'SCAN jobs | USE TEMP B-TREE FOR ORDER BY || SCAN inbound_messages | USE TEMP B-TREE FOR ORDER BY'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected:
+  actual: 'SCAN jobs | USE TEMP B-TREE FOR ORDER BY || SCAN inbound_messages | USE TEMP B-TREE FOR ORDER BY'
+  operator: 'doesNotMatch'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:124:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-030 the documented README quick start runs
+not ok 14 - POSTRY-030 the documented README quick start runs
+  ---
+  duration_ms: 6.418105
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:127:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Got unwanted exception.
+    Actual message: "tenant not found"
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  actual:
+  error: 'tenant not found'
+  stack: |-
+    Postry.createProject (file:///w/src/index.js:206:97)
+    file:///w/audit/tests/engine.audit.mjs:129:34
+    getActual (node:assert:609:5)
+    Function.doesNotThrow (node:assert:777:32)
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:129:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  operator: 'doesNotThrow'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:129:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-031 OpenAPI Event shape matches the response
+not ok 15 - POSTRY-031 OpenAPI Event shape matches the response
+  ---
+  duration_ms: 7.522176
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:132:1'
+  failureType: 'testCodeFailure'
+  error: 'keys=id,type,payload,status,attempts,createdAt,deliveredAt'
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: true
+  actual: false
+  operator: '=='
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:137:10)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+# Subtest: POSTRY-040 malformed percent-encoding is a 400, not a 500
+not ok 16 - POSTRY-040 malformed percent-encoding is a 400, not a 500
+  ---
+  duration_ms: 28.806954
+  type: 'test'
+  location: '/w/audit/tests/engine.audit.mjs:140:1'
+  failureType: 'testCodeFailure'
+  error: |-
+    Expected values to be strictly equal:
+    
+    500 !== 400
+    
+  code: 'ERR_ASSERTION'
+  name: 'AssertionError'
+  expected: 400
+  actual: 500
+  operator: 'strictEqual'
+  stack: |-
+    TestContext.<anonymous> (file:///w/audit/tests/engine.audit.mjs:144:10)
+    process.processTicksAndRejections (node:internal/process/task_queues:103:5)
+    async Test.run (node:internal/test_runner/test:1054:7)
+    async Test.processPendingSubtests (node:internal/test_runner/test:744:7)
+  ...
+1..16
+# tests 16
+# suites 0
+# pass 0
+# fail 16
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 9907.718226

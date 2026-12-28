@@ -38,19 +38,36 @@ try {
   } else if (command === 'init') {
     const mail = await createEngine();
     try {
-      const tenant = await mail.createTenant({ name: option('--tenant', 'local') });
+      const tenant = await mail.createTenant({ id: 'local', name: option('--tenant', 'local') });
       const project = await mail.createProject({ tenantId: tenant.id, name: option('--project', 'default') });
       const key = await mail.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'initial' });
-      const mailbox = await mail.createMailbox({ address: option('--mailbox', 'inbox@local.test'), apiKey: key.secret });
-      console.log(JSON.stringify({ tenant, project, mailbox, apiKey: key.secret, warning: 'Save this key now; it is shown only once.' }, null, 2));
+      const mailbox = option('--mailbox', 'inbox@local.test');
+      const domain = option('--domain', mailbox.slice(mailbox.lastIndexOf('@') + 1));
+      const registeredDomain = await mail.createDomain({ apiKey: key.secret, domain });
+      console.log(JSON.stringify({ tenant, project, domain: registeredDomain, suggestedMailbox: mailbox, apiKey: key.secret,
+        next: 'Create the suggested mailbox and use local capture. .test domains stay inside this SQLite instance and need no DNS.',
+        warning: 'Save this API key now; it is shown only once.' }, null, 2));
+    } finally { await mail.close(); }
+  } else if (command === 'key') {
+    const [action] = args;
+    const scope = { tenantId: option('--tenant', 'local'), projectId: option('--project') };
+    const usage = 'Usage: postry key <create|rotate|revoke> --project ID [--tenant ID] [--key-id ID] [--name NAME] [--scopes read,send,manage] [--expires-at ISO]';
+    if (!['create', 'rotate', 'revoke'].includes(action) || !scope.projectId || (action !== 'create' && !option('--key-id'))) throw new Error(usage);
+    const mail = await createEngine();
+    try {
+      const result = action === 'create'
+        ? await mail.createApiKey({ ...scope, name: option('--name', 'cli'), scopes: option('--scopes')?.split(','), expiresAt: option('--expires-at') })
+        : action === 'rotate'
+          ? await mail.rotateApiKey({ ...scope, keyId: option('--key-id') })
+          : { revoked: await mail.revokeApiKey({ ...scope, keyId: option('--key-id') }) };
+      console.log(JSON.stringify(result, null, 2));
     } finally { await mail.close(); }
   } else if (command === 'start') {
     const mail = await createEngine();
     let address;
     let smtpAddress;
     try {
-      const listenApi = backend === 'postgres' ? mail.listenApi.bind(mail) : mail.listen.bind(mail);
-      address = await listenApi({ host: '127.0.0.1', port: Number(option('--port', '3000')) });
+      address = await mail.listen({ host: '127.0.0.1', port: Number(option('--port', '3000')) });
       smtpAddress = await mail.listenSmtp({ host: '127.0.0.1', port: Number(option('--smtp-port', '2525')) });
     } catch (error) {
       await mail.close();
@@ -63,7 +80,7 @@ try {
     process.once('SIGINT', shutdown);
     process.once('SIGTERM', shutdown);
   } else {
-    console.log('Usage: postry <init|doctor|domain-check|start|version> [domain] [--backend sqlite|postgres] [--data-dir PATH] [--port PORT] [--smtp-port PORT]');
+    console.log('Usage: postry <init|key|doctor|domain-check|start|version> [domain] [--backend sqlite|postgres] [--data-dir PATH] [--port PORT] [--smtp-port PORT]');
   }
 } catch (error) {
   console.error(error.message);

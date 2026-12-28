@@ -1,0 +1,4 @@
+{
+  "compilerOptions": { "strict": true, "noEmit": true, "module": "nodenext", "target": "es2023", "lib": ["es2023", "dom"], "types": ["node"] },
+  "include": ["consumer.ts"]
+}

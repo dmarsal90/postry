@@ -1,0 +1,3 @@
+(node:4) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+(Use `node --trace-warnings ...` to show where the warning was created)
+{"sdk":"PASS","localMailboxCapture":"PASS","captureStatus":"captured_local","receivedCount":1,"messageId":"2db3d0bd-153e-4afd-9239-e90e05fc56b6"}

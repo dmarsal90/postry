@@ -1,0 +1,6 @@
+Postry V4 candidate identity
+Branch: fix/independent-security-audit-v4
+Baseline HEAD: 2aef0b88bbeb084436b058b1bd87aea885e09fec
+Canonical file manifest: candidate-files.sha256
+Manifest root digest: af61f0e58ad40168fdaf72023e5dc71ddbad92d64ce6dcb6dee101a1461e93b2
+Manifest includes 288 tracked and non-ignored untracked repository files present at generation time; candidate-files.sha256 and CANDIDATE_ID.txt are self-excluded. It excludes .git and ignored dependencies such as node_modules.

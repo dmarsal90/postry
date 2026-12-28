@@ -1,15 +1,23 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createCipheriv, randomBytes, randomUUID } from 'node:crypto';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { createServer } from 'node:http';
 import { PostgresQueue } from '../src/postgres-queue.js';
 import { PostgresStore } from '../src/postgres-store.js';
 import { PostryClient } from '../src/client.js';
 import { Postry } from '../src/index.js';
+import { createMimeMessage } from '../src/mime.js';
 
 const connectionString = process.env.POSTRY_TEST_POSTGRES_URL;
+
+async function verifyDomain(store, key, domain) {
+  const created = await store.createDomain({ apiKey: key.secret, domain });
+  return store.verifyDomain({ apiKey: key.secret, domain,
+    resolver: { resolveTxt: async (name) => name === created.verificationRecord.name ? [[created.verificationRecord.value]] : [] } });
+}
 
 test('PostgreSQL queue claims jobs across independent workers and enforces scope and leases', { skip: !connectionString }, async () => {
   const first = new PostgresQueue({ connectionString, maxAttempts: 2 });
@@ -68,6 +76,8 @@ test('PostgreSQL store persists scoped messages and atomically enqueues durable 
     tenantId = tenant.id;
     const project = await store.createProject({ tenantId: tenant.id, name: 'queue integration project' });
     const key = await store.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'test key' });
+    await verifyDomain(store, key, 'postgres.local.test');
+    await verifyDomain(store, key, 'local.test');
     const mailboxAddress = `inbox-${randomUUID()}@postgres.local.test`;
     const mailbox = await store.createMailbox({ apiKey: key.secret, address: mailboxAddress });
     const alias = await store.createAlias({ apiKey: key.secret, mailboxId: mailbox.id, address: `alias-${randomUUID()}@postgres.local.test` });
@@ -158,7 +168,8 @@ test('PostgreSQL store persists scoped messages and atomically enqueues durable 
     const otherKey = await store.createApiKey({ tenantId: otherTenant.id, projectId: otherProject.id, name: 'other key' });
     await assert.rejects(store.getMessage({ apiKey: otherKey.secret, id: sent.id }), { statusCode: 404 });
     await assert.rejects(store.listMailboxMessages({ apiKey: otherKey.secret, mailboxId: mailbox.id }), { statusCode: 404 });
-    await assert.rejects(store.createMailbox({ apiKey: otherKey.secret, address: mailboxAddress }), { code: '23505' });
+    await assert.rejects(store.createMailbox({ apiKey: otherKey.secret, address: mailboxAddress }), { statusCode: 403 });
+    await assert.rejects(store.createMailbox({ apiKey: key.secret, address: mailboxAddress }), { statusCode: 409 });
   } finally {
     if (tenantId) {
       await store.pool.query('DELETE FROM postry_jobs WHERE tenant_id=$1', [tenantId]).catch(() => {});
@@ -179,6 +190,7 @@ test('PostgreSQL store delivers queued mail through a local Postry SMTP receiver
     const receiverTenant = receiver.createTenant({ name: 'pg smtp receiver' });
     const receiverProject = receiver.createProject({ tenantId: receiverTenant.id, name: 'receiver' });
     const receiverKey = receiver.createApiKey({ tenantId: receiverTenant.id, projectId: receiverProject.id, name: 'receiver key' });
+    await verifyDomain(receiver, receiverKey, 'local.test');
     const mailbox = receiver.createMailbox({ tenantId: receiverTenant.id, projectId: receiverProject.id, address: 'pg-target@local.test', apiKey: receiverKey.secret });
     listener = await receiver.listenSmtp({ port: 0 });
     store.smtpTransport.port = listener.port;
@@ -186,6 +198,7 @@ test('PostgreSQL store delivers queued mail through a local Postry SMTP receiver
     tenantId = tenant.id;
     const project = await store.createProject({ tenantId, name: 'sender' });
     const key = await store.createApiKey({ tenantId, projectId: project.id, name: 'sender key' });
+    await verifyDomain(store, key, 'local.test');
     const sent = await store.send({ apiKey: key.secret, from: 'sender@local.test', to: [mailbox.address], subject: 'Postgres SMTP delivery', text: 'persisted then delivered' });
     const delivery = await store.deliverNext({ workerId: 'postgres-delivery-worker' });
     assert.equal(delivery.id, sent.id);
@@ -207,20 +220,27 @@ test('PostgreSQL store delivers queued mail through a local Postry SMTP receiver
 
 test('PostgreSQL SMTP receiver persists mail and rejects unknown recipients', { skip: !connectionString }, async () => {
   const store = new PostgresStore({ connectionString });
+  const senderDataDir = await mkdtemp(join(tmpdir(), 'postry-pg-sender-'));
   let tenantId;
+  let sender;
   try {
     await store.migrate();
     const tenant = await store.createTenant({ name: 'postgres smtp inbound' });
     tenantId = tenant.id;
     const project = await store.createProject({ tenantId, name: 'receiver' });
     const key = await store.createApiKey({ tenantId, projectId: project.id, name: 'receiver key' });
+    await verifyDomain(store, key, 'local.test');
     const mailbox = await store.createMailbox({ apiKey: key.secret, address: `pg-inbound-${randomUUID()}@local.test` });
     const listener = await store.listenSmtp({ port: 0 });
-    const sender = await Postry.create({ smtpTransport: { host: '127.0.0.1', port: listener.port, timeoutMs: 3000 } });
+    sender = await Postry.create({ dataDir: senderDataDir,
+      smtpTransport: { host: '127.0.0.1', port: listener.port, timeoutMs: 3000 } });
     try {
       const senderTenant = sender.createTenant({ name: 'independent smtp sender' });
       const senderProject = sender.createProject({ tenantId: senderTenant.id, name: 'sender' });
       const senderKey = sender.createApiKey({ tenantId: senderTenant.id, projectId: senderProject.id, name: 'sender key' });
+      const senderDomain = sender.createDomain({ apiKey: senderKey.secret, domain: 'local.test' });
+      await sender.verifyDomain({ apiKey: senderKey.secret, domain: 'local.test',
+        resolver: { resolveTxt: async () => [[senderDomain.verificationRecord.value]] } });
       const sent = sender.send({ apiKey: senderKey.secret, from: 'sender@local.test', to: [mailbox.address],
         subject: 'PostgreSQL inbound SMTP', text: 'accepted and persisted' });
       const delivery = await sender.deliverNext({ workerId: 'sqlite-to-postgres-smtp' });
@@ -243,6 +263,134 @@ test('PostgreSQL SMTP receiver persists mail and rejects unknown recipients', { 
       await store.pool.query('DELETE FROM postry_jobs WHERE tenant_id=$1', [tenantId]).catch(() => {});
       await store.pool.query('DELETE FROM postry_tenants WHERE id=$1', [tenantId]).catch(() => {});
     }
+    await store.close();
+    await rm(senderDataDir, { recursive: true, force: true });
+  }
+});
+
+test('PostgresStore.close stops an API listener it owns', { skip: !connectionString }, async () => {
+  const store = new PostgresStore({ connectionString });
+  let closed = false;
+  try {
+    const api = await store.listenApi({ port: 0 });
+    assert.equal((await fetch(`http://127.0.0.1:${api.port}/api/v1/health`)).status, 200);
+    await store.close();
+    closed = true;
+    await assert.rejects(fetch(`http://127.0.0.1:${api.port}/api/v1/health`));
+  } finally {
+    if (!closed) await store.close();
+  }
+});
+
+test('PostgreSQL local capture enforces the project storage quota across concurrent workers', { skip: !connectionString }, async () => {
+  const mailboxAddress = `quota-${randomUUID()}@local.test`;
+  const message = { from: 'sender@local.test', to: [mailboxAddress], subject: 'quota capture', text: 'x'.repeat(800) };
+  const mimeBytes = Buffer.byteLength(createMimeMessage(message, { messageId: '00000000-0000-0000-0000-000000000000' }));
+  const storedBytes = mimeBytes + Math.floor(mimeBytes / 2);
+  const store = new PostgresStore({ connectionString, maxPendingJobs: 4, limits: { storedBytes } });
+  let tenantId;
+  try {
+    await store.migrate();
+    const tenant = await store.createTenant({ name: 'postgres quota race' });
+    tenantId = tenant.id;
+    const project = await store.createProject({ tenantId, name: 'quota race project' });
+    const key = await store.createApiKey({ tenantId, projectId: project.id, name: 'quota race key' });
+    await verifyDomain(store, key, 'local.test');
+    const mailbox = await store.createMailbox({ apiKey: key.secret, address: mailboxAddress });
+    const first = await store.send({ apiKey: key.secret, ...message });
+    const second = await store.send({ apiKey: key.secret, ...message });
+    const jobs = await Promise.all([
+      store.claimMessage({ workerId: 'quota-worker-a' }),
+      store.claimMessage({ workerId: 'quota-worker-b' }),
+    ]);
+    assert.deepEqual(new Set(jobs.map((job) => job.payload.messageId)), new Set([first.id, second.id]));
+    await Promise.all(jobs.map((job) => store.completeMessage({ tenantId, projectId: project.id, jobId: job.id, workerId: job.workerId })));
+    const { rows: [{ count, used }] } = await store.pool.query(`SELECT count(*)::integer AS count, coalesce(sum(octet_length(raw_mime)),0)::bigint AS used
+      FROM postry_inbound_messages WHERE tenant_id=$1 AND project_id=$2 AND mailbox_id=$3`, [tenantId, project.id, mailbox.id]);
+    assert.equal(count, 1);
+    assert.ok(Number(used) <= storedBytes, `${used} stored bytes exceeded quota ${storedBytes}`);
+  } finally {
+    if (tenantId) {
+      await store.pool.query('DELETE FROM postry_jobs WHERE tenant_id=$1', [tenantId]).catch(() => {});
+      await store.pool.query('DELETE FROM postry_tenants WHERE id=$1', [tenantId]).catch(() => {});
+    }
+    await store.close();
+  }
+});
+
+test('PostgreSQL webhook dispatch releases database locks while the endpoint is slow', { skip: !connectionString }, async () => {
+  let releaseRequest;
+  const requestGate = new Promise((resolve) => { releaseRequest = resolve; });
+  let requestStarted;
+  const started = new Promise((resolve) => { requestStarted = resolve; });
+  const server = createServer(async (request, response) => {
+    request.resume();
+    requestStarted();
+    await requestGate;
+    response.writeHead(204).end();
+  });
+  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
+  const { port } = server.address();
+  const tenantId = `webhook-${randomUUID()}`;
+  const projectId = `project-${randomUUID()}`;
+  const store = new PostgresStore({ connectionString, webhook: {
+    url: `http://127.0.0.1:${port}/events`, secret: 'test-webhook-secret-long-enough', tenantId, projectId,
+  } });
+  try {
+    await store.migrate();
+    await store.createTenant({ id: tenantId, name: 'webhook transaction test' });
+    await store.createProject({ tenantId, id: projectId, name: 'webhook transaction test' });
+    const eventId = randomUUID();
+    await store.pool.query(`INSERT INTO postry_events(id,tenant_id,project_id,event_type,payload)
+      VALUES($1,$2,$3,'test.event',$4::jsonb)`, [eventId, tenantId, projectId, JSON.stringify({ id: eventId, type: 'test.event' })]);
+    const dispatch = store.dispatchEvents();
+    await started;
+    const queryStart = Date.now();
+    await store.pool.query('SELECT 1');
+    assert.ok(Date.now() - queryStart < 1000, 'unrelated database query blocked behind webhook request');
+    releaseRequest();
+    assert.equal(await dispatch, 1);
+    const { rows: [event] } = await store.pool.query('SELECT webhook_status FROM postry_events WHERE id=$1', [eventId]);
+    assert.equal(event.webhook_status, 'sent');
+  } finally {
+    releaseRequest();
+    await store.pool.query('DELETE FROM postry_tenants WHERE id=$1', [tenantId]).catch(() => {});
+    await store.close();
+    await new Promise((resolve) => server.close(resolve));
+  }
+});
+
+test('PostgreSQL encryption upgrades pe1 and rejects ciphertext moved between fields', { skip: !connectionString }, async () => {
+  const encryptionKey = Buffer.alloc(32, 0x42);
+  const encryption = { activeKey: 'k1', keys: { k1: encryptionKey } };
+  const store = new PostgresStore({ connectionString, encryption });
+  let tenantId;
+  function legacyPe1(value) {
+    const iv = randomBytes(12);
+    const cipher = createCipheriv('aes-256-gcm', encryptionKey, iv);
+    cipher.setAAD(Buffer.from('k1'));
+    const body = Buffer.concat([cipher.update(Buffer.from(value)), cipher.final()]);
+    return `\u0001pe1:k1:${Buffer.concat([iv, cipher.getAuthTag(), body]).toString('base64')}`;
+  }
+  try {
+    await store.migrate();
+    const tenant = await store.createTenant({ name: 'postgres vault context' });
+    tenantId = tenant.id;
+    const project = await store.createProject({ tenantId, name: 'vault context project' });
+    const apiKey = await store.createApiKey({ tenantId, projectId: project.id, name: 'vault context key' });
+    const draft = await store.saveDraft({ apiKey: apiKey.secret, from: 'sender@local.test', to: [], subject: 'context', text: 'legacy body', html: 'separate field' });
+    await Promise.all([
+      store.saveTemplate({ apiKey: apiKey.secret, name: 'shared-name', subject: 'first', text: 'first template' }),
+      store.saveTemplate({ apiKey: apiKey.secret, name: 'shared-name', subject: 'second', text: 'second template' }),
+    ]);
+    assert.ok(['first template', 'second template'].includes((await store.renderTemplate({ apiKey: apiKey.secret, name: 'shared-name' })).text));
+    await store.pool.query('UPDATE postry_drafts SET text_body=$1 WHERE id=$2', [legacyPe1('legacy body'), draft.id]);
+    assert.ok((await store.reencrypt()).rows >= 1);
+    assert.equal((await store.getDraft({ apiKey: apiKey.secret, id: draft.id })).text, 'legacy body');
+    await store.pool.query('UPDATE postry_drafts SET html_body=text_body WHERE id=$1', [draft.id]);
+    await assert.rejects(store.getDraft({ apiKey: apiKey.secret, id: draft.id }));
+  } finally {
+    if (tenantId) await store.pool.query('DELETE FROM postry_tenants WHERE id=$1', [tenantId]).catch(() => {});
     await store.close();
   }
 });

@@ -1,0 +1,745 @@
+{
+  "statistics": {
+    "detectionDate": "2026-12-27T05:59:25.911Z",
+    "formats": {
+      "javascript": {
+        "sources": {
+          "bin/postry.js": {
+            "lines": 88,
+            "tokens": 1589,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/webhook.js": {
+            "lines": 36,
+            "tokens": 621,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/vault.js": {
+            "lines": 87,
+            "tokens": 1559,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/sqlite-schema.js": {
+            "lines": 138,
+            "tokens": 592,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/smtp-transport.js": {
+            "lines": 310,
+            "tokens": 5092,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/s3-object-store.js": {
+            "lines": 96,
+            "tokens": 1791,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/rules.js": {
+            "lines": 105,
+            "tokens": 1839,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/provider-adapters.js": {
+            "lines": 19,
+            "tokens": 265,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/postgres-store.js": {
+            "lines": 1085,
+            "tokens": 17618,
+            "sources": 1,
+            "clones": 10,
+            "duplicatedLines": 63,
+            "duplicatedTokens": 1069,
+            "percentage": 5.81,
+            "percentageTokens": 6.07,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/postgres-schema.js": {
+            "lines": 124,
+            "tokens": 130,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/postgres-queue.js": {
+            "lines": 121,
+            "tokens": 1256,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/mime.js": {
+            "lines": 91,
+            "tokens": 1135,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/index.js": {
+            "lines": 1159,
+            "tokens": 19352,
+            "sources": 1,
+            "clones": 14,
+            "duplicatedLines": 89,
+            "duplicatedTokens": 1543,
+            "percentage": 7.68,
+            "percentageTokens": 7.97,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/inbound-smtp.js": {
+            "lines": 138,
+            "tokens": 2520,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/http-api.js": {
+            "lines": 144,
+            "tokens": 2981,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/dsn.js": {
+            "lines": 22,
+            "tokens": 400,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/domain-verification.js": {
+            "lines": 23,
+            "tokens": 368,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/domain-diagnostics.js": {
+            "lines": 71,
+            "tokens": 1197,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/domain-auth.js": {
+            "lines": 161,
+            "tokens": 3267,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/dkim.js": {
+            "lines": 189,
+            "tokens": 3603,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/delivery.js": {
+            "lines": 96,
+            "tokens": 1603,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/client.js": {
+            "lines": 148,
+            "tokens": 1809,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          },
+          "src/access.js": {
+            "lines": 52,
+            "tokens": 784,
+            "sources": 1,
+            "clones": 0,
+            "duplicatedLines": 0,
+            "duplicatedTokens": 0,
+            "percentage": 0,
+            "percentageTokens": 0,
+            "newDuplicatedLines": 0,
+            "newClones": 0
+          }
+        },
+        "total": {
+          "lines": 4503,
+          "tokens": 71371,
+          "sources": 23,
+          "clones": 12,
+          "duplicatedLines": 76,
+          "duplicatedTokens": 1306,
+          "percentage": 1.69,
+          "percentageTokens": 1.83,
+          "newDuplicatedLines": 0,
+          "newClones": 0
+        }
+      }
+    },
+    "total": {
+      "lines": 4503,
+      "tokens": 71371,
+      "sources": 23,
+      "clones": 12,
+      "duplicatedLines": 76,
+      "duplicatedTokens": 1306,
+      "percentage": 1.69,
+      "percentageTokens": 1.83,
+      "newDuplicatedLines": 0,
+      "newClones": 0
+    }
+  },
+  "duplicates": [
+    {
+      "format": "javascript",
+      "lines": 7,
+      "fragment": "({ apiKey, limit = 50, before, beforeId } = {}) {\n    const owner = await this.#require(apiKey, 'read');\n    validateLimit(limit);\n    const { time, id } = pageCursor(before, beforeId);\n    const result = await this.pool.query(`SELECT id,from_address AS \"from\",to_json AS \"to\",subject,text_body AS text,html_body AS html,\n      created_at AS \"createdAt\",updated_at AS \"updatedAt\" FROM postry_drafts\n      WHERE tenant_id=$1 AND project_id=$2 AND ($4::timestamptz IS NULL OR updated_at<$4 OR (updated_at=$4 AND id::text COLLATE \"C\"<$5)) ORDER BY updated_at DESC, id::text COLLATE \"C\" DESC LIMIT $3`",
+      "tokens": 94,
+      "firstFile": {
+        "name": "src/postgres-store.js",
+        "start": 444,
+        "end": 450,
+        "startLoc": {
+          "line": 444,
+          "column": 19,
+          "position": 6882
+        },
+        "endLoc": {
+          "line": 450,
+          "column": 199,
+          "position": 6976
+        }
+      },
+      "secondFile": {
+        "name": "src/postgres-store.js",
+        "start": 381,
+        "end": 386,
+        "startLoc": {
+          "line": 381,
+          "column": 22,
+          "position": 5924
+        },
+        "endLoc": {
+          "line": 386,
+          "column": 221,
+          "position": 6018
+        }
+      }
+    },
+    {
+      "format": "javascript",
+      "lines": 6,
+      "fragment": "({ apiKey, limit = 50, before, beforeId } = {}) {\n    const owner = await this.#require(apiKey, 'read');\n    validateLimit(limit);\n    const { time, id } = pageCursor(before, beforeId);\n    const result = await this.pool.query(`SELECT id,event_type AS type,payload,created_at AS \"createdAt\" FROM postry_events\n      WHERE tenant_id=$1 AND project_id=$2 AND ($4::timestamptz IS NULL OR created_at<$4 OR (created_at=$4 AND id::text COLLATE \"C\"<$5)) ORDER BY created_at DESC, id::text COLLATE \"C\" DESC LIMIT $3`",
+      "tokens": 94,
+      "firstFile": {
+        "name": "src/postgres-store.js",
+        "start": 681,
+        "end": 686,
+        "startLoc": {
+          "line": 681,
+          "column": 19,
+          "position": 10927
+        },
+        "endLoc": {
+          "line": 686,
+          "column": 199,
+          "position": 11021
+        }
+      },
+      "secondFile": {
+        "name": "src/postgres-store.js",
+        "start": 381,
+        "end": 386,
+        "startLoc": {
+          "line": 381,
+          "column": 22,
+          "position": 5924
+        },
+        "endLoc": {
+          "line": 386,
+          "column": 221,
+          "position": 6018
+        }
+      }
+    },
+    {
+      "format": "javascript",
+      "lines": 6,
+      "fragment": "({ apiKey, limit = 50, before, beforeId } = {}) {\n    const owner = await this.#require(apiKey, 'read');\n    validateLimit(limit);\n    const { time, id } = pageCursor(before, beforeId);\n    const result = await this.pool.query(`SELECT id,from_address AS \"from\",to_json AS \"to\",subject,status,created_at AS \"createdAt\"\n      FROM postry_messages WHERE tenant_id=$1 AND project_id=$2 AND ($4::timestamptz IS NULL OR created_at<$4 OR (created_at=$4 AND id::text COLLATE \"C\"<$5)) ORDER BY created_at DESC, id::text COLLATE \"C\" DESC LIMIT $3`",
+      "tokens": 94,
+      "firstFile": {
+        "name": "src/postgres-store.js",
+        "start": 739,
+        "end": 744,
+        "startLoc": {
+          "line": 739,
+          "column": 21,
+          "position": 11931
+        },
+        "endLoc": {
+          "line": 744,
+          "column": 220,
+          "position": 12025
+        }
+      },
+      "secondFile": {
+        "name": "src/postgres-store.js",
+        "start": 381,
+        "end": 386,
+        "startLoc": {
+          "line": 381,
+          "column": 22,
+          "position": 5924
+        },
+        "endLoc": {
+          "line": 386,
+          "column": 221,
+          "position": 6018
+        }
+      }
+    },
+    {
+      "format": "javascript",
+      "lines": 8,
+      "fragment": ";\nimport { normalizeScopes, normalizeInstant, normalizeLimits, forbidden, limitReached, REVALIDATE_AFTER_MS, REVALIDATE_MISSES } from './access.js';\nimport { attemptDelivery, deliveryRetryDelay, retriesExhausted, finalStatus, validateResolution, recipientCounts, statusAfterReport, messageReference, matchesReference, DSN_OUTCOMES, DEFAULT_MAX_ATTEMPTS, DEFAULT_RETRY_WINDOW_MS } from './delivery.js';\nimport { normalizeMailDomain, domainOfAddress, domainVerificationRecord } from './domain-verification.js';\nimport { createApiServer, listenServer } from './http-api.js';\nimport { assertSmtpOptions, safeCode, startInboundSmtp } from './inbound-smtp.js';\nimport { createMimeMessage } from './mime.js';\nimport { assertVariables",
+      "tokens": 150,
+      "firstFile": {
+        "name": "src/index.js",
+        "start": 5,
+        "end": 12,
+        "startLoc": {
+          "line": 5,
+          "column": 43,
+          "position": 108
+        },
+        "endLoc": {
+          "line": 12,
+          "column": 25,
+          "position": 258
+        }
+      },
+      "secondFile": {
+        "name": "src/postgres-store.js",
+        "start": 3,
+        "end": 10,
+        "startLoc": {
+          "line": 3,
+          "column": 26,
+          "position": 46
+        },
+        "endLoc": {
+          "line": 10,
+          "column": 23,
+          "position": 196
+        }
+      }
+    },
+    {
+      "format": "javascript",
+      "lines": 9,
+      "fragment": ");\n      throw error;\n    }\n    return { domain: normalized, verified: false, verificationRecord: domainVerificationRecord(normalized, token) };\n  }\n\n  /** @param {Partial<import('../types/common.js').Keyed & { domain: string, resolver?: import('../types/common.js').TxtResolver }>} input */\n  async verifyDomain({ apiKey, domain, resolver = /** @type {any} */ (this.domainResolver) } = {}) {\n    this",
+      "tokens": 86,
+      "firstFile": {
+        "name": "src/index.js",
+        "start": 168,
+        "end": 176,
+        "startLoc": {
+          "line": 168,
+          "column": 205,
+          "position": 3089
+        },
+        "endLoc": {
+          "line": 176,
+          "column": 9,
+          "position": 3175
+        }
+      },
+      "secondFile": {
+        "name": "src/postgres-store.js",
+        "start": 281,
+        "end": 289,
+        "startLoc": {
+          "line": 281,
+          "column": 113,
+          "position": 4377
+        },
+        "endLoc": {
+          "line": 289,
+          "column": 10,
+          "position": 4463
+        }
+      }
+    },
+    {
+      "format": "javascript",
+      "lines": 6,
+      "fragment": "}) {\n    this.#assertOpen();\n    const owner = this.#authenticate(apiKey, 'manage');\n    if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });\n    const normalized = normalizeMailDomain(domain);\n    const",
+      "tokens": 80,
+      "firstFile": {
+        "name": "src/index.js",
+        "start": 175,
+        "end": 180,
+        "startLoc": {
+          "line": 175,
+          "column": 97,
+          "position": 3169
+        },
+        "endLoc": {
+          "line": 180,
+          "column": 10,
+          "position": 3249
+        }
+      },
+      "secondFile": {
+        "name": "src/index.js",
+        "start": 154,
+        "end": 159,
+        "startLoc": {
+          "line": 154,
+          "column": 33,
+          "position": 2816
+        },
+        "endLoc": {
+          "line": 159,
+          "column": 7,
+          "position": 2896
+        }
+      }
+    },
+    {
+      "format": "javascript",
+      "lines": 10,
+      "fragment": ";\n  }\n\n  #openBodies(row, table, id = row.id, tenantId = row.tenant_id ?? row.tenantId, projectId = row.project_id ?? row.projectId) {\n    return { ...row,\n      text: this.vault.open(row.text, encryptionContext(table, id, 'text_body', tenantId, projectId)),\n      html: this.vault.open(row.html, encryptionContext(table, id, 'html_body', tenantId, projectId)) };\n  }\n\n  #",
+      "tokens": 143,
+      "firstFile": {
+        "name": "src/index.js",
+        "start": 256,
+        "end": 265,
+        "startLoc": {
+          "line": 256,
+          "column": 17,
+          "position": 4578
+        },
+        "endLoc": {
+          "line": 265,
+          "column": 4,
+          "position": 4721
+        }
+      },
+      "secondFile": {
+        "name": "src/postgres-store.js",
+        "start": 117,
+        "end": 126,
+        "startLoc": {
+          "line": 117,
+          "column": 64,
+          "position": 1940
+        },
+        "endLoc": {
+          "line": 126,
+          "column": 8,
+          "position": 2083
+        }
+      }
+    },
+    {
+      "format": "javascript",
+      "lines": 8,
+      "fragment": ");\n    let revoked = 0;\n    for (const row of domains) {\n      let proven = false;\n      try {\n        const txt = await resolver.resolveTxt(`_postry-verification.${row.domain}`);\n        proven = txt.map((parts) => (Array.isArray(parts) ? parts.join('') : String(parts)))\n          .some((value) => value.startsWith('postry-verification=') && digest",
+      "tokens": 126,
+      "firstFile": {
+        "name": "src/index.js",
+        "start": 375,
+        "end": 382,
+        "startLoc": {
+          "line": 375,
+          "column": 143,
+          "position": 6448
+        },
+        "endLoc": {
+          "line": 382,
+          "column": 78,
+          "position": 6574
+        }
+      },
+      "secondFile": {
+        "name": "src/postgres-store.js",
+        "start": 249,
+        "end": 256,
+        "startLoc": {
+          "line": 249,
+          "column": 72,
+          "position": 3879
+        },
+        "endLoc": {
+          "line": 256,
+          "column": 81,
+          "position": 4005
+        }
+      }
+    },
+    {
+      "format": "javascript",
+      "lines": 6,
+      "fragment": "address, now());\n      this.db.exec('COMMIT');\n    } catch (error) {\n      this.db.exec('ROLLBACK');\n      if (error.code === 'ERR_SQLITE_ERROR' && /UNIQUE constraint failed/.test(error.message)) {\n        throw Object.assign(new Error('address is already registered'",
+      "tokens": 79,
+      "firstFile": {
+        "name": "src/index.js",
+        "start": 447,
+        "end": 452,
+        "startLoc": {
+          "line": 447,
+          "column": 80,
+          "position": 7647
+        },
+        "endLoc": {
+          "line": 452,
+          "column": 70,
+          "position": 7726
+        }
+      },
+      "secondFile": {
+        "name": "src/index.js",
+        "start": 408,
+        "end": 413,
+        "startLoc": {
+          "line": 408,
+          "column": 153,
+          "position": 7016
+        },
+        "endLoc": {
+          "line": 413,
+          "column": 78,
+          "position": 7095
+        }
+      }
+    },
+    {
+      "format": "javascript",
+      "lines": 8,
+      "fragment": "({ apiKey, limit = 50, before, beforeId } = {}) {\n    this.#assertOpen();\n    const cursor = page(before, beforeId, 'created_at');\n    const owner = this.#authenticate(apiKey, 'read');\n    if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });\n    validateLimit(limit);\n    return this.db.prepare(`SELECT id,event_type AS type,payload_json AS payload,status,attempts,created_at AS createdAt,delivered_at AS deliveredAt\n      FROM delivery_events WHERE tenant_id=? AND project_id=? ",
+      "tokens": 124,
+      "firstFile": {
+        "name": "src/index.js",
+        "start": 963,
+        "end": 970,
+        "startLoc": {
+          "line": 963,
+          "column": 13,
+          "position": 16049
+        },
+        "endLoc": {
+          "line": 970,
+          "column": 63,
+          "position": 16173
+        }
+      },
+      "secondFile": {
+        "name": "src/index.js",
+        "start": 422,
+        "end": 428,
+        "startLoc": {
+          "line": 422,
+          "column": 16,
+          "position": 7174
+        },
+        "endLoc": {
+          "line": 428,
+          "column": 167,
+          "position": 7298
+        }
+      }
+    },
+    {
+      "format": "javascript",
+      "lines": 7,
+      "fragment": ", limit = 50, before, beforeId } = {}) {\n    this.#assertOpen();\n    const cursor = page(before, beforeId, 'created_at');\n    const owner = this.#authenticate(apiKey, 'read');\n    if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });\n    validateLimit(limit);\n    const",
+      "tokens": 112,
+      "firstFile": {
+        "name": "src/index.js",
+        "start": 1028,
+        "end": 1034,
+        "startLoc": {
+          "line": 1028,
+          "column": 42,
+          "position": 17090
+        },
+        "endLoc": {
+          "line": 1034,
+          "column": 10,
+          "position": 17202
+        }
+      },
+      "secondFile": {
+        "name": "src/index.js",
+        "start": 422,
+        "end": 428,
+        "startLoc": {
+          "line": 422,
+          "column": 25,
+          "position": 7178
+        },
+        "endLoc": {
+          "line": 428,
+          "column": 11,
+          "position": 7290
+        }
+      }
+    },
+    {
+      "format": "javascript",
+      "lines": 7,
+      "fragment": "({ apiKey, limit = 50, before, beforeId } = {}) {\n    this.#assertOpen();\n    const cursor = page(before, beforeId, 'created_at');\n    const owner = this.#authenticate(apiKey, 'read');\n    if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });\n    validateLimit(limit);\n    return this.db.prepare(`SELECT id,from_address AS \"from\",to_json AS \"to\",subject,status,created_at AS createdAt FROM messages WHERE tenant_id=? AND project_id=? ",
+      "tokens": 124,
+      "firstFile": {
+        "name": "src/index.js",
+        "start": 1048,
+        "end": 1054,
+        "startLoc": {
+          "line": 1048,
+          "column": 15,
+          "position": 17479
+        },
+        "endLoc": {
+          "line": 1054,
+          "column": 166,
+          "position": 17603
+        }
+      },
+      "secondFile": {
+        "name": "src/index.js",
+        "start": 422,
+        "end": 428,
+        "startLoc": {
+          "line": 422,
+          "column": 16,
+          "position": 7174
+        },
+        "endLoc": {
+          "line": 428,
+          "column": 167,
+          "position": 7298
+        }
+      }
+    }
+  ]
+}

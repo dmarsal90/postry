@@ -9,6 +9,9 @@ Solo se escucha en loopback y no usa TLS local. La clave se envía como `Authori
 | Método y ruta | Acceso | Respuesta |
 |---|---|---|
 | `GET /api/v1/health` | pública en loopback | `{ "status": "ok", "mode": "local" }` |
+| `POST /api/v1/domains` | API key | registra el dominio y devuelve el desafío TXT de una sola vez |
+| `POST /api/v1/domains/:domain/verify` | API key | 200 si DNS prueba control; 403 si falta/no coincide el TXT; 503 ante fallo temporal DNS |
+| `GET /api/v1/domains` | API key | dominios y estado del proyecto autenticado |
 | `POST /api/v1/messages` | API key | 202 con `{ id, status: "queued", duplicate }` |
 | `GET /api/v1/messages?limit=50` | API key | `{ data: [...] }`, límite 1–100 |
 | `POST /api/v1/mailboxes` | API key | 201 con mailbox del proyecto de la clave |
@@ -23,8 +26,39 @@ Solo se escucha en loopback y no usa TLS local. La clave se envía como `Authori
 | `POST /api/v1/templates/:name/render` | API key | renderiza `{ "variables": { ... } }` con escape HTML |
 | `POST /api/v1/mailboxes/:id/aliases` | API key | crea alias entrante que apunta al mailbox |
 | `GET /api/v1/mailboxes/:id/threads?limit=50` | API key | agrupa mensajes entrantes por referencias MIME |
+| `POST /api/v1/messages/:id/resolve` | `send` | `{ "action": "accepted" \| "bounced" \| "retry" }` sobre una entrega incierta |
+| `DELETE /api/v1/{mailboxes,aliases,domains,templates}/:id` | `manage` | elimina el recurso del proyecto |
+| `DELETE /api/v1/drafts/:id` | `send` | elimina el draft |
+| `POST /api/v1/purge` | `manage` | `{ "before": ISO }` borra correo saliente finalizado, entrante y eventos anteriores |
+
+Los listados aceptan `before=<ISO>` y `beforeId=<id>` para paginar hacia atrás: usa el `createdAt` (en drafts, `updatedAt`) y el `id` del último elemento. Sin `beforeId`, los elementos con la misma marca de tiempo se omiten.
+
+## Claves, permisos y límites
+
+- Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.
+- `rotateApiKey({ tenantId, projectId, keyId })` emite un secreto nuevo con los mismos permisos y revoca el anterior. Desde CLI: `postry key create|rotate|revoke --project ID`.
+- Límites por proyecto (opción `limits`, respuesta 429): `domains` 100, `mailboxes` 1000, `aliases` 5000, `drafts` 1000, `templates` 1000, `storedBytes` 1 GiB de MIME entrante (SMTP responde 452).
+- SMTP: `maxConnectionsPerIp` (25 en SQLite, 10 en PostgreSQL) responde 421.
+
+## Estados de entrega
+
+`delivery_uncertain` significa que la conexión se perdió después de `DATA`: el destinatario puede haber recibido el mensaje, así que Postry no lo reenvía solo. Decide con `resolveDelivery` / la ruta `resolve`.
+
+## Cifrado de cuerpos en reposo (opcional)
+
+`Postry.create({ encryption: { activeKey: 'k1', keys: { k1: clave32bytes } } })` (igual en `PostgresStore`) cifra con AES-256-GCM texto, HTML y MIME de drafts, plantillas, mensajes y entrantes. El formato `pe2` autentica tenant, proyecto, tabla, ID de fila y campo con AAD; mover ciphertext a otra fila, proyecto o campo hace que falle la autenticación. `pe1` sigue siendo legible para compatibilidad y `reencrypt()` lo migra a `pe2` antes de quitar claves antiguas. **No** cifra direcciones, asuntos, metadatos ni eventos. La clave la gestiona el integrador: sin ella los cuerpos no se recuperan. Para rotar, añade la clave nueva, márcala como activa, ejecuta `reencrypt()` y solo entonces retira la anterior. Lo escrito antes de activar el cifrado sigue en claro hasta `reencrypt()`.
+
+## Propiedad de dominio
+
+El worker revalida cada dominio una vez al día; tras 3 comprobaciones seguidas sin el TXT, deja de estar verificado. Un fallo de DNS no cuenta. Mantén publicado el registro. En modo captura (sin `smtpTransport`), el tenant `local` puede usar `.test` sin DNS.
+
+## Webhooks
+
+Cada petición lleva `x-postry-timestamp` (segundos Unix) y `x-postry-signature: sha256=HMAC(secreto, "<timestamp>.<cuerpo>")`. El receptor usa `verifyWebhookSignature({ secret, timestamp, body, signature })` de `postry/webhook` (rechaza firmas de más de 5 minutos) y deduplica por `x-postry-event-id`. Ambos backends aceptan la opción `webhook` (solo HTTP loopback, un destino).
 
 Send acepta `from`, `to`, `subject`, `text` o `html`, y `idempotencyKey`. También acepta `Idempotency-Key`. Límite actual: 1 MiB por contenido, 100 destinatarios. Conflicto 409 si la misma clave idempotente se reutiliza con payload distinto. Los errores usan `{ error: { code, message }, requestId }`.
+
+Antes de `createMailbox`, `createAlias` y `send`, el proyecto debe registrar su dominio y demostrar control de `_postry-verification.<dominio>` con el valor `postry-verification=<token>` devuelto al crearlo. Postry persiste solo SHA-256 del token y lo compara en tiempo constante. El dominio es globalmente único entre proyectos; los recursos y remitentes quedan limitados al proyecto autenticado. `PostryClient` expone `createDomain(domain)`, `verifyDomain(domain)` y `listDomains()`.
 
 La respuesta significa que el mensaje y el job se confirmaron en SQLite. Sin `smtpTransport`, el worker local captura como `captured_local`. Con `smtpTransport.direct: true`, el transporte propio resuelve MX; `accepted_by_smtp` significa que el MX remoto aceptó el mensaje, no que llegó a inbox.
 
@@ -45,7 +79,11 @@ La API del motor ofrece `await postry.backup({ destination })`, que devuelve la 
 
 Los adaptadores `PostgresStore`, `PostgresQueue` y `S3ObjectStore` están documentados en [SCALE_PROFILE.md](SCALE_PROFILE.md). `PostgresStore` es un backend separado; Postry no cambia automáticamente la persistencia de la fachada SQLite a PostgreSQL.
 
-`PostgresStore.listenApi({ host, port })` ofrece rutas compatibles con los endpoints de mensajes, mailboxes, drafts, templates, aliases, threads, events y queue; se puede consumir con `PostryClient`. `PostgresStore.listenSmtp()` limita la recepción a loopback. El CLI permite seleccionar PostgreSQL con `--backend postgres` y `POSTRY_DATABASE_URL`.
+`PostgresStore.listenApi({ host, port })` (o `listen`) sirve el mismo router HTTP que SQLite, y `listenSmtp()` el mismo receptor, limitado a loopback en este backend. El CLI permite elegir PostgreSQL con `--backend postgres` y `POSTRY_DATABASE_URL`.
+
+## Tipos
+
+Cada subpath exportado incluye declaraciones (`types/`). `MailStore` es el contrato común: `Postry` responde de forma síncrona donde no hay E/S y `PostgresStore` siempre con promesas, así que usa `await` en código independiente del backend. Los consumidores TypeScript necesitan `@types/node`.
 
 El contrato OpenAPI 3.1 está en [openapi.yaml](openapi.yaml). `PostryClient.listMailboxes({ limit })` y `listMailboxMessages(mailboxId, { limit })` son parte del SDK JavaScript. El dashboard optativo se sirve desde `/dashboard` por el listener local; su API key se conserva solo en memoria y el render usa `textContent` para el contenido de mensajes.
 

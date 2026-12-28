@@ -1,0 +1,16 @@
+sqlite upgrade from 1ee04f3: ok
+sqlite upgrade from 2aef0b8: ok
+postgres upgrade from 2aef0b8: ok
+sqlite upgrade from 410410d: ok
+sqlite upgrade from 44abe8f: ok
+sqlite upgrade from 5c3293f: ok
+sqlite upgrade from 87f5ea6: ok
+postgres upgrade from 87f5ea6: ok
+sqlite upgrade from b767bea: ok
+postgres upgrade from b767bea: ok
+sqlite upgrade from cb4f367: ok
+postgres upgrade from cb4f367: ok
+sqlite upgrade from cbf696b: ok
+postgres upgrade from cbf696b: ok
+sqlite upgrade from v4: ok
+postgres upgrade from v4: ok

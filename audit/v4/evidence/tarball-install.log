@@ -1,0 +1,6 @@
+Environment: Node v22.22.2, npm 10.9.7, Linux, network restricted.
+Artifact: /tmp/postry-0.1.0.tgz; SHA-256 recorded in tarball-artifact.sha256.
+Attempt: in a fresh /tmp/postry-v4-npm-clean project, npm_config_cache=/tmp/postry-v4-npm-cache npm install --offline /tmp/postry-0.1.0.tgz
+Result: BLOCKED, exit 1. npm error ENOTCACHED: no cached registry response for https://registry.npmjs.org/mailparser.
+A separate extraction smoke passed CLI version/doctor/init and SDK SQLite local mailbox capture. Runtime dependencies for that smoke were linked from the workspace, so it is not a clean npm installation.
+No public network or SMTP was used. The CLI init API key output was kept only in /tmp and removed from repository evidence.

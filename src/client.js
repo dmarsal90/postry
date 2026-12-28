@@ -1,4 +1,8 @@
+/** @typedef {{ limit?: number, before?: string, beforeId?: string }} Page */
+const page = (limit, before, beforeId) => new URLSearchParams({ limit, ...(before ? { before } : {}), ...(beforeId ? { beforeId } : {}) });
+
 export class PostryClient {
+  /** @param {{ apiKey?: string, baseUrl?: string, fetchImpl?: typeof fetch, timeoutMs?: number }} [options] */
   constructor({ baseUrl = 'http://127.0.0.1:3000', apiKey, fetchImpl = fetch, timeoutMs = 10_000 } = {}) {
     if (typeof apiKey !== 'string' || !apiKey) throw new TypeError('apiKey is required');
     const url = new URL(baseUrl);
@@ -19,14 +23,13 @@ export class PostryClient {
     });
     const body = await response.json();
     if (!response.ok) {
-      const error = new Error(body?.error?.message ?? `HTTP ${response.status}`);
-      error.status = response.status;
-      error.code = body?.error?.code;
-      throw error;
+      throw Object.assign(new Error(body?.error?.message ?? `HTTP ${response.status}`), { status: response.status, code: body?.error?.code });
     }
     return body;
   }
 
+  /** @param {object} message
+   * @param {{ idempotencyKey?: string }} [options] */
   send(message, { idempotencyKey } = {}) {
     return this.#request('/api/v1/messages', {
       method: 'POST',
@@ -35,8 +38,23 @@ export class PostryClient {
     });
   }
 
-  listMessages({ limit = 50 } = {}) {
-    return this.#request(`/api/v1/messages?limit=${encodeURIComponent(limit)}`);
+  createDomain(domain) {
+    return this.#request('/api/v1/domains', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ domain }),
+    });
+  }
+
+  verifyDomain(domain) {
+    return this.#request(`/api/v1/domains/${encodeURIComponent(domain)}/verify`, { method: 'POST' });
+  }
+
+  listDomains() {
+    return this.#request('/api/v1/domains');
+  }
+
+  /** @param {Page} [options] */
+  listMessages({ limit = 50, before, beforeId } = {}) {
+    return this.#request(`/api/v1/messages?${page(limit, before, beforeId)}`);
   }
 
   createMailbox(address) {
@@ -47,8 +65,9 @@ export class PostryClient {
     });
   }
 
-  listMailboxes({ limit = 50 } = {}) {
-    return this.#request(`/api/v1/mailboxes?limit=${encodeURIComponent(limit)}`);
+  /** @param {Page} [options] */
+  listMailboxes({ limit = 50, before, beforeId } = {}) {
+    return this.#request(`/api/v1/mailboxes?${page(limit, before, beforeId)}`);
   }
 
   createMailboxAlias(mailboxId, address) {
@@ -57,8 +76,10 @@ export class PostryClient {
     });
   }
 
-  listMailboxMessages(mailboxId, { limit = 50 } = {}) {
-    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?limit=${encodeURIComponent(limit)}`);
+  /** @param {string} mailboxId
+   * @param {Page} [options] */
+  listMailboxMessages(mailboxId, { limit = 50, before, beforeId } = {}) {
+    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?${page(limit, before, beforeId)}`);
   }
 
   listThreads(mailboxId, { limit = 50 } = {}) {
@@ -69,10 +90,13 @@ export class PostryClient {
     return this.#request('/api/v1/drafts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(draft) });
   }
 
-  listDrafts({ limit = 50 } = {}) {
-    return this.#request(`/api/v1/drafts?limit=${encodeURIComponent(limit)}`);
+  /** @param {Page} [options] */
+  listDrafts({ limit = 50, before, beforeId } = {}) {
+    return this.#request(`/api/v1/drafts?${page(limit, before, beforeId)}`);
   }
 
+  /** @param {string} id
+   * @param {{ idempotencyKey?: string }} [options] */
   sendDraft(id, { idempotencyKey } = {}) {
     return this.#request(`/api/v1/drafts/${encodeURIComponent(id)}/send`, {
       method: 'POST', ...(idempotencyKey ? { headers: { 'idempotency-key': idempotencyKey } } : {}),
@@ -93,7 +117,32 @@ export class PostryClient {
     return this.#request('/api/v1/queue');
   }
 
-  listEvents({ limit = 50 } = {}) {
-    return this.#request(`/api/v1/events?limit=${encodeURIComponent(limit)}`);
+  /** @param {Page} [options] */
+  listEvents({ limit = 50, before, beforeId } = {}) {
+    return this.#request(`/api/v1/events?${page(limit, before, beforeId)}`);
+  }
+
+  #delete(kind, id) {
+    return this.#request(`/api/v1/${kind}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  deleteMailbox(id) { return this.#delete('mailboxes', id); }
+
+  deleteAlias(id) { return this.#delete('aliases', id); }
+
+  deleteDomain(domain) { return this.#delete('domains', domain); }
+
+  deleteDraft(id) { return this.#delete('drafts', id); }
+
+  deleteTemplate(name) { return this.#delete('templates', name); }
+
+  purge(before) {
+    return this.#request('/api/v1/purge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ before }) });
+  }
+
+  resolveDelivery(id, action) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/resolve`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }),
+    });
   }
 }

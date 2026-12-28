@@ -1,20 +1,30 @@
 # Esquema de datos
 
-| Tabla | Claves y datos | Aislamiento |
-|---|---|---|
-| tenants | id, name, created_at | raíz de propiedad |
-| projects | id, tenant_id, name | FK a tenant |
-| api_keys | id, tenant_id, project_id, digest, revoked_at | FK compuesta tenant/proyecto |
-| mailboxes | id, tenant_id, project_id, address | dirección única global; queries scoped |
-| messages | id, tenant_id, project_id, from/to, subject, body, status, idem key/hash | FK compuesta y dedupe scoped |
-| jobs | id, tenant_id, project_id, message_id, status, available_at, attempts, lease, last error, completed_at | cola durable y lease |
-| local_captures | id, tenant_id, project_id, message_id, to, created_at | una captura por mensaje local |
-| inbound_messages | id, tenant_id, project_id, mailbox_id, envelope sender, bodies, raw MIME, status, auth results | FK a mailbox scoped |
-| delivery_recipients | tenant_id, project_id, message_id, recipient, status, response code, attempts | estado SMTP por destinatario |
-| delivery_events | id, tenant_id, project_id, message_id, type, payload, webhook status/retry | outbox scoped por proyecto |
-| dsn_reports | report hash, tenant_id, project_id, message_id, recipient, action | dedupe y correlación de DSN scoped |
-| drafts | id, tenant_id, project_id, from/to, subject, bodies, timestamps | persistencia editable por proyecto |
-| mailbox_aliases | id, tenant_id, project_id, mailbox_id, address | alias global único que enruta al mailbox del mismo scope |
-| templates | id, tenant_id, project_id, name, subject, bodies, timestamps | nombre único por proyecto |
+SQLite es la base predeterminada; `PostgresStore` usa tablas equivalentes con prefijo `postry_`. El comportamiento observable se prueba igual en ambos (`audit/v5/tests/contract.audit.mjs`).
 
-La recepción SMTP limita MIME a 1 MiB por defecto. Adjuntos no tienen representación/descarga propia. El threading local inicial conserva `Message-ID`, `In-Reply-To` y `References` del MIME entrante. RCPT requiere dirección de mailbox o alias configurado sin ambigüedad. El MIME entrante y sus resultados SPF/DKIM/DMARC se escriben en SQLite antes del `250`.
+| Tabla SQLite | Datos | Aislamiento / reglas |
+|---|---|---|
+| tenants / projects | identidad y propiedad | proyecto pertenece a tenant |
+| api_keys | digest, scopes, expiración y revocación | clave ligada a tenant/proyecto |
+| verified_domains | desafío, verificación y revalidación | dominio verificado tiene propietario único |
+| mailboxes / mailbox_aliases | direcciones y alias | dirección global única |
+| messages / jobs | contenido, estado e idempotencia; cola con leases | filtrado por proyecto |
+| inbound_messages | campos parseados, MIME y resultados de autenticación | mailbox y tenant/proyecto deben coincidir |
+| delivery_recipients | estado SMTP por destinatario | scope de mensaje |
+| delivery_events / dsn_reports | outbox, intentos de webhook y dedupe de DSN | tenant/proyecto y correlación firmada |
+| drafts / draft_sends / templates | borradores, plantillas y envío idempotente | scope por proyecto |
+
+PostgreSQL añade `postry_smtp_rate_limits` (contador por IP de origen) y `postry_schema_migrations`.
+
+## Migraciones
+
+- Se aplican al abrir (`Postry.create`, `PostgresStore.migrate()`). PostgreSQL usa bloqueo consultivo, registra la versión (actual: 7) y rechaza un esquema más nuevo.
+- Versión 7: fechas de listados a `timestamptz(3)`, la precisión que un cursor `Date` puede representar, y tabla de límites SMTP.
+- SQLite: índices de borradores y de almacenamiento entrante por proyecto, creados de forma idempotente.
+- `audit/v5/evidence/upgrade-history.mjs` actualiza bases escritas por cada versión anterior del almacenamiento.
+
+## Cifrado
+
+Con `encryption`, cuerpos y MIME se guardan como `pe2` (AES-256-GCM con AAD de tenant, proyecto, tabla, fila y columna). `pe1` se sigue leyendo y `reencrypt()` lo actualiza. Sin `encryption`, un contenido de usuario que empiece como un valor sellado se guarda con el prefijo literal `p00:` para no confundirlo al leer. Direcciones, asuntos, metadatos y eventos no se cifran.
+
+La recepción SMTP persiste el mensaje antes de responder `250`. No hay API de adjuntos.

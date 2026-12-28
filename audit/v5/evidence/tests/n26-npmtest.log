@@ -1,0 +1,55 @@
+
+> postry@0.1.0 test
+> node --test 'test/*.test.js'
+
+✔ CI provides everything the optional tests need (7.846625ms)
+✔ PostgreSQL queue claims jobs across independent workers and enforces scope and leases (368.148149ms)
+✔ PostgreSQL store persists scoped messages and atomically enqueues durable work (265.523844ms)
+✔ PostgreSQL store delivers queued mail through a local Postry SMTP receiver (225.677293ms)
+✔ PostgreSQL SMTP receiver persists mail and rejects unknown recipients (305.027958ms)
+✔ PostgresStore.close stops an API listener it owns (10.289494ms)
+✔ PostgreSQL local capture enforces the project storage quota across concurrent workers (91.950048ms)
+✔ PostgreSQL webhook dispatch releases database locks while the endpoint is slow (62.360585ms)
+✔ PostgreSQL encryption upgrades pe1 and rejects ciphertext moved between fields (72.521989ms)
+✔ domain diagnostics report MX, SPF and DMARC from injected DNS results (3.292568ms)
+✔ domain diagnostics distinguish missing and temporary DNS errors (0.512851ms)
+✔ domain diagnostics reject invalid DNS names before lookup (0.67684ms)
+✔ creates tenant, project and key; key secret is not stored in the database (20.280343ms)
+✔ domain ownership requires the project TXT challenge before mailbox or sender use (19.786629ms)
+✔ migrates the original completed-job schema without losing data (12.051193ms)
+✔ address registry migration preserves global mailbox and alias uniqueness after restart (14.303951ms)
+✔ durable queue survives restart and captures idempotently (16.55615ms)
+✔ SQLite backup restores a consistent snapshot with a matching checksum (24.776222ms)
+✔ rejects a revoked key and rejects a key scoped to another project (10.939305ms)
+✔ validates message header injection and payload size (13.492106ms)
+✔ rejects deterministic header injection corpus without persisting messages (18.063623ms)
+✔ drafts, templates and provider contracts are scoped to the authenticated project (18.130532ms)
+✔ sending the same SQLite draft repeatedly atomically creates one message (12.003071ms)
+✔ loopback API exposes scoped mailbox, queue and message flows (106.165159ms)
+✔ expired queue lease is reclaimed and stale worker cannot complete it (17.732082ms)
+✔ background worker drains the persistent queue (13.063205ms)
+✔ queue backpressure and bounded retry exhaustion are visible (12.564323ms)
+✔ loopback SMTP receiver rejects relay and durably stores accepted MIME before 250 (450.079545ms)
+✔ independent Postry instances deliver through STARTTLS and persist acceptance (771.858856ms)
+✔ inbound delivery stays isolated across domains and tenants (130.323626ms)
+✔ public SMTP requires explicit opt-in, TLS material and domain authentication (8.323158ms)
+✔ S3-compatible object store signs requests and round-trips objects against a loopback fixture (61.4291ms)
+✔ DKIM signer and verifier preserve simple/simple bytes and reject changed body (46.641282ms)
+✔ Postry DKIM signatures verify with mailauth strict mode (77.888798ms)
+✔ Postry verifies a mailauth DKIM signature (46.158673ms)
+✔ SPF redirect is the fallback modifier after mechanisms (1.938539ms)
+✔ DMARC organizational alignment observes private public suffixes (1.635354ms)
+✔ pending domain claims do not block the tenant that proves ownership (18.673694ms)
+✔ local tenant can use .test mailboxes without DNS and only captures messages (14.721746ms)
+✔ vault binds pe2 ciphertext to its table, row and field context (3.521581ms)
+✔ vault reads legacy pe1 and reencrypts it using pe2 context (1.113982ms)
+✔ encrypted SQLite SMTP reception binds MIME and parsed fields and survives restart (156.582804ms)
+✔ SQLite reencrypt upgrades pe1 drafts, rejects field swaps and survives restart (13.636818ms)
+ℹ tests 43
+ℹ suites 0
+ℹ pass 43
+ℹ fail 0
+ℹ cancelled 0
+ℹ skipped 0
+ℹ todo 0
+ℹ duration_ms 4947.468093
