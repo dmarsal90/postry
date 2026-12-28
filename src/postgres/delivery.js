@@ -1,0 +1,175 @@
+// PostgreSQL: SMTP delivery, its outcome and delivery reports.
+import { createHash, randomUUID } from 'node:crypto';
+import { attemptDelivery, deliveryRetryDelay, retriesExhausted, finalStatus, validateResolution, recipientCounts, statusAfterReport, messageReference, matchesReference, DSN_OUTCOMES } from '../delivery.js';
+import { httpError } from '../rules.js';
+import { timestamp, requireOwner, recordEvent } from './context.js';
+export async function deliverNext(store, options = {}) {
+    if (!store.smtpTransport)
+        throw new Error('smtpTransport must be configured to deliver PostgreSQL jobs');
+    const job = await store.claimMessage(options);
+    if (!job)
+        return null;
+    return store.deliverClaimed(job);
+}
+export async function deliverClaimed(store, job) {
+    let heartbeatError = null;
+    const leaseMs = job.leaseMs ?? 30_000;
+    const heartbeat = setInterval(() => {
+        store.pool.query(`UPDATE postry_jobs SET lease_expires_at=clock_timestamp()+($1 * interval '1 millisecond')
+      WHERE id=$2 AND tenant_id=$3 AND project_id=$4 AND status='processing' AND lease_owner=$5`, [leaseMs, job.id, job.tenant_id, job.project_id, job.workerId]).catch((error) => { heartbeatError = error; });
+    }, Math.max(50, Math.floor(leaseMs / 3)));
+    heartbeat.unref?.();
+    try {
+        return await deliverClaimedWithLease(store, { ...job, leaseHeartbeatError: () => heartbeatError });
+    }
+    finally {
+        clearInterval(heartbeat);
+    }
+}
+export async function dsnKey(store) {
+    store.dsnSecret ??= (await store.pool.query("SELECT value FROM postry_instance_secrets WHERE name='dsn'")).rows[0].value;
+    return store.dsnSecret;
+}
+export async function applyDsn(store, client, report, tenantId, projectId) {
+    if (!report || !matchesReference(await dsnKey(store), report))
+        return;
+    const scope = [tenantId, projectId, report.messageId];
+    const known = await client.query(`SELECT 1 FROM postry_delivery_recipients WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND lower(recipient)=$4 FOR UPDATE`, [...scope, report.recipient]);
+    const outcome = DSN_OUTCOMES[report.action];
+    if (!known.rowCount || !outcome)
+        return;
+    const inserted = await client.query(`INSERT INTO postry_dsn_reports(report_hash,tenant_id,project_id,message_id,recipient,action)
+    VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, [createHash('sha256').update(JSON.stringify([tenantId, projectId, report])).digest('hex'), ...scope, report.recipient, report.action]);
+    if (!inserted.rowCount)
+        return;
+    if (outcome.recipient) {
+        await client.query(`UPDATE postry_delivery_recipients SET status=$5,response_code=$6,updated_at=clock_timestamp()
+      WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND lower(recipient)=$4`, [...scope, report.recipient, outcome.recipient, report.responseCode]);
+        const status = statusAfterReport(report.action, await recipientRows(store, client, scope));
+        if (status)
+            await client.query('UPDATE postry_messages SET status=$4 WHERE tenant_id=$1 AND project_id=$2 AND id=$3', [...scope, status]);
+    }
+    const id = randomUUID();
+    const data = { messageId: report.messageId, recipient: report.recipient, responseCode: report.responseCode, dsnStatus: report.status };
+    await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)', [id, ...scope, outcome.event, JSON.stringify({ id, type: outcome.event, createdAt: timestamp(), data })]);
+}
+export async function deliverClaimedWithLease(store, job) {
+    const { tenant_id: tenantId, project_id: projectId, messageId } = { ...job, messageId: job.payload.messageId };
+    for (const recipient of job.message.to) {
+        await store.pool.query(`INSERT INTO postry_delivery_recipients(tenant_id,project_id,message_id,recipient,status)
+      VALUES($1,$2,$3,$4,'queued') ON CONFLICT(tenant_id,project_id,message_id,recipient) DO NOTHING`, [tenantId, projectId, messageId, recipient]);
+    }
+    const scope = [tenantId, projectId, messageId];
+    const event = (type, data) => recordEvent(store, { tenantId, projectId, messageId, type, data: { messageId, ...data } });
+    const setRecipient = (recipient, status, code = null, attempted = 1) => store.pool.query(`UPDATE postry_delivery_recipients
+    SET status=$4,response_code=$5,attempts=attempts+$6,updated_at=clock_timestamp()
+    WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND recipient=$7`, [...scope, status, code, attempted, recipient]);
+    // A row still marked sending belongs to a worker that died mid-transmission: never resend it blindly.
+    const interrupted = await store.pool.query(`UPDATE postry_delivery_recipients SET status='delivery_uncertain',updated_at=clock_timestamp()
+    WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND status='sending'`, scope);
+    if (interrupted.rowCount)
+        await event('delivery.uncertain', { reason: 'worker_interrupted' });
+    const pending = await store.pool.query(`SELECT recipient FROM postry_delivery_recipients
+    WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND status='queued' ORDER BY recipient`, scope);
+    const outcome = await attemptDelivery({
+        transport: store.smtpTransport, message: job.message, messageId, reference: messageReference(await dsnKey(store), messageId), recipients: pending.rows.map((row) => row.recipient),
+        markSending: async (list) => {
+            if (job.leaseHeartbeatError?.())
+                throw Object.assign(new Error('SMTP delivery lease could not be renewed'), { code: 'LEASE_RENEWAL_FAILED' });
+            for (const recipient of list)
+                await setRecipient(recipient, 'sending', null, 0);
+        },
+        markAccepted: async (recipient) => { await setRecipient(recipient, 'accepted', 250); await event('delivery.accepted', { recipient, responseCode: 250 }); },
+    });
+    for (const item of outcome.rejected) {
+        await setRecipient(item.recipient, item.permanent ? 'bounced' : 'queued', item.code);
+        await event(item.permanent ? 'delivery.bounced' : 'delivery.deferred', { recipient: item.recipient, responseCode: item.code });
+    }
+    for (const recipient of outcome.uncertain) {
+        await setRecipient(recipient, 'delivery_uncertain');
+        await event('delivery.uncertain', { recipient });
+    }
+    return settleDelivery(store, job, scope, outcome);
+}
+export async function recipientRows(store, client, scope) {
+    const { rows } = await client.query('SELECT status,count(*)::integer AS count FROM postry_delivery_recipients WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 GROUP BY status', scope);
+    return rows;
+}
+export async function settleDelivery(store, job, scope, { accepted, rejected, errorCode }) {
+    const [tenantId, projectId, messageId] = scope;
+    const result = (status) => ({ id: messageId, status, accepted, rejected, ...(errorCode ? { errorCode } : {}) });
+    const client = await store.pool.connect();
+    try {
+        await client.query('BEGIN');
+        const owned = await client.query(`SELECT created_at AS "createdAt",attempts FROM postry_jobs WHERE id=$1 AND tenant_id=$2 AND project_id=$3
+      AND status='processing' AND lease_owner=$4 AND lease_expires_at>clock_timestamp() FOR UPDATE`, [job.id, tenantId, projectId, job.workerId]);
+        if (!owned.rowCount) {
+            await client.query('ROLLBACK');
+            return result('lease_lost');
+        }
+        let counts = recipientCounts(await recipientRows(store, client, scope));
+        if (counts.queued) {
+            const exhausted = retriesExhausted({ attempts: job.attempts, createdAt: owned.rows[0].createdAt,
+                maxAttempts: store.smtpTransport.maxAttempts ?? store.maxAttempts, retryWindowMs: store.retryWindowMs });
+            if (!exhausted) {
+                await client.query(`UPDATE postry_jobs SET status='queued',available_at=clock_timestamp()+($2 * interval '1 millisecond'),
+          lease_owner=NULL,lease_expires_at=NULL,last_error_code='smtp_delivery_failure' WHERE id=$1`, [job.id, deliveryRetryDelay(store.smtpTransport, job.attempts)]);
+                await client.query("UPDATE postry_messages SET status='queued' WHERE tenant_id=$1 AND project_id=$2 AND id=$3", scope);
+                await client.query('COMMIT');
+                return result('queued');
+            }
+            await client.query(`UPDATE postry_delivery_recipients SET status='bounced',updated_at=clock_timestamp()
+        WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND status='queued'`, scope);
+            counts = recipientCounts(await recipientRows(store, client, scope));
+        }
+        const status = finalStatus(counts);
+        const jobStatus = status === 'delivery_uncertain' ? 'delivery_uncertain' : counts.accepted ? 'completed' : 'failed';
+        await client.query(`UPDATE postry_jobs SET status=$2,completed_at=clock_timestamp(),lease_owner=NULL,lease_expires_at=NULL,last_error_code=$3 WHERE id=$1`, [job.id, jobStatus, jobStatus === 'completed' ? null : `smtp_${jobStatus === 'failed' ? 'permanent_failure' : 'delivery_uncertain'}`]);
+        await client.query('UPDATE postry_messages SET status=$4 WHERE tenant_id=$1 AND project_id=$2 AND id=$3', [...scope, status]);
+        const stored = { id: randomUUID(), type: `message.${status}`, createdAt: timestamp(), data: { messageId, status, ...(errorCode ? { code: errorCode } : {}) } };
+        await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)', [stored.id, tenantId, projectId, messageId, stored.type, JSON.stringify(stored)]);
+        await client.query('COMMIT');
+        return result(status);
+    }
+    catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    }
+    finally {
+        client.release();
+    }
+}
+// Operator decision for a delivery whose outcome the peer never confirmed.
+export async function resolveDelivery(store, { apiKey, id, action } = {}) {
+    const owner = await requireOwner(store, apiKey, 'send');
+    const target = validateResolution(action);
+    const scope = [owner.tenantId, owner.projectId, String(id)];
+    const client = await store.pool.connect();
+    try {
+        await client.query('BEGIN');
+        const message = await client.query('SELECT status FROM postry_messages WHERE tenant_id=$1 AND project_id=$2 AND id::text=$3 FOR UPDATE', scope);
+        if (!message.rowCount)
+            throw httpError('message not found', 404);
+        if (message.rows[0].status !== 'delivery_uncertain')
+            throw httpError('message has no uncertain delivery', 409);
+        await client.query(`UPDATE postry_delivery_recipients SET status=$4,updated_at=clock_timestamp()
+      WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND status='delivery_uncertain'`, [...scope, target]);
+        const status = action === 'retry' ? 'queued' : finalStatus(recipientCounts(await recipientRows(store, client, scope)));
+        await client.query(action === 'retry'
+            ? `UPDATE postry_jobs SET status='queued',attempts=0,created_at=clock_timestamp(),available_at=clock_timestamp(),completed_at=NULL,last_error_code=NULL
+        WHERE tenant_id=$1 AND project_id=$2 AND payload->>'messageId'=$3`
+            : `UPDATE postry_jobs SET status='completed',completed_at=clock_timestamp(),last_error_code=NULL WHERE tenant_id=$1 AND project_id=$2 AND payload->>'messageId'=$3`, scope);
+        await client.query('UPDATE postry_messages SET status=$4 WHERE tenant_id=$1 AND project_id=$2 AND id::text=$3', [...scope, status]);
+        const stored = { id: randomUUID(), type: 'delivery.resolved', createdAt: timestamp(), data: { messageId: scope[2], action, status } };
+        await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)', [stored.id, owner.tenantId, owner.projectId, scope[2], stored.type, JSON.stringify(stored)]);
+        await client.query('COMMIT');
+        return { id: scope[2], status };
+    }
+    catch (error) {
+        await client.query('ROLLBACK');
+        throw error;
+    }
+    finally {
+        client.release();
+    }
+}
