@@ -15,3 +15,5 @@ Cada módulo se migra a `src/nombre.ts`; `tsc -p tsconfig.build.json` (`strict`)
 - Cada cambio en un `.ts` se confirma junto con su `.js`.
 - La migración es por módulos; los pendientes siguen en JavaScript con `checkJs` no estricto.
 - `types/` sigue escrito a mano hasta migrar las fachadas.
+
+Desde la fase B todos los módulos de `src/` tienen fuente `.ts`.
