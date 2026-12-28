@@ -4,25 +4,25 @@ TAP version 13
 # Subtest: there are no import cycles
 ok 1 - there are no import cycles
   ---
-  duration_ms: 1.519546
+  duration_ms: 1.212536
   type: 'test'
   ...
 # Subtest: storage modules never reach the other backend, and only its facade reaches them
 ok 2 - storage modules never reach the other backend, and only its facade reaches them
   ---
-  duration_ms: 0.75883
+  duration_ms: 0.608887
   type: 'test'
   ...
 # Subtest: a misspelt option is rejected instead of ignored
 ok 3 - a misspelt option is rejected instead of ignored
   ---
-  duration_ms: 1.228377
+  duration_ms: 1.008736
   type: 'test'
   ...
 # Subtest: src/*.js is up to date with src/*.ts
 ok 4 - src/*.js is up to date with src/*.ts
   ---
-  duration_ms: 4701.201163
+  duration_ms: 4769.856353
   type: 'test'
   ...
 # (node:36) ExperimentalWarning: SQLite is an experimental feature and might change at any time
@@ -30,13 +30,13 @@ ok 4 - src/*.js is up to date with src/*.ts
 # Subtest: the documented configuration is accepted
 ok 5 - the documented configuration is accepted
   ---
-  duration_ms: 22.162806
+  duration_ms: 23.127438
   type: 'test'
   ...
 # Subtest: bad configuration fails before anything is created
 ok 6 - bad configuration fails before anything is created
   ---
-  duration_ms: 7.571961
+  duration_ms: 7.7961
   type: 'test'
   ...
 # (node:48) ExperimentalWarning: SQLite is an experimental feature and might change at any time
@@ -44,217 +44,217 @@ ok 6 - bad configuration fails before anything is created
 # Subtest: sqlite: connecting uses PKCE once and keeps tokens sealed and private
 ok 7 - sqlite: connecting uses PKCE once and keeps tokens sealed and private
   ---
-  duration_ms: 55.127126
+  duration_ms: 52.969466
   type: 'test'
   ...
 # Subtest: postgres: connecting uses PKCE once and keeps tokens sealed and private
 ok 8 - postgres: connecting uses PKCE once and keeps tokens sealed and private
   ---
-  duration_ms: 273.913611
+  duration_ms: 272.164449
   type: 'test'
   ...
 # Subtest: sqlite: a connection belongs to its project
 ok 9 - sqlite: a connection belongs to its project
   ---
-  duration_ms: 21.25256
+  duration_ms: 22.004092
   type: 'test'
   ...
 # Subtest: postgres: a connection belongs to its project
 ok 10 - postgres: a connection belongs to its project
   ---
-  duration_ms: 115.653436
+  duration_ms: 117.038164
   type: 'test'
   ...
 # Subtest: sqlite: what cannot be done safely is refused
 ok 11 - sqlite: what cannot be done safely is refused
   ---
-  duration_ms: 22.73034
+  duration_ms: 25.89809
   type: 'test'
   ...
 # Subtest: postgres: what cannot be done safely is refused
 ok 12 - postgres: what cannot be done safely is refused
   ---
-  duration_ms: 115.071375
+  duration_ms: 138.882246
   type: 'test'
   ...
 # Subtest: sqlite: providers need encryption and a registration
 ok 13 - sqlite: providers need encryption and a registration
   ---
-  duration_ms: 29.974883
+  duration_ms: 33.393937
   type: 'test'
   ...
 # Subtest: postgres: providers need encryption and a registration
 ok 14 - postgres: providers need encryption and a registration
   ---
-  duration_ms: 201.695378
+  duration_ms: 274.309661
   type: 'test'
   ...
 # Subtest: sqlite: tokens refresh, rotate, and a refused refresh revokes the connection
 ok 15 - sqlite: tokens refresh, rotate, and a refused refresh revokes the connection
   ---
-  duration_ms: 22.464942
+  duration_ms: 25.946073
   type: 'test'
   ...
 # Subtest: postgres: tokens refresh, rotate, and a refused refresh revokes the connection
 ok 16 - postgres: tokens refresh, rotate, and a refused refresh revokes the connection
   ---
-  duration_ms: 111.44848
+  duration_ms: 156.784487
   type: 'test'
   ...
 # Subtest: sqlite: a provider outage does not revoke the connection
 ok 17 - sqlite: a provider outage does not revoke the connection
   ---
-  duration_ms: 15.951153
+  duration_ms: 20.679877
   type: 'test'
   ...
 # Subtest: postgres: a provider outage does not revoke the connection
 ok 18 - postgres: a provider outage does not revoke the connection
   ---
-  duration_ms: 113.844191
+  duration_ms: 139.118243
   type: 'test'
   ...
 # Subtest: sqlite: reconnecting replaces, tokens survive restart and key rotation, removing revokes
 ok 19 - sqlite: reconnecting replaces, tokens survive restart and key rotation, removing revokes
   ---
-  duration_ms: 30.296087
+  duration_ms: 25.897044
   type: 'test'
   ...
 # Subtest: postgres: reconnecting replaces, tokens survive restart and key rotation, removing revokes
 ok 20 - postgres: reconnecting replaces, tokens survive restart and key rotation, removing revokes
   ---
-  duration_ms: 226.10123
+  duration_ms: 289.751071
   type: 'test'
   ...
 # Subtest: sqlite: the HTTP API drives the whole flow
 ok 21 - sqlite: the HTTP API drives the whole flow
   ---
-  duration_ms: 68.613218
+  duration_ms: 73.48221
   type: 'test'
   ...
 # Subtest: postgres: the HTTP API drives the whole flow
 ok 22 - postgres: the HTTP API drives the whole flow
   ---
-  duration_ms: 130.33152
+  duration_ms: 143.617078
   type: 'test'
   ...
 # Subtest: sqlite: mail from a connected account leaves through its provider, once
 ok 23 - sqlite: mail from a connected account leaves through its provider, once
   ---
-  duration_ms: 24.835301
+  duration_ms: 26.069415
   type: 'test'
   ...
 # Subtest: postgres: mail from a connected account leaves through its provider, once
 ok 24 - postgres: mail from a connected account leaves through its provider, once
   ---
-  duration_ms: 129.971905
+  duration_ms: 164.937901
   type: 'test'
   ...
 # Subtest: sqlite: Microsoft receives the same MIME in base64
 ok 25 - sqlite: Microsoft receives the same MIME in base64
   ---
-  duration_ms: 17.951701
+  duration_ms: 19.193768
   type: 'test'
   ...
 # Subtest: postgres: Microsoft receives the same MIME in base64
 ok 26 - postgres: Microsoft receives the same MIME in base64
   ---
-  duration_ms: 139.934692
+  duration_ms: 121.81525
   type: 'test'
   ...
 # Subtest: sqlite: without providerSending a connected account changes nothing
 ok 27 - sqlite: without providerSending a connected account changes nothing
   ---
-  duration_ms: 17.675827
+  duration_ms: 16.31947
   type: 'test'
   ...
 # Subtest: postgres: without providerSending a connected account changes nothing
 ok 28 - postgres: without providerSending a connected account changes nothing
   ---
-  duration_ms: 109.541876
+  duration_ms: 118.997525
   type: 'test'
   ...
 # Subtest: sqlite: only the project that connected the account may use it, and bcc is refused
 ok 29 - sqlite: only the project that connected the account may use it, and bcc is refused
   ---
-  duration_ms: 18.436403
+  duration_ms: 28.258908
   type: 'test'
   ...
 # Subtest: postgres: only the project that connected the account may use it, and bcc is refused
 ok 30 - postgres: only the project that connected the account may use it, and bcc is refused
   ---
-  duration_ms: 114.58417
+  duration_ms: 123.524646
   type: 'test'
   ...
 # Subtest: sqlite: a rate limit waits and retries; a refusal bounces; neither suppresses
 ok 31 - sqlite: a rate limit waits and retries; a refusal bounces; neither suppresses
   ---
-  duration_ms: 24.259178
+  duration_ms: 21.761807
   type: 'test'
   ...
 # Subtest: postgres: a rate limit waits and retries; a refusal bounces; neither suppresses
 ok 32 - postgres: a rate limit waits and retries; a refusal bounces; neither suppresses
   ---
-  duration_ms: 155.342691
+  duration_ms: 163.664322
   type: 'test'
   ...
 # Subtest: sqlite: an unknown outcome is never sent again
 ok 33 - sqlite: an unknown outcome is never sent again
   ---
-  duration_ms: 22.282587
+  duration_ms: 28.36402
   type: 'test'
   ...
 # Subtest: postgres: an unknown outcome is never sent again
 ok 34 - postgres: an unknown outcome is never sent again
   ---
-  duration_ms: 146.19496
+  duration_ms: 181.103718
   type: 'test'
   ...
 # Subtest: sqlite: a removed or changed account never falls back to another route
 ok 35 - sqlite: a removed or changed account never falls back to another route
   ---
-  duration_ms: 21.161558
+  duration_ms: 34.118345
   type: 'test'
   ...
 # Subtest: postgres: a removed or changed account never falls back to another route
 ok 36 - postgres: a removed or changed account never falls back to another route
   ---
-  duration_ms: 133.78513
+  duration_ms: 145.538027
   type: 'test'
   ...
 # Subtest: sqlite: reconnecting keeps queued mail deliverable
 ok 37 - sqlite: reconnecting keeps queued mail deliverable
   ---
-  duration_ms: 20.047092
+  duration_ms: 18.054777
   type: 'test'
   ...
 # Subtest: postgres: reconnecting keeps queued mail deliverable
 ok 38 - postgres: reconnecting keeps queued mail deliverable
   ---
-  duration_ms: 142.165231
+  duration_ms: 129.465311
   type: 'test'
   ...
 # Subtest: sqlite: drafts from a connected account go out the same way, other mail is still captured
 ok 39 - sqlite: drafts from a connected account go out the same way, other mail is still captured
   ---
-  duration_ms: 28.749933
+  duration_ms: 23.128137
   type: 'test'
   ...
 # Subtest: postgres: drafts from a connected account go out the same way, other mail is still captured
 ok 40 - postgres: drafts from a connected account go out the same way, other mail is still captured
   ---
-  duration_ms: 156.049356
+  duration_ms: 141.599538
   type: 'test'
   ...
 # Subtest: sqlite: turning providerSending off holds queued mail even with SMTP configured
 ok 41 - sqlite: turning providerSending off holds queued mail even with SMTP configured
   ---
-  duration_ms: 20.294473
+  duration_ms: 18.618895
   type: 'test'
   ...
 # Subtest: postgres: turning providerSending off holds queued mail even with SMTP configured
 ok 42 - postgres: turning providerSending off holds queued mail even with SMTP configured
   ---
-  duration_ms: 179.327538
+  duration_ms: 169.668892
   type: 'test'
   ...
 # (node:60) ExperimentalWarning: SQLite is an experimental feature and might change at any time
@@ -262,181 +262,181 @@ ok 42 - postgres: turning providerSending off holds queued mail even with SMTP c
 # Subtest: sqlite: cc, bcc, replyTo and headers are stored, delivered and never leak bcc
 ok 43 - sqlite: cc, bcc, replyTo and headers are stored, delivered and never leak bcc
   ---
-  duration_ms: 103.343846
+  duration_ms: 94.095039
   type: 'test'
   ...
 # Subtest: postgres: cc, bcc, replyTo and headers are stored, delivered and never leak bcc
 ok 44 - postgres: cc, bcc, replyTo and headers are stored, delivered and never leak bcc
   ---
-  duration_ms: 159.841903
+  duration_ms: 146.300846
   type: 'test'
   ...
 # Subtest: sqlite: a local capture reaches cc and bcc mailboxes, and drafts keep the envelope
 ok 45 - sqlite: a local capture reaches cc and bcc mailboxes, and drafts keep the envelope
   ---
-  duration_ms: 21.788039
+  duration_ms: 20.157316
   type: 'test'
   ...
 # Subtest: postgres: a local capture reaches cc and bcc mailboxes, and drafts keep the envelope
 ok 46 - postgres: a local capture reaches cc and bcc mailboxes, and drafts keep the envelope
   ---
-  duration_ms: 155.79514
+  duration_ms: 139.074382
   type: 'test'
   ...
 # Subtest: sqlite: the envelope is validated and part of the idempotency check
 ok 47 - sqlite: the envelope is validated and part of the idempotency check
   ---
-  duration_ms: 20.960346
+  duration_ms: 15.811436
   type: 'test'
   ...
 # Subtest: postgres: the envelope is validated and part of the idempotency check
 ok 48 - postgres: the envelope is validated and part of the idempotency check
   ---
-  duration_ms: 132.317069
+  duration_ms: 108.45431
   type: 'test'
   ...
 # Subtest: sqlite: a scheduled message waits, can be cancelled and is never sent afterwards
 ok 49 - sqlite: a scheduled message waits, can be cancelled and is never sent afterwards
   ---
-  duration_ms: 33.289369
+  duration_ms: 18.318572
   type: 'test'
   ...
 # Subtest: postgres: a scheduled message waits, can be cancelled and is never sent afterwards
 ok 50 - postgres: a scheduled message waits, can be cancelled and is never sent afterwards
   ---
-  duration_ms: 162.121963
+  duration_ms: 126.865772
   type: 'test'
   ...
 # Subtest: sqlite: a due message is sent, a sent one cannot be cancelled and drafts schedule too
 ok 51 - sqlite: a due message is sent, a sent one cannot be cancelled and drafts schedule too
   ---
-  duration_ms: 21.495543
+  duration_ms: 22.176393
   type: 'test'
   ...
 # Subtest: postgres: a due message is sent, a sent one cannot be cancelled and drafts schedule too
 ok 52 - postgres: a due message is sent, a sent one cannot be cancelled and drafts schedule too
   ---
-  duration_ms: 144.923504
+  duration_ms: 133.919936
   type: 'test'
   ...
 # Subtest: sqlite: a database from the previous schema is upgraded on restart and keeps its schedule
 ok 53 - sqlite: a database from the previous schema is upgraded on restart and keeps its schedule
   ---
-  duration_ms: 24.721254
+  duration_ms: 23.179541
   type: 'test'
   ...
 # Subtest: postgres: a database from the previous schema is upgraded on restart and keeps its schedule
 ok 54 - postgres: a database from the previous schema is upgraded on restart and keeps its schedule
   ---
-  duration_ms: 237.827689
+  duration_ms: 212.688594
   type: 'test'
   ...
 # Subtest: sqlite: a refused recipient is suppressed for that project only, and an operator can lift it
 ok 55 - sqlite: a refused recipient is suppressed for that project only, and an operator can lift it
   ---
-  duration_ms: 24.79787
+  duration_ms: 24.771042
   type: 'test'
   ...
 # Subtest: postgres: a refused recipient is suppressed for that project only, and an operator can lift it
 ok 56 - postgres: a refused recipient is suppressed for that project only, and an operator can lift it
   ---
-  duration_ms: 149.741753
+  duration_ms: 141.406353
   type: 'test'
   ...
 # Subtest: sqlite: a suppression added after submission stops delivery, and replay reaches only who missed it
 ok 57 - sqlite: a suppression added after submission stops delivery, and replay reaches only who missed it
   ---
-  duration_ms: 23.632422
+  duration_ms: 27.927993
   type: 'test'
   ...
 # Subtest: postgres: a suppression added after submission stops delivery, and replay reaches only who missed it
 ok 58 - postgres: a suppression added after submission stops delivery, and replay reaches only who missed it
   ---
-  duration_ms: 148.199787
+  duration_ms: 129.772617
   type: 'test'
   ...
 # Subtest: sqlite: a refusal of the content does not suppress anybody
 ok 59 - sqlite: a refusal of the content does not suppress anybody
   ---
-  duration_ms: 22.596319
+  duration_ms: 18.198722
   type: 'test'
   ...
 # Subtest: postgres: a refusal of the content does not suppress anybody
 ok 60 - postgres: a refusal of the content does not suppress anybody
   ---
-  duration_ms: 132.076121
+  duration_ms: 117.427954
   type: 'test'
   ...
 # Subtest: sqlite: templates keep their versions, sealed, and any of them can be previewed
 ok 61 - sqlite: templates keep their versions, sealed, and any of them can be previewed
   ---
-  duration_ms: 22.206672
+  duration_ms: 21.02001
   type: 'test'
   ...
 # Subtest: postgres: templates keep their versions, sealed, and any of them can be previewed
 ok 62 - postgres: templates keep their versions, sealed, and any of them can be previewed
   ---
-  duration_ms: 143.4143
+  duration_ms: 124.706102
   type: 'test'
   ...
 # Subtest: sqlite: attachments are sealed outside the database, delivered and read back
 ok 63 - sqlite: attachments are sealed outside the database, delivered and read back
   ---
-  duration_ms: 35.074525
+  duration_ms: 32.778904
   type: 'test'
   ...
 # Subtest: postgres: attachments are sealed outside the database, delivered and read back
 ok 64 - postgres: attachments are sealed outside the database, delivered and read back
   ---
-  duration_ms: 158.945638
+  duration_ms: 140.81346
   type: 'test'
   ...
 # Subtest: sqlite: bad attachments are refused and a damaged file is never sent
 ok 65 - sqlite: bad attachments are refused and a damaged file is never sent
   ---
-  duration_ms: 26.004945
+  duration_ms: 22.967988
   type: 'test'
   ...
 # Subtest: postgres: bad attachments are refused and a damaged file is never sent
 ok 66 - postgres: bad attachments are refused and a damaged file is never sent
   ---
-  duration_ms: 153.359695
+  duration_ms: 129.654234
   type: 'test'
   ...
 # Subtest: sqlite: postgres refuses attachments without a store
 ok 67 - sqlite: postgres refuses attachments without a store
   ---
-  duration_ms: 0.358149
+  duration_ms: 0.284259
   type: 'test'
   ...
 # Subtest: postgres: postgres refuses attachments without a store
 ok 68 - postgres: postgres refuses attachments without a store
   ---
-  duration_ms: 120.971708
+  duration_ms: 115.604296
   type: 'test'
   ...
 # Subtest: sqlite: a backup carries its attachments through key rotation and restore
 ok 69 - sqlite: a backup carries its attachments through key rotation and restore
   ---
-  duration_ms: 34.05798
+  duration_ms: 32.014898
   type: 'test'
   ...
 # Subtest: postgres: a backup carries its attachments through key rotation and restore
 ok 70 - postgres: a backup carries its attachments through key rotation and restore
   ---
-  duration_ms: 0.086325
+  duration_ms: 0.087373
   type: 'test'
   ...
 # Subtest: sqlite: the HTTP API accepts attachments and returns them as base64
 ok 71 - sqlite: the HTTP API accepts attachments and returns them as base64
   ---
-  duration_ms: 255.533643
+  duration_ms: 231.050469
   type: 'test'
   ...
 # Subtest: postgres: the HTTP API accepts attachments and returns them as base64
 ok 72 - postgres: the HTTP API accepts attachments and returns them as base64
   ---
-  duration_ms: 0.106019
+  duration_ms: 0.107418
   type: 'test'
   ...
 # (node:72) ExperimentalWarning: SQLite is an experimental feature and might change at any time
@@ -444,107 +444,181 @@ ok 72 - postgres: the HTTP API accepts attachments and returns them as base64
 # Subtest: sqlite: parity
 ok 73 - sqlite: parity
   ---
-  duration_ms: 54.732325
+  duration_ms: 68.270911
   type: 'test'
   ...
 # Subtest: postgres: parity
 ok 74 - postgres: parity
   ---
-  duration_ms: 269.626246
+  duration_ms: 250.510686
   type: 'test'
   ...
 # Subtest: both backends answer alike
 ok 75 - both backends answer alike
   ---
-  duration_ms: 1.817701
+  duration_ms: 1.787549
   type: 'test'
   ...
 # (node:84) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
-# Subtest: sqlite: a pe1 look-alike stored by an earlier version does not break reads after upgrade
-ok 76 - sqlite: a pe1 look-alike stored by an earlier version does not break reads after upgrade
+# Subtest: sqlite: an app password sends through the user server, bcc hidden, secret sealed
+ok 76 - sqlite: an app password sends through the user server, bcc hidden, secret sealed
   ---
-  duration_ms: 45.115398
+  duration_ms: 390.718891
+  type: 'test'
+  ...
+# Subtest: postgres: an app password sends through the user server, bcc hidden, secret sealed
+ok 77 - postgres: an app password sends through the user server, bcc hidden, secret sealed
+  ---
+  duration_ms: 480.270954
+  type: 'test'
+  ...
+# Subtest: sqlite: OAuth2 signs in with XOAUTH2 and asks Microsoft for the SMTP scope
+ok 78 - sqlite: OAuth2 signs in with XOAUTH2 and asks Microsoft for the SMTP scope
+  ---
+  duration_ms: 349.27749
+  type: 'test'
+  ...
+# Subtest: postgres: OAuth2 signs in with XOAUTH2 and asks Microsoft for the SMTP scope
+ok 79 - postgres: OAuth2 signs in with XOAUTH2 and asks Microsoft for the SMTP scope
+  ---
+  duration_ms: 460.097504
+  type: 'test'
+  ...
+# Subtest: sqlite: private destinations and weak settings are refused
+ok 80 - sqlite: private destinations and weak settings are refused
+  ---
+  duration_ms: 19.442827
+  type: 'test'
+  ...
+# Subtest: postgres: private destinations and weak settings are refused
+ok 81 - postgres: private destinations and weak settings are refused
+  ---
+  duration_ms: 116.166318
+  type: 'test'
+  ...
+# Subtest: sqlite: nothing is stored without a verified TLS sign-in
+ok 82 - sqlite: nothing is stored without a verified TLS sign-in
+  ---
+  duration_ms: 139.229082
+  type: 'test'
+  ...
+# Subtest: postgres: nothing is stored without a verified TLS sign-in
+ok 83 - postgres: nothing is stored without a verified TLS sign-in
+  ---
+  duration_ms: 266.095344
+  type: 'test'
+  ...
+# Subtest: sqlite: the private address rule also applies when sending
+ok 84 - sqlite: the private address rule also applies when sending
+  ---
+  duration_ms: 129.959655
+  type: 'test'
+  ...
+# Subtest: postgres: the private address rule also applies when sending
+ok 85 - postgres: the private address rule also applies when sending
+  ---
+  duration_ms: 282.100103
+  type: 'test'
+  ...
+# Subtest: sqlite: a refused sign-in waits; an unknown outcome or a removed connection never goes elsewhere
+ok 86 - sqlite: a refused sign-in waits; an unknown outcome or a removed connection never goes elsewhere
+  ---
+  duration_ms: 341.974059
+  type: 'test'
+  ...
+# Subtest: postgres: a refused sign-in waits; an unknown outcome or a removed connection never goes elsewhere
+ok 87 - postgres: a refused sign-in waits; an unknown outcome or a removed connection never goes elsewhere
+  ---
+  duration_ms: 474.328055
+  type: 'test'
+  ...
+# (node:97) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: sqlite: a pe1 look-alike stored by an earlier version does not break reads after upgrade
+ok 88 - sqlite: a pe1 look-alike stored by an earlier version does not break reads after upgrade
+  ---
+  duration_ms: 47.152772
   type: 'test'
   ...
 # Subtest: postgres: a pe1 look-alike stored by an earlier version does not break reads after upgrade
-ok 77 - postgres: a pe1 look-alike stored by an earlier version does not break reads after upgrade
+ok 89 - postgres: a pe1 look-alike stored by an earlier version does not break reads after upgrade
   ---
-  duration_ms: 244.505292
+  duration_ms: 239.972919
   type: 'test'
   ...
 # Subtest: sqlite: a pe2 look-alike stored by an earlier version does not break reads after upgrade
-ok 78 - sqlite: a pe2 look-alike stored by an earlier version does not break reads after upgrade
+ok 90 - sqlite: a pe2 look-alike stored by an earlier version does not break reads after upgrade
   ---
-  duration_ms: 26.936218
+  duration_ms: 24.034553
   type: 'test'
   ...
 # Subtest: postgres: a pe2 look-alike stored by an earlier version does not break reads after upgrade
-ok 79 - postgres: a pe2 look-alike stored by an earlier version does not break reads after upgrade
+ok 91 - postgres: a pe2 look-alike stored by an earlier version does not break reads after upgrade
   ---
-  duration_ms: 236.793297
+  duration_ms: 246.411629
   type: 'test'
   ...
 # Subtest: sqlite: the upgrade leaves genuinely sealed rows untouched
-ok 80 - sqlite: the upgrade leaves genuinely sealed rows untouched
+ok 92 - sqlite: the upgrade leaves genuinely sealed rows untouched
   ---
-  duration_ms: 22.515445
+  duration_ms: 22.369508
   type: 'test'
   ...
 # Subtest: postgres: the upgrade leaves genuinely sealed rows untouched
-ok 81 - postgres: the upgrade leaves genuinely sealed rows untouched
+ok 93 - postgres: the upgrade leaves genuinely sealed rows untouched
   ---
-  duration_ms: 174.741071
+  duration_ms: 170.273728
   type: 'test'
   ...
 # Subtest: sqlite: one unmarked look-alike does not stop an operator from turning encryption on
-ok 82 - sqlite: one unmarked look-alike does not stop an operator from turning encryption on
+ok 94 - sqlite: one unmarked look-alike does not stop an operator from turning encryption on
   ---
-  duration_ms: 22.024947
+  duration_ms: 24.583864
   type: 'test'
   ...
 # Subtest: postgres: one unmarked look-alike does not stop an operator from turning encryption on
-ok 83 - postgres: one unmarked look-alike does not stop an operator from turning encryption on
+ok 95 - postgres: one unmarked look-alike does not stop an operator from turning encryption on
   ---
-  duration_ms: 176.539706
+  duration_ms: 163.962759
   type: 'test'
   ...
 # Subtest: sqlite: text that begins with the literal marker round-trips, before and after encryption is enabled
-ok 84 - sqlite: text that begins with the literal marker round-trips, before and after encryption is enabled
+ok 96 - sqlite: text that begins with the literal marker round-trips, before and after encryption is enabled
   ---
-  duration_ms: 19.740424
+  duration_ms: 20.473563
   type: 'test'
   ...
 # Subtest: postgres: text that begins with the literal marker round-trips, before and after encryption is enabled
-ok 85 - postgres: text that begins with the literal marker round-trips, before and after encryption is enabled
+ok 97 - postgres: text that begins with the literal marker round-trips, before and after encryption is enabled
   ---
-  duration_ms: 170.210925
+  duration_ms: 169.89595
   type: 'test'
   ...
 # Subtest: sqlite: the SDK pages through HTTP with before and beforeId without skipping ties
-ok 86 - sqlite: the SDK pages through HTTP with before and beforeId without skipping ties
+ok 98 - sqlite: the SDK pages through HTTP with before and beforeId without skipping ties
   ---
-  duration_ms: 57.739996
+  duration_ms: 70.75472
   type: 'test'
   ...
 # Subtest: postgres: the SDK pages through HTTP with before and beforeId without skipping ties
-ok 87 - postgres: the SDK pages through HTTP with before and beforeId without skipping ties
+ok 99 - postgres: the SDK pages through HTTP with before and beforeId without skipping ties
   ---
-  duration_ms: 129.153052
+  duration_ms: 150.875181
   type: 'test'
   ...
 # Subtest: an authenticated relay accepts mail over STARTTLS and rejects a wrong password
-ok 88 - an authenticated relay accepts mail over STARTTLS and rejects a wrong password
+ok 100 - an authenticated relay accepts mail over STARTTLS and rejects a wrong password
   ---
-  duration_ms: 302.28239
+  duration_ms: 295.417672
   type: 'test'
   ...
-1..88
-# tests 88
+1..100
+# tests 100
 # suites 0
-# pass 88
+# pass 100
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 14769.938897
+# duration_ms 18738.428174

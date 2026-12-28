@@ -87,7 +87,7 @@ export async function senderRoute(store: PostgresStore, { tenantId, projectId }:
 }
 
 export async function requireVerifiedDomain(store: PostgresStore, owner: Owner, value: string, resource: string, client: Queryable = store.pool): Promise<void> {
-  // The provider already proved who owns a connected account.
+  // Mail for a connected account leaves only through that account's server, which decides what it may send as; Postry never signs it.
   if (resource === 'sender' && await senderRoute(store, owner, value, client)) return;
   const domain = domainOfAddress(value);
   const result = await client.query(`SELECT 1 FROM postry_verified_domains WHERE domain=$1 AND tenant_id=$2

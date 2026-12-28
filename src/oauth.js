@@ -113,6 +113,8 @@ export async function exchangeCode(context, provider, { code, verifier, redirect
     return { ...tokens, refreshToken: tokens.refreshToken };
 }
 export const refreshTokens = (context, provider, refreshToken) => token(context, provider, { grant_type: 'refresh_token', refresh_token: refreshToken });
+// For SMTP the user brings their own refresh token. Microsoft issues one access token per resource, so the scope is named.
+export const refreshSmtpTokens = (context, provider, refreshToken) => token(context, provider, { grant_type: 'refresh_token', refresh_token: refreshToken, ...(provider === 'microsoft' ? { scope: 'https://outlook.office.com/SMTP.Send offline_access' } : {}) });
 export async function accountAddress(context, provider, accessToken) {
     const { profileUrl, account } = PROVIDERS[provider];
     const { ok, status, body } = await call(context, profileUrl, { headers: { authorization: `Bearer ${accessToken}` } });

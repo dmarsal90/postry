@@ -7,8 +7,8 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | Estado | Requisitos |
 |---|---|
 | IMPLEMENTED_VERIFIED | 44 |
-| IMPLEMENTED_NOT_VERIFIED | 3 |
-| PARTIAL | 37 |
+| IMPLEMENTED_NOT_VERIFIED | 4 |
+| PARTIAL | 36 |
 | NOT_IMPLEMENTED | 26 |
 | Total | 110 |
 
@@ -28,7 +28,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | M10 | Dashboard opcional | PARTIAL | buzones y cola de solo lectura |
 | M11 | Modo local/sandbox | IMPLEMENTED_VERIFIED | suite y clean-install |
 | M12 | Modo native (MX directo y recepción pública) | PARTIAL | existe vía `smtpTransport`/`allowPublicSmtp`; sin `mode`; sin infraestructura real |
-| M13 | Modo connected (Gmail, Graph, SMTP/IMAP) | PARTIAL | autorización y envío por Gmail API y Graph; sin recepción, sin SMTP/IMAP por conexión |
+| M13 | Modo connected (Gmail, Graph, SMTP/IMAP) | PARTIAL | autorización, envío por Gmail API y Graph y SMTP por conexión (simuladores); sin recepción ni IMAP |
 | M14 | SMTP saliente por relé externo autenticado | IMPLEMENTED_VERIFIED | v6 verification.audit |
 | M15 | Modo hybrid con políticas de enrutamiento | PARTIAL | enrutado por remitente entre cuenta conectada y SMTP/captura; sin políticas por dominio |
 | M16 | Configuración `mode/database/queue/storage` con esquema validado | PARTIAL | esquema validado (`config.audit.mjs`); solo modo local y drivers sqlite/local; PostgreSQL por `PostgresStore` |
@@ -95,7 +95,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 |---|---|---|---|
 | P01 | Gmail API con OAuth2/PKCE, historyId, watch | PARTIAL | OAuth2/PKCE y envío (`connections.audit.mjs`, simulador); sin historyId ni watch |
 | P02 | Microsoft Graph: sendMail, delta, subscriptions | PARTIAL | OAuth2/PKCE y `sendMail` MIME (simulador); sin delta ni suscripciones |
-| P03 | SMTP genérico con TLS verificado y credenciales | PARTIAL | relé global del proceso; no por tenant ni con XOAUTH2 |
+| P03 | SMTP genérico con TLS verificado y credenciales | IMPLEMENTED_NOT_VERIFIED | conexión SMTP por proyecto con TLS verificado, PLAIN o XOAUTH2 y bloqueo de destinos privados (`smtp-connections.audit.mjs`); sin servidores reales |
 | P04 | IMAP cliente | NOT_IMPLEMENTED | - |
 | P05 | Tokens cifrados, refresh y revocación | IMPLEMENTED_NOT_VERIFIED | OAuth2 con PKCE, tokens cifrados, refresh y revocación (`connections.audit.mjs`, simulador); sin cuentas reales |
 | P06 | Dedupe, sync incremental, 401/403/429/Retry-After | NOT_IMPLEMENTED | - |

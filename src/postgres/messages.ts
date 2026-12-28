@@ -49,7 +49,8 @@ export async function queueMessage(store: PostgresStore, client: PoolClient, own
   const blocked = await suppressedAmong(client, owner, recipientsOf(message));
   if (blocked.length) throw suppressedError(blocked);
   const via = await senderRoute(store, owner, message.from, client);
-  if (via && message.bcc?.length) throw httpError('bcc is not supported through a connected account');
+  // Over SMTP bcc stays in the envelope; the provider APIs read recipients from the headers.
+  if (via && via.provider !== 'smtp' && message.bcc?.length) throw httpError('bcc is not supported through a connected account');
   const due = dueAt(message);
   const status = due ? 'scheduled' : 'queued';
   // Locking the project row serializes the count with the insert that follows it.

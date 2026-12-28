@@ -11,7 +11,7 @@ import { migrateSqlite } from './sqlite-schema.js';
 import { createVault } from './vault.js';
 import { validateConfig } from './config.js';
 import { validateWebhook } from './webhook.js';
-import type { Limits, ListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, OAuthClients } from '../types/common.js';
+import type { Limits, ListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, OAuthClients, SmtpConnectionOptions } from '../types/common.js';
 import type { PostryOptions } from '../types/index.js';
 import type { Closer } from './http-api.js';
 import type { Sqlite, Settings } from './sqlite/context.js';
@@ -26,6 +26,7 @@ import * as templatesOps from './sqlite/templates.js';
 import * as attachmentsOps from './sqlite/attachments.js';
 import * as connectionOps from './connections.js';
 import { environment } from './sqlite/connections.js';
+import { validateSmtpOptions } from './smtp-connection.js';
 import { validateOAuthClients } from './oauth.js';
 import * as messagesOps from './sqlite/messages.js';
 import * as queueOps from './sqlite/queue.js';
@@ -50,7 +51,7 @@ export class Postry {
       try { if (existsSync(file)) chmodSync(file, 0o600); } catch { /* platform may not support POSIX modes */ }
     }
     return new Postry(rows, dataDir, databasePath, { maxPendingJobs: config.maxPendingJobs, smtpTransport: options.smtpTransport ?? null,
-      webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch, providerSending: options.providerSending === true });
+      webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch, providerSending: options.providerSending === true, smtpConnections: validateSmtpOptions(options.smtpConnections) });
   }
   static async restore({ backupPath, dataDir, sha256, ...options }: PostryOptions & { backupPath?: string; sha256?: string } = {}): Promise<Postry> {
     if (typeof backupPath !== 'string' || !backupPath || typeof dataDir !== 'string' || !dataDir) throw new TypeError('backupPath and dataDir are required');
@@ -86,6 +87,7 @@ export class Postry {
   oauthClients: OAuthClients;
   providerFetch: typeof fetch;
   providerSending: boolean;
+  smtpConnections: SmtpConnectionOptions;
   maxPendingJobs: number;
   retryWindowMs: number;
   smtpTransport: SmtpTransport | null;
@@ -96,7 +98,7 @@ export class Postry {
   closed: boolean;
   listeners: Set<Closer>;
   workers: Set<Worker>;
-  constructor(db: Sqlite, dataDir: string, databasePath: string, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch, providerSending }: Settings) {
+  constructor(db: Sqlite, dataDir: string, databasePath: string, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch, providerSending, smtpConnections }: Settings) {
     this.limits = normalizeLimits(limits);
     this.vault = createVault(encryption);
     this.revalidatedAt = 0;
@@ -119,6 +121,7 @@ export class Postry {
     this.oauthClients = oauthClients;
     this.providerFetch = providerFetch;
     this.providerSending = providerSending;
+    this.smtpConnections = smtpConnections;
     this.closed = false;
     this.listeners = new Set();
     this.workers = new Set();
@@ -165,6 +168,7 @@ export class Postry {
   listConnections(input: Parameters<typeof connectionOps.listConnections>[1]) { return connectionOps.listConnections(environment(this), input); }
   verifyConnection(input: Parameters<typeof connectionOps.verifyConnection>[1]) { return connectionOps.verifyConnection(environment(this), input); }
   removeConnection(input: Parameters<typeof connectionOps.removeConnection>[1]) { return connectionOps.removeConnection(environment(this), input); }
+  addSmtpConnection(input: Parameters<typeof connectionOps.addSmtpConnection>[1]) { return connectionOps.addSmtpConnection(environment(this), input); }
   listAttachments(...args: Args<typeof attachmentsOps.listAttachments>) { return attachmentsOps.listAttachments(this, ...args); }
   getAttachment(...args: Args<typeof attachmentsOps.getAttachment>) { return attachmentsOps.getAttachment(this, ...args); }
   cancel(...args: Args<typeof messagesOps.cancel>) { return messagesOps.cancel(this, ...args); }

@@ -1,3 +1,4 @@
+import type { SmtpConnectionInput } from '../types/common.js';
 interface Page { limit?: number; before?: string; beforeId?: string }
 interface ClientOptions { apiKey?: string; baseUrl?: string; fetchImpl?: typeof fetch; timeoutMs?: number }
 type Message = Record<string, unknown>;
@@ -161,6 +162,10 @@ export class PostryClient {
 
   startConnection(provider: 'google' | 'microsoft', redirectUri: string) {
     return this.#request('/api/v1/connections', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider, redirectUri }) });
+  }
+
+  addSmtpConnection(connection: Omit<SmtpConnectionInput, 'apiKey'>) {
+    return this.#request('/api/v1/connections/smtp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(connection) });
   }
 
   completeConnection(state: string, code: string) {

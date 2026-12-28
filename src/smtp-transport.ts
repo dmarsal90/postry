@@ -160,7 +160,7 @@ for (const [network, prefix] of specialIpv4) nonPublic.addSubnet(network, prefix
 const specialIpv6: Array<[string, number]> = [['::', 96], ['64:ff9b::', 96], ['64:ff9b:1::', 48], ['100::', 64], ['2001::', 32], ['2002::', 16],
   ['fc00::', 7], ['fe80::', 10], ['fec0::', 10], ['ff00::', 8]];
 for (const [network, prefix] of specialIpv6) nonPublic.addSubnet(network, prefix, 'ipv6');
-const blockedAddress = (address: string) => nonPublic.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4');
+export const blockedAddress = (address: string) => nonPublic.check(address, isIP(address) === 6 ? 'ipv6' : 'ipv4');
 const privateMxError = () => Object.assign(new Error('private or non-public MX address is blocked'), { code: 'SMTP_PRIVATE_MX_BLOCKED', retryable: false });
 const nonAscii = /[^\x00-\x7f]/;
 
@@ -183,7 +183,8 @@ function assertSmtpArguments({ host, port, sender, recipients, message, secure, 
   if (!['starttls', 'required-starttls', 'tls'].includes(secure as string)) throw new TypeError('SMTP secure must be starttls, required-starttls or tls');
   assertEnvelope(sender, recipients);
   if (typeof message !== 'string' || !message || /\0/.test(message)) throw new TypeError('SMTP message must be non-empty text');
-  if (auth && (typeof auth.username !== 'string' || typeof auth.password !== 'string' || !auth.username || !auth.password)) throw new TypeError('SMTP auth is invalid');
+  const credential = auth && (auth.accessToken ?? auth.password);
+  if (auth && (typeof auth.username !== 'string' || typeof credential !== 'string' || !auth.username || !credential)) throw new TypeError('SMTP auth is invalid');
 }
 
 const offers = (capabilities: string[], pattern: RegExp) => capabilities.some((line) => pattern.test(line));
@@ -216,9 +217,18 @@ async function openSession(session: Session, { secure, helo, auth, ...tls }: Ses
 
 async function authenticate({ socket, channel }: Session, capabilities: string[], auth: SmtpAuth): Promise<void> {
   if ((socket as Partial<TLSSocket>).encrypted !== true) throw smtpFailure('SMTP authentication requires TLS', 'SMTP_AUTH_REQUIRES_TLS');
+  if (auth.accessToken) return authenticateWithToken(channel, capabilities, auth.username, auth.accessToken);
   if (!offers(capabilities, /\bAUTH(?:\s|=).*PLAIN/i)) throw smtpFailure('SMTP peer does not offer AUTH PLAIN', 'SMTP_AUTH_UNAVAILABLE');
   const token = Buffer.from(`\0${auth.username}\0${auth.password}`).toString('base64');
   expect(await channel.command(`AUTH PLAIN ${token}`), [235]);
+}
+
+async function authenticateWithToken(channel: SmtpChannel, capabilities: string[], username: string, accessToken: string): Promise<void> {
+  if (!offers(capabilities, /\bAUTH(?:\s|=).*XOAUTH2/i)) throw smtpFailure('SMTP peer does not offer AUTH XOAUTH2', 'SMTP_AUTH_UNAVAILABLE');
+  const response = Buffer.from(`user=${username}\x01auth=Bearer ${accessToken}\x01\x01`).toString('base64');
+  const reply = expect(await channel.command(`AUTH XOAUTH2 ${response}`), [235, 334]);
+  // A 334 carries the reason for a refusal; an empty line asks for the final answer.
+  if (reply.at(-1)!.startsWith('334')) expect(await channel.command(''), [235]);
 }
 
 function assertUtf8Support(capabilities: string[], utf8: boolean): void {
@@ -302,6 +312,22 @@ export async function sendSmtp({
     throw error;
   } finally {
     clearTimeout(absoluteDeadline);
+    session.channel.stop();
+    if (!session.socket.destroyed) session.socket.end();
+  }
+}
+
+// Connects, secures and signs in without sending anything.
+export async function checkSmtp({ host, port, secure, auth, timeoutMs = 10_000, ca, servername, helo = 'postry.local' }: Omit<SmtpTransport, 'host'> & { host: string }): Promise<void> {
+  const tls = { host, port: port!, timeoutMs, rejectUnauthorized: true, servername, ca };
+  const socket = await connectSocket(tls, secure === 'tls');
+  const session = { socket, channel: new SmtpChannel(socket) };
+  const deadline = setTimeout(() => session.socket.destroy(Object.assign(new Error('SMTP transaction deadline exceeded'), { code: 'ETIMEDOUT' })), timeoutMs * 3);
+  try {
+    await openSession(session, { ...tls, secure: secure as string, helo, auth });
+    try { await session.channel.command('QUIT'); } catch { /* already signed in */ }
+  } finally {
+    clearTimeout(deadline);
     session.channel.stop();
     if (!session.socket.destroyed) session.socket.end();
   }

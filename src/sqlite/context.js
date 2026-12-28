@@ -44,7 +44,7 @@ export function senderRoute(store, { tenant_id: tenantId, project_id: projectId 
         .get(tenantId, projectId, from.toLowerCase());
 }
 export function requireVerifiedDomain(store, owner, address, resource) {
-    // The provider already proved who owns a connected account.
+    // Mail for a connected account leaves only through that account's server, which decides what it may send as; Postry never signs it.
     if (resource === 'sender' && senderRoute(store, owner, address))
         return;
     const domain = domainOfAddress(address);

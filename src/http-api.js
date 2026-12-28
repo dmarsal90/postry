@@ -46,6 +46,7 @@ const ROUTES = [
     ['POST', /^messages\/([^/]+)\/replay$/, (s, c) => s.replay({ apiKey: c.apiKey, id: c.params[0] }), 202],
     ['GET', /^connections$/, (s, c) => listOf(s.listConnections({ apiKey: c.apiKey }))],
     ['POST', /^connections$/, async (s, c) => { const { provider, redirectUri } = await c.body(); return s.startConnection({ apiKey: c.apiKey, provider, redirectUri }); }, 201, 2048],
+    ['POST', /^connections\/smtp$/, async (s, c) => { const { address, host, port, secure, username, password, oauth2 } = await c.body(); return s.addSmtpConnection({ apiKey: c.apiKey, address, host, port, secure, username, password, oauth2 }); }, 201, 8192],
     ['POST', /^connections\/complete$/, async (s, c) => { const { state, code } = await c.body(); return s.completeConnection({ apiKey: c.apiKey, state, code }); }, 200, 8192],
     ['POST', /^connections\/([^/]+)\/verify$/, (s, c) => s.verifyConnection({ apiKey: c.apiKey, id: c.params[0] })],
     ['DELETE', /^connections\/([^/]+)$/, (s, c) => s.removeConnection({ apiKey: c.apiKey, id: c.params[0] })],

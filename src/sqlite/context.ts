@@ -18,14 +18,14 @@ export interface KeyRow { tenant_id: string; project_id: string; scopes: string 
 export interface Settings {
   maxPendingJobs: number; smtpTransport: SmtpTransport | null; webhook: Webhook | null; allowPublicSmtp: boolean;
   domainResolver: TxtResolver; limits?: Limits; encryption?: Encryption | null;
-  oauthClients: OAuthClients; providerFetch: typeof fetch; providerSending: boolean;
+  oauthClients: OAuthClients; providerFetch: typeof fetch; providerSending: boolean; smtpConnections: import('../../types/common.js').SmtpConnectionOptions;
 }
 
 export interface EventInput { tenantId: string; projectId: string; messageId?: string | null; type: string; data: unknown }
 
 export interface Job {
   id: string; tenantId: string; projectId: string; messageId: string; attempts: number; workerId: string; leaseExpiresAt: string;
-  message: { from: string; to: string[]; subject: string; text: string; html: string; via?: { provider: 'google' | 'microsoft'; account: string } };
+  message: { from: string; to: string[]; subject: string; text: string; html: string; via?: { provider: 'google' | 'microsoft' | 'smtp'; account: string } };
 }
 
 export const now = () => new Date().toISOString();
@@ -70,7 +70,7 @@ export function senderRoute(store: Postry, { tenant_id: tenantId, project_id: pr
 }
 
 export function requireVerifiedDomain(store: Postry, owner: KeyRow, address: string, resource: string): void {
-  // The provider already proved who owns a connected account.
+  // Mail for a connected account leaves only through that account's server, which decides what it may send as; Postry never signs it.
   if (resource === 'sender' && senderRoute(store, owner, address)) return;
   const domain = domainOfAddress(address);
   if (!store.smtpTransport && owner.tenant_id === 'local' && domain.endsWith('.test')) return;
