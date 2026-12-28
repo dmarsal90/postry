@@ -101,7 +101,8 @@ function makeNotices() {
       '',
     );
   }
-  return `${sections.join('\n')}\n`;
+  // License files may use CRLF, which git rewrites on commit; emit LF so a fresh clone matches.
+  return `${sections.join('\n')}\n`.replace(/\r\n?/g, '\n');
 }
 
 const output = makeNotices();
