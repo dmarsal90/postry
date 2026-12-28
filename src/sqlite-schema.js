@@ -1,8 +1,7 @@
-// SQLite schema and ordered migrations. Each step is safe to repeat.
 import { SEALED_COLUMNS, markLookalikes } from './vault.js';
 export function migrateSqlite(db) {
-  db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;');
-  db.exec(`
+    db.exec('PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000; PRAGMA journal_mode = WAL;');
+    db.exec(`
     CREATE TABLE IF NOT EXISTS schema_migrations (version INTEGER PRIMARY KEY, applied_at TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS smtp_rate_limits (scope TEXT PRIMARY KEY, window_start INTEGER NOT NULL, count INTEGER NOT NULL);
     CREATE TABLE IF NOT EXISTS tenants (id TEXT PRIMARY KEY, name TEXT NOT NULL, created_at TEXT NOT NULL);
@@ -63,9 +62,9 @@ export function migrateSqlite(db) {
       UNIQUE(tenant_id, project_id, name), FOREIGN KEY (tenant_id, project_id) REFERENCES projects(tenant_id, id) ON DELETE CASCADE);
     INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (1, strftime('%Y-%m-%dT%H:%M:%fZ','now'));
   `);
-  const jobColumns = db.prepare('PRAGMA table_info(jobs)').all();
-  if (!jobColumns.some((column) => column.name === 'attempts')) {
-    db.exec(`BEGIN IMMEDIATE;
+    const jobColumns = db.prepare('PRAGMA table_info(jobs)').all();
+    if (!jobColumns.some((column) => column.name === 'attempts')) {
+        db.exec(`BEGIN IMMEDIATE;
       ALTER TABLE jobs RENAME TO jobs_legacy;
       CREATE TABLE jobs (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id TEXT NOT NULL,
         status TEXT NOT NULL, created_at TEXT NOT NULL, available_at TEXT NOT NULL, attempts INTEGER NOT NULL DEFAULT 0,
@@ -75,43 +74,49 @@ export function migrateSqlite(db) {
         SELECT id,tenant_id,project_id,message_id,status,created_at,created_at,completed_at FROM jobs_legacy;
       DROP TABLE jobs_legacy;
       COMMIT;`);
-  }
-  db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (2, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
-  const inboundColumns = db.prepare('PRAGMA table_info(inbound_messages)').all();
-  if (!inboundColumns.some((column) => column.name === 'status')) db.exec("ALTER TABLE inbound_messages ADD COLUMN status TEXT NOT NULL DEFAULT 'accepted'");
-  if (!inboundColumns.some((column) => column.name === 'auth_results_json')) db.exec("ALTER TABLE inbound_messages ADD COLUMN auth_results_json TEXT NOT NULL DEFAULT '{}'");
-  db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (3, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
-  db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (4, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
-  const inboundV5Columns = db.prepare('PRAGMA table_info(inbound_messages)').all();
-  if (!inboundV5Columns.some((column) => column.name === 'message_id_header')) db.exec('ALTER TABLE inbound_messages ADD COLUMN message_id_header TEXT');
-  if (!inboundV5Columns.some((column) => column.name === 'in_reply_to')) db.exec('ALTER TABLE inbound_messages ADD COLUMN in_reply_to TEXT');
-  if (!inboundV5Columns.some((column) => column.name === 'references_json')) db.exec("ALTER TABLE inbound_messages ADD COLUMN references_json TEXT NOT NULL DEFAULT '[]'");
-  db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (5, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
-  if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=6').get()) {
-    db.exec('BEGIN IMMEDIATE');
-    try {
-      // Preserve legacy rows even when an earlier release admitted collisions.
-      // The unique registry blocks new collisions; the legacy addresses stay
-      // ambiguous and SMTP recipient lookup rejects them until an operator repairs ownership.
-      db.exec(`INSERT OR IGNORE INTO mailbox_addresses(address) SELECT lower(address) FROM mailboxes
+    }
+    db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (2, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
+    const inboundColumns = db.prepare('PRAGMA table_info(inbound_messages)').all();
+    if (!inboundColumns.some((column) => column.name === 'status'))
+        db.exec("ALTER TABLE inbound_messages ADD COLUMN status TEXT NOT NULL DEFAULT 'accepted'");
+    if (!inboundColumns.some((column) => column.name === 'auth_results_json'))
+        db.exec("ALTER TABLE inbound_messages ADD COLUMN auth_results_json TEXT NOT NULL DEFAULT '{}'");
+    db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (3, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
+    db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (4, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
+    const inboundV5Columns = db.prepare('PRAGMA table_info(inbound_messages)').all();
+    if (!inboundV5Columns.some((column) => column.name === 'message_id_header'))
+        db.exec('ALTER TABLE inbound_messages ADD COLUMN message_id_header TEXT');
+    if (!inboundV5Columns.some((column) => column.name === 'in_reply_to'))
+        db.exec('ALTER TABLE inbound_messages ADD COLUMN in_reply_to TEXT');
+    if (!inboundV5Columns.some((column) => column.name === 'references_json'))
+        db.exec("ALTER TABLE inbound_messages ADD COLUMN references_json TEXT NOT NULL DEFAULT '[]'");
+    db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (5, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
+    if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=6').get()) {
+        db.exec('BEGIN IMMEDIATE');
+        try {
+            // Preserve legacy rows even when an earlier release admitted collisions.
+            // The unique registry blocks new collisions; the legacy addresses stay
+            // ambiguous and SMTP recipient lookup rejects them until an operator repairs ownership.
+            db.exec(`INSERT OR IGNORE INTO mailbox_addresses(address) SELECT lower(address) FROM mailboxes
         UNION SELECT lower(address) FROM mailbox_aliases;
         INSERT INTO schema_migrations(version, applied_at) VALUES (6, strftime('%Y-%m-%dT%H:%M:%fZ','now'));`);
-      db.exec('COMMIT');
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw error;
+            db.exec('COMMIT');
+        }
+        catch (error) {
+            db.exec('ROLLBACK');
+            throw error;
+        }
     }
-  }
-  db.exec(`CREATE INDEX IF NOT EXISTS jobs_queue_ready_idx ON jobs(status,created_at,id,available_at,lease_expires_at);
+    db.exec(`CREATE INDEX IF NOT EXISTS jobs_queue_ready_idx ON jobs(status,created_at,id,available_at,lease_expires_at);
     CREATE INDEX IF NOT EXISTS inbound_mailbox_listing_idx ON inbound_messages(mailbox_id,tenant_id,project_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS messages_scope_listing_idx ON messages(tenant_id,project_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS delivery_events_scope_listing_idx ON delivery_events(tenant_id,project_id,created_at DESC);
     CREATE INDEX IF NOT EXISTS drafts_scope_listing_idx ON drafts(tenant_id,project_id,updated_at DESC);
     CREATE INDEX IF NOT EXISTS inbound_scope_idx ON inbound_messages(tenant_id,project_id);`);
-  db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (7, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
-  db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (8, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
-  if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=9').get()) {
-    db.exec(`BEGIN IMMEDIATE;
+    db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (7, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
+    db.exec("INSERT OR IGNORE INTO schema_migrations(version, applied_at) VALUES (8, strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
+    if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=9').get()) {
+        db.exec(`BEGIN IMMEDIATE;
       CREATE TABLE verified_domains_v9 (domain TEXT NOT NULL COLLATE NOCASE, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
         verification_digest BLOB NOT NULL, created_at TEXT NOT NULL, verified_at TEXT,
         PRIMARY KEY(domain,tenant_id,project_id),
@@ -122,37 +127,41 @@ export function migrateSqlite(db) {
       CREATE UNIQUE INDEX verified_domains_verified_owner ON verified_domains(domain) WHERE verified_at IS NOT NULL;
       INSERT INTO schema_migrations(version,applied_at) VALUES (9,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
       COMMIT;`);
-  }
-  if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=10').get()) {
-    const keyColumns = db.prepare('PRAGMA table_info(api_keys)').all();
-    if (!keyColumns.some((column) => column.name === 'expires_at')) db.exec('ALTER TABLE api_keys ADD COLUMN expires_at TEXT');
-    db.exec("INSERT INTO schema_migrations(version,applied_at) VALUES(10,strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
-  }
-  if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=11').get()) {
-    db.exec(`BEGIN IMMEDIATE;
+    }
+    if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=10').get()) {
+        const keyColumns = db.prepare('PRAGMA table_info(api_keys)').all();
+        if (!keyColumns.some((column) => column.name === 'expires_at'))
+            db.exec('ALTER TABLE api_keys ADD COLUMN expires_at TEXT');
+        db.exec("INSERT INTO schema_migrations(version,applied_at) VALUES(10,strftime('%Y-%m-%dT%H:%M:%fZ','now'));");
+    }
+    if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=11').get()) {
+        db.exec(`BEGIN IMMEDIATE;
       ALTER TABLE api_keys ADD COLUMN scopes TEXT NOT NULL DEFAULT 'read,send,manage';
       ALTER TABLE verified_domains ADD COLUMN checked_at TEXT;
       ALTER TABLE verified_domains ADD COLUMN misses INTEGER NOT NULL DEFAULT 0;
       INSERT INTO schema_migrations(version,applied_at) VALUES (11,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
       COMMIT;`);
-  }
-  if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=12').get()) markStoredLookalikes(db);
-}
-
-function markStoredLookalikes(db) {
-  db.exec('BEGIN IMMEDIATE');
-  try {
-    for (const [table, columns] of SEALED_COLUMNS) {
-      const suspect = columns.map((column) => `substr(CAST(${column} AS TEXT),1,3)=char(1)||'pe'`).join(' OR ');
-      for (const { id } of db.prepare(`SELECT id FROM ${table} WHERE ${suspect}`).all()) {
-        const row = db.prepare(`SELECT ${columns.join(',')} FROM ${table} WHERE id=?`).get(id);
-        if (row.raw_mime) row.raw_mime = Buffer.from(row.raw_mime);
-        for (const [column, value] of markLookalikes(row, columns)) db.prepare(`UPDATE ${table} SET ${column}=? WHERE id=?`).run(value, id);
-      }
     }
-    db.exec("INSERT INTO schema_migrations(version,applied_at) VALUES (12,strftime('%Y-%m-%dT%H:%M:%fZ','now')); COMMIT;");
-  } catch (error) {
-    db.exec('ROLLBACK');
-    throw error;
-  }
+    if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=12').get())
+        markStoredLookalikes(db);
+}
+function markStoredLookalikes(db) {
+    db.exec('BEGIN IMMEDIATE');
+    try {
+        for (const [table, columns] of SEALED_COLUMNS) {
+            const suspect = columns.map((column) => `substr(CAST(${column} AS TEXT),1,3)=char(1)||'pe'`).join(' OR ');
+            for (const { id } of db.prepare(`SELECT id FROM ${table} WHERE ${suspect}`).all()) {
+                const row = db.prepare(`SELECT ${columns.join(',')} FROM ${table} WHERE id=?`).get(id);
+                if (row.raw_mime)
+                    row.raw_mime = Buffer.from(row.raw_mime);
+                for (const [column, value] of markLookalikes(row, columns))
+                    db.prepare(`UPDATE ${table} SET ${column}=? WHERE id=?`).run(value, id);
+            }
+        }
+        db.exec("INSERT INTO schema_migrations(version,applied_at) VALUES (12,strftime('%Y-%m-%dT%H:%M:%fZ','now')); COMMIT;");
+    }
+    catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+    }
 }

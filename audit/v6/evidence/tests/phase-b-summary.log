@@ -1,0 +1,22 @@
+suite(node 22): tests 43 pass 43 fail 0 cancelled 0 skipped 0 
+v1(node 22): tests 37 pass 34 fail 3 cancelled 0 skipped 0 
+not ok 7 - POSTRY-013 DKIM accepts oversigned (absent) headers as RFC 6376 requires
+not ok 8 - POSTRY-014 DKIM verifies 8-bit non-UTF-8 bodies on the original bytes
+not ok 14 - POSTRY-004 another tenant cannot break delivery to an alias
+v2(node 22): tests 51 pass 49 fail 2 cancelled 0 skipped 0 
+not ok 4 - POSTRY-029 an accepted recipient is persisted before the next one is attempted
+not ok 30 - V2-005 DKIM accepts whitespace around the colons of h=
+v3(node 22): tests 163 pass 163 fail 0 cancelled 0 skipped 0 
+v5(node 22): tests 49 pass 49 fail 0 cancelled 0 skipped 0 
+v6(node 22): tests 14 pass 14 fail 0 cancelled 0 skipped 0 
+suite(node 24): tests 43 pass 43 fail 0 cancelled 0 skipped 0 
+v1(node 24): tests 37 pass 34 fail 3 cancelled 0 skipped 0 
+not ok 7 - POSTRY-013 DKIM accepts oversigned (absent) headers as RFC 6376 requires
+not ok 8 - POSTRY-014 DKIM verifies 8-bit non-UTF-8 bodies on the original bytes
+not ok 14 - POSTRY-004 another tenant cannot break delivery to an alias
+v2(node 24): tests 51 pass 49 fail 2 cancelled 0 skipped 0 
+not ok 4 - POSTRY-029 an accepted recipient is persisted before the next one is attempted
+not ok 30 - V2-005 DKIM accepts whitespace around the colons of h=
+v3(node 24): tests 163 pass 163 fail 0 cancelled 0 skipped 0 
+v5(node 24): tests 49 pass 49 fail 0 cancelled 0 skipped 0 
+v6(node 24): tests 14 pass 14 fail 0 cancelled 0 skipped 0 

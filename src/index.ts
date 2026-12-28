@@ -1,0 +1,165 @@
+import { randomBytes } from 'node:crypto';
+import { chmodSync,copyFileSync,existsSync,mkdirSync,constants } from 'node:fs';
+import { resolveTxt } from 'node:dns/promises';
+import { resolve } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { normalizeLimits } from './access.js';
+import { DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
+import { createApiServer,listenServer } from './http-api.js';
+import { migrateSqlite } from './sqlite-schema.js';
+import { createVault } from './vault.js';
+import { assertKnownOptions } from './rules.js';
+import { validateWebhook } from './webhook.js';
+import type { Limits,ListenOptions,SmtpTransport,TxtResolver,Webhook,Worker } from '../types/common.js';
+import type { PostryOptions } from '../types/index.js';
+import type { Closer } from './http-api.js';
+import type { Sqlite,Settings } from './sqlite/context.js';
+import { fileSha256,assertOpen,authenticate } from './sqlite/context.js';
+import * as accountsOps from './sqlite/accounts.js';
+import * as domainsOps from './sqlite/domains.js';
+import * as mailboxesOps from './sqlite/mailboxes.js';
+import * as contentOps from './sqlite/content.js';
+import * as maintenanceOps from './sqlite/maintenance.js';
+import * as messagesOps from './sqlite/messages.js';
+import * as queueOps from './sqlite/queue.js';
+import * as deliveryOps from './sqlite/delivery.js';
+import * as eventsOps from './sqlite/events.js';
+import * as inboundOps from './sqlite/inbound.js';
+
+// Every operation receives the facade first and lives in ./sqlite/, grouped by responsibility.
+type Args<F> = F extends (store: any, ...args: infer A) => unknown ? A : never;
+
+export class Postry {
+  static async create(options: PostryOptions = {}): Promise<Postry> {
+    assertKnownOptions(options, ['mode', 'dataDir', 'databaseFile', 'queue', 'smtpTransport', 'webhook', 'limits', 'encryption', 'allowPublicSmtp', 'domainResolver'], 'Postry');
+    assertKnownOptions(options.queue ?? {}, ['maxPendingJobs'], 'queue');
+    if (options.mode && options.mode !== 'local') throw new Error('Only local mode is available in this release');
+    const dataDir = resolve(options.dataDir ?? './postry-data');
+    mkdirSync(dataDir, { recursive: true, mode: 0o700 });
+    const databasePath = resolve(dataDir, options.databaseFile ?? 'postry.sqlite');
+    const db = new DatabaseSync(databasePath, { enableForeignKeyConstraints: true });
+    const rows = db as unknown as Sqlite;
+    migrateSqlite(db);
+    for (const file of [databasePath, `${databasePath}-wal`, `${databasePath}-shm`]) {
+      try { if (existsSync(file)) chmodSync(file, 0o600); } catch { /* platform may not support POSIX modes */ }
+    }
+    return new Postry(rows, dataDir, databasePath, { maxPendingJobs: options.queue?.maxPendingJobs ?? 1000, smtpTransport: options.smtpTransport ?? null,
+      webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt } });
+  }
+  static async restore({ backupPath, dataDir, sha256, ...options }: PostryOptions & { backupPath?: string; sha256?: string } = {}): Promise<Postry> {
+    if (typeof backupPath !== 'string' || !backupPath || typeof dataDir !== 'string' || !dataDir) throw new TypeError('backupPath and dataDir are required');
+    const source = resolve(backupPath);
+    const targetDir = resolve(dataDir);
+    const target = resolve(targetDir, options.databaseFile ?? 'postry.sqlite');
+    if (!existsSync(source)) throw Object.assign(new Error('backup file not found'), { code: 'ENOENT' });
+    if (sha256 !== undefined && await fileSha256(source) !== sha256) throw new Error('backup checksum does not match');
+    // A leftover journal from another database would be replayed over the restored copy.
+    if (['-wal', '-shm', '-journal'].some((suffix) => existsSync(`${target}${suffix}`))) throw Object.assign(new Error('destination has leftover journal files'), { code: 'EEXIST' });
+    const backupDb = new DatabaseSync(source, { readOnly: true });
+    try {
+      const integrity = backupDb.prepare('PRAGMA integrity_check').all() as Array<{ integrity_check: string }>;
+      if (integrity.length !== 1 || integrity[0]!.integrity_check !== 'ok') throw new Error('backup integrity check failed');
+    } finally { backupDb.close(); }
+    mkdirSync(targetDir, { recursive: true, mode: 0o700 });
+    copyFileSync(source, target, constants.COPYFILE_EXCL);
+    try { chmodSync(target, 0o600); } catch { /* platform may not support POSIX modes */ }
+    return Postry.create({ ...options, dataDir: targetDir, databaseFile: options.databaseFile ?? 'postry.sqlite' });
+  }
+  db: Sqlite;
+  dataDir: string;
+  databasePath: string;
+  limits: Required<Limits>;
+  vault: ReturnType<typeof createVault>;
+  revalidatedAt: number;
+  dsnSecret: Buffer;
+  maxPendingJobs: number;
+  retryWindowMs: number;
+  smtpTransport: SmtpTransport | null;
+  webhook: Webhook | null;
+  dispatchingEvents: boolean;
+  allowPublicSmtp: boolean;
+  domainResolver: TxtResolver;
+  closed: boolean;
+  listeners: Set<Closer>;
+  workers: Set<Worker>;
+  constructor(db: Sqlite, dataDir: string, databasePath: string, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption }: Settings) {
+    this.limits = normalizeLimits(limits);
+    this.vault = createVault(encryption);
+    this.revalidatedAt = 0;
+    if (!Number.isInteger(maxPendingJobs) || maxPendingJobs < 1 || maxPendingJobs > 100_000) throw new RangeError('queue.maxPendingJobs must be an integer from 1 to 100000');
+    this.db = db;
+    this.dataDir = dataDir;
+    this.databasePath = databasePath;
+    db.exec('CREATE TABLE IF NOT EXISTS instance_secrets (name TEXT PRIMARY KEY, value BLOB NOT NULL)');
+    db.prepare("INSERT OR IGNORE INTO instance_secrets(name,value) VALUES('dsn',?)").run(randomBytes(32));
+    this.dsnSecret = db.prepare("SELECT value FROM instance_secrets WHERE name='dsn'").get().value;
+    this.maxPendingJobs = maxPendingJobs;
+    this.retryWindowMs = smtpTransport?.retryWindowMs ?? DEFAULT_RETRY_WINDOW_MS;
+    if (!Number.isInteger(this.retryWindowMs) || this.retryWindowMs < 60_000 || this.retryWindowMs > 30 * 24 * 60 * 60 * 1000) throw new RangeError('smtpTransport.retryWindowMs must be from 60000 to 2592000000');
+    if (smtpTransport !== null && (!smtpTransport || (!smtpTransport.direct && typeof smtpTransport.host !== 'string'))) throw new TypeError('smtpTransport.host is required unless direct MX delivery is enabled');
+    this.smtpTransport = smtpTransport;
+    this.webhook = validateWebhook(webhook);
+    this.dispatchingEvents = false;
+    this.allowPublicSmtp = allowPublicSmtp;
+    this.domainResolver = domainResolver;
+    this.closed = false;
+    this.listeners = new Set();
+    this.workers = new Set();
+  }
+  createTenant(...args: Args<typeof accountsOps.createTenant>) { return accountsOps.createTenant(this, ...args); }
+  createProject(...args: Args<typeof accountsOps.createProject>) { return accountsOps.createProject(this, ...args); }
+  createApiKey(...args: Args<typeof accountsOps.createApiKey>) { return accountsOps.createApiKey(this, ...args); }
+  rotateApiKey(...args: Args<typeof accountsOps.rotateApiKey>) { return accountsOps.rotateApiKey(this, ...args); }
+  createDomain(...args: Args<typeof domainsOps.createDomain>) { return domainsOps.createDomain(this, ...args); }
+  verifyDomain(...args: Args<typeof domainsOps.verifyDomain>) { return domainsOps.verifyDomain(this, ...args); }
+  listDomains(...args: Args<typeof domainsOps.listDomains>) { return domainsOps.listDomains(this, ...args); }
+  revokeApiKey(...args: Args<typeof accountsOps.revokeApiKey>) { return accountsOps.revokeApiKey(this, ...args); }
+  deleteMailbox(...args: Args<typeof mailboxesOps.deleteMailbox>) { return mailboxesOps.deleteMailbox(this, ...args); }
+  deleteAlias(...args: Args<typeof mailboxesOps.deleteAlias>) { return mailboxesOps.deleteAlias(this, ...args); }
+  deleteDomain(...args: Args<typeof domainsOps.deleteDomain>) { return domainsOps.deleteDomain(this, ...args); }
+  deleteDraft(...args: Args<typeof contentOps.deleteDraft>) { return contentOps.deleteDraft(this, ...args); }
+  deleteTemplate(...args: Args<typeof contentOps.deleteTemplate>) { return contentOps.deleteTemplate(this, ...args); }
+  purge(...args: Args<typeof maintenanceOps.purge>) { return maintenanceOps.purge(this, ...args); }
+  reencrypt(...args: Args<typeof maintenanceOps.reencrypt>) { return maintenanceOps.reencrypt(this, ...args); }
+  revalidateDomains(...args: Args<typeof domainsOps.revalidateDomains>) { return domainsOps.revalidateDomains(this, ...args); }
+  createMailbox(...args: Args<typeof mailboxesOps.createMailbox>) { return mailboxesOps.createMailbox(this, ...args); }
+  listMailboxes(...args: Args<typeof mailboxesOps.listMailboxes>) { return mailboxesOps.listMailboxes(this, ...args); }
+  createAlias(...args: Args<typeof mailboxesOps.createAlias>) { return mailboxesOps.createAlias(this, ...args); }
+  saveDraft(...args: Args<typeof contentOps.saveDraft>) { return contentOps.saveDraft(this, ...args); }
+  listDrafts(...args: Args<typeof contentOps.listDrafts>) { return contentOps.listDrafts(this, ...args); }
+  getDraft(...args: Args<typeof contentOps.getDraft>) { return contentOps.getDraft(this, ...args); }
+  getMessage(...args: Args<typeof messagesOps.getMessage>) { return messagesOps.getMessage(this, ...args); }
+  sendDraft(...args: Args<typeof contentOps.sendDraft>) { return contentOps.sendDraft(this, ...args); }
+  saveTemplate(...args: Args<typeof contentOps.saveTemplate>) { return contentOps.saveTemplate(this, ...args); }
+  renderTemplate(...args: Args<typeof contentOps.renderTemplate>) { return contentOps.renderTemplate(this, ...args); }
+  send(...args: Args<typeof messagesOps.send>) { return messagesOps.send(this, ...args); }
+  claimJob(...args: Args<typeof queueOps.claimJob>) { return queueOps.claimJob(this, ...args); }
+  completeJob(...args: Args<typeof queueOps.completeJob>) { return queueOps.completeJob(this, ...args); }
+  failJob(...args: Args<typeof queueOps.failJob>) { return queueOps.failJob(this, ...args); }
+  processNext(...args: Args<typeof queueOps.processNext>) { return queueOps.processNext(this, ...args); }
+  deliverNext(...args: Args<typeof deliveryOps.deliverNext>) { return deliveryOps.deliverNext(this, ...args); }
+  resolveDelivery(...args: Args<typeof deliveryOps.resolveDelivery>) { return deliveryOps.resolveDelivery(this, ...args); }
+  startWorker(...args: Args<typeof queueOps.startWorker>) { return queueOps.startWorker(this, ...args); }
+  queueStats(...args: Args<typeof queueOps.queueStats>) { return queueOps.queueStats(this, ...args); }
+  listEvents(...args: Args<typeof eventsOps.listEvents>) { return eventsOps.listEvents(this, ...args); }
+  dispatchEvents(...args: Args<typeof eventsOps.dispatchEvents>) { return eventsOps.dispatchEvents(this, ...args); }
+  listMailboxMessages(...args: Args<typeof mailboxesOps.listMailboxMessages>) { return mailboxesOps.listMailboxMessages(this, ...args); }
+  listThreads(...args: Args<typeof mailboxesOps.listThreads>) { return mailboxesOps.listThreads(this, ...args); }
+  listMessages(...args: Args<typeof messagesOps.listMessages>) { return messagesOps.listMessages(this, ...args); }
+  listen({ host = '127.0.0.1', port = 0 }: ListenOptions = {}) {
+    assertOpen(this);
+    if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('HTTP API can only bind to loopback in this release');
+    const server = createApiServer(this, { mode: 'local', authorize: (apiKey) => Boolean(authenticate(this, apiKey)) });
+    return listenServer(server, { host, port }, this.listeners);
+  }
+  listenSmtp(...args: Args<typeof inboundOps.listenSmtp>) { return inboundOps.listenSmtp(this, ...args); }
+  backup(...args: Args<typeof maintenanceOps.backup>) { return maintenanceOps.backup(this, ...args); }
+  async close() {
+    if (this.closed) return;
+    await Promise.all([...this.workers].map((worker) => worker.close()));
+    this.closed = true;
+    await Promise.all([...this.listeners].map((listenerClose) => listenerClose()));
+    this.listeners.clear();
+    this.db.close();
+  }
+}

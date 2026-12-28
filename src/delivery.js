@@ -2,95 +2,104 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { createMimeMessage } from './mime.js';
 import { sendDirectSmtp, sendSmtp } from './smtp-transport.js';
-
 // Sent as Message-ID and ENVID; a delivery report is only believed if it returns it intact.
 export const messageReference = (secret, messageId) => `${messageId}.${createHmac('sha256', secret).update(messageId).digest('hex').slice(0, 32)}`;
-
 export function matchesReference(secret, report) {
-  const expected = Buffer.from(messageReference(secret, report.messageId));
-  const supplied = Buffer.from(`${report.messageId}.${report.token ?? ''}`);
-  return supplied.length === expected.length && timingSafeEqual(supplied, expected);
+    const expected = Buffer.from(messageReference(secret, report.messageId));
+    const supplied = Buffer.from(`${report.messageId}.${report.token ?? ''}`);
+    return supplied.length === expected.length && timingSafeEqual(supplied, expected);
 }
-
 export const DEFAULT_MAX_ATTEMPTS = 100;
 export const DEFAULT_RETRY_WINDOW_MS = 72 * 60 * 60 * 1000;
-
 export function deliveryRetryDelay(transport, attempts) {
-  if (transport.retryDelayMs === 0) return 0;
-  const base = transport.retryDelayMs ?? 30_000;
-  const delay = Math.min(6 * 60 * 60 * 1000, base * (2 ** Math.min(Math.max(0, attempts - 1), 20)));
-  return Math.round(delay * (0.8 + Math.random() * 0.4));
+    if (transport.retryDelayMs === 0)
+        return 0;
+    const base = transport.retryDelayMs ?? 30_000;
+    const delay = Math.min(6 * 60 * 60 * 1000, base * (2 ** Math.min(Math.max(0, attempts - 1), 20)));
+    return Math.round(delay * (0.8 + Math.random() * 0.4));
 }
-
 // The window is checked only after an attempt, so mail queued during an outage still gets one.
-export const retriesExhausted = ({ attempts, createdAt, maxAttempts, retryWindowMs }) =>
-  attempts >= maxAttempts || Date.now() - new Date(createdAt).getTime() >= retryWindowMs;
-
+export const retriesExhausted = ({ attempts, createdAt, maxAttempts, retryWindowMs }) => attempts >= maxAttempts || Date.now() - new Date(createdAt).getTime() >= retryWindowMs;
 export function validateResolution(action) {
-  if (!['accepted', 'bounced', 'retry'].includes(action)) throw Object.assign(new Error('action must be accepted, bounced or retry'), { statusCode: 400 });
-  return action === 'retry' ? 'queued' : action;
+    if (!['accepted', 'bounced', 'retry'].includes(action))
+        throw Object.assign(new Error('action must be accepted, bounced or retry'), { statusCode: 400 });
+    return action === 'retry' ? 'queued' : action;
 }
-
 // Message status once no recipient is waiting for another attempt.
 export function finalStatus({ accepted, bounced, uncertain }) {
-  if (uncertain) return 'delivery_uncertain';
-  if (bounced) return accepted ? 'partial_bounce' : 'bounced';
-  return 'accepted_by_smtp';
+    if (uncertain)
+        return 'delivery_uncertain';
+    if (bounced)
+        return accepted ? 'partial_bounce' : 'bounced';
+    return 'accepted_by_smtp';
 }
-
 export const DSN_OUTCOMES = {
-  failed: { event: 'delivery.bounced', recipient: 'bounced' },
-  delayed: { event: 'delivery.delayed', recipient: null },
-  delivered: { event: 'delivery.confirmed_by_dsn', recipient: 'delivered_to_remote' },
+    failed: { event: 'delivery.bounced', recipient: 'bounced' },
+    delayed: { event: 'delivery.delayed', recipient: null },
+    delivered: { event: 'delivery.confirmed_by_dsn', recipient: 'delivered_to_remote' },
 };
-
 export function recipientCounts(rows) {
-  const by = Object.fromEntries(rows.map((row) => [row.status, Number(row.count)]));
-  return { queued: by.queued ?? 0, accepted: (by.accepted ?? 0) + (by.delivered_to_remote ?? 0), bounced: by.bounced ?? 0,
-    uncertain: by.delivery_uncertain ?? 0, sending: by.sending ?? 0 };
+    const by = Object.fromEntries(rows.map((row) => [row.status, Number(row.count)]));
+    return { queued: by.queued ?? 0, accepted: (by.accepted ?? 0) + (by.delivered_to_remote ?? 0), bounced: by.bounced ?? 0,
+        uncertain: by.delivery_uncertain ?? 0, sending: by.sending ?? 0 };
 }
-
 // Message status after a delivery report changed one recipient; null keeps the current one.
 export function statusAfterReport(action, rows) {
-  if (action === 'failed') return recipientCounts(rows).accepted ? 'partial_bounce' : 'bounced';
-  if (action === 'delivered' && rows.every((row) => ['delivered_to_remote', 'bounced'].includes(row.status))) return 'delivered_to_remote';
-  return null;
+    if (action === 'failed')
+        return recipientCounts(rows).accepted ? 'partial_bounce' : 'bounced';
+    if (action === 'delivered' && rows.every((row) => ['delivered_to_remote', 'bounced'].includes(row.status)))
+        return 'delivered_to_remote';
+    return null;
 }
-
 // markSending runs just before the bytes leave; markAccepted as soon as a peer confirms.
 export async function attemptDelivery({ transport, message, messageId, reference, recipients, markSending, markAccepted }) {
-  const accepted = [];
-  const rejected = [];
-  const uncertain = [];
-  let errorCode = null;
-  const reject = (recipient, code, permanent) => rejected.push({ recipient, code: code ?? (permanent ? 550 : 451), permanent });
-  let raw;
-  try { raw = createMimeMessage(message, { messageId: reference, dkim: transport.dkim }); }
-  catch (error) {
-    for (const recipient of recipients) reject(recipient, null, true);
-    return { accepted, rejected, uncertain, errorCode: error.code ?? 'MIME_ENCODING_FAILED' };
-  }
-  const groups = transport.direct ? recipients.map((recipient) => [recipient]) : [recipients];
-  for (const group of groups) {
-    if (!group.length) continue;
-    let transmitting = [];
-    const options = { ...transport, sender: message.from, message: raw, envelopeId: reference ?? messageId,
-      beforeData: async (list) => { await markSending(list); transmitting = list; } };
+    const accepted = [];
+    const rejected = [];
+    const uncertain = [];
+    let errorCode = null;
+    const reject = (recipient, code, permanent) => rejected.push({ recipient, code: code ?? (permanent ? 550 : 451), permanent });
+    let raw;
     try {
-      const result = transport.direct
-        ? await sendDirectSmtp({ ...options, recipient: group[0] })
-        : await sendSmtp({ ...options, recipients: group });
-      for (const recipient of result.accepted) { await markAccepted(recipient); accepted.push(recipient); }
-      for (const item of result.rejected) reject(item.recipient, item.code, item.code >= 500);
-    } catch (error) {
-      errorCode ??= error.code ?? 'SMTP_DELIVERY_FAILURE';
-      for (const recipient of group) {
-        if (error.deliveryUncertain && transmitting.includes(recipient)) { uncertain.push(recipient); continue; }
-        const known = error.rejected?.find((item) => item.recipient === recipient);
-        if (known) reject(recipient, known.code, known.code >= 500);
-        else reject(recipient, error.responseCode, !error.deliveryUncertain && error.retryable === false);
-      }
+        raw = createMimeMessage(message, { messageId: reference, dkim: transport.dkim });
     }
-  }
-  return { accepted, rejected, uncertain, errorCode };
+    catch (error) {
+        for (const recipient of recipients)
+            reject(recipient, null, true);
+        return { accepted, rejected, uncertain, errorCode: error.code ?? 'MIME_ENCODING_FAILED' };
+    }
+    const groups = transport.direct ? recipients.map((recipient) => [recipient]) : [recipients];
+    for (const group of groups) {
+        if (!group.length)
+            continue;
+        let transmitting = [];
+        const options = { ...transport, sender: message.from, message: raw, envelopeId: reference ?? messageId,
+            beforeData: async (list) => { await markSending(list); transmitting = list; } };
+        try {
+            const result = transport.direct
+                ? await sendDirectSmtp({ ...options, recipient: group[0] })
+                : await sendSmtp({ ...options, recipients: group });
+            for (const recipient of result.accepted) {
+                await markAccepted(recipient);
+                accepted.push(recipient);
+            }
+            for (const item of result.rejected)
+                reject(item.recipient, item.code, item.code >= 500);
+        }
+        catch (thrown) {
+            const error = thrown;
+            errorCode ??= error.code ?? 'SMTP_DELIVERY_FAILURE';
+            for (const recipient of group) {
+                if (error.deliveryUncertain && transmitting.includes(recipient)) {
+                    uncertain.push(recipient);
+                    continue;
+                }
+                const known = error.rejected?.find((item) => item.recipient === recipient);
+                if (known)
+                    reject(recipient, known.code, known.code >= 500);
+                else
+                    reject(recipient, error.responseCode, !error.deliveryUncertain && error.retryable === false);
+            }
+        }
+    }
+    return { accepted, rejected, uncertain, errorCode };
 }

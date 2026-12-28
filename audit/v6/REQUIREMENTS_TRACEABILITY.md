@@ -8,8 +8,8 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 |---|---|
 | IMPLEMENTED_VERIFIED | 36 |
 | IMPLEMENTED_NOT_VERIFIED | 2 |
-| PARTIAL | 30 |
-| NOT_IMPLEMENTED | 42 |
+| PARTIAL | 31 |
+| NOT_IMPLEMENTED | 41 |
 | Total | 110 |
 
 ## §3 Modos y distribución
@@ -29,7 +29,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | M11 | Modo local/sandbox | IMPLEMENTED_VERIFIED | suite y clean-install |
 | M12 | Modo native (MX directo y recepción pública) | PARTIAL | existe vía `smtpTransport`/`allowPublicSmtp`; sin `mode`; sin infraestructura real |
 | M13 | Modo connected (Gmail, Graph, SMTP/IMAP) | NOT_IMPLEMENTED | `Postry.create` rechaza otro modo |
-| M14 | SMTP saliente por relé externo autenticado | IMPLEMENTED_VERIFIED | V6 verification.audit (nueva prueba) |
+| M14 | SMTP saliente por relé externo autenticado | IMPLEMENTED_VERIFIED | v6 verification.audit |
 | M15 | Modo hybrid con políticas de enrutamiento | NOT_IMPLEMENTED | transporte único por proceso |
 | M16 | Configuración `mode/database/queue/storage` con esquema validado | NOT_IMPLEMENTED | opciones sueltas; sin drivers |
 | M17 | `.env.example` y precedencia documentada | NOT_IMPLEMENTED | no existe |
@@ -45,7 +45,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | ID | Requisito | Estado | Evidencia o hueco |
 |---|---|---|---|
 | A01 | Hexagonal/DDD: dominio independiente | PARTIAL | rules/access puros; fachadas mezclan aplicación y SQL |
-| A02 | TypeScript estricto | NOT_IMPLEMENTED | JavaScript con JSDoc, strict false |
+| A02 | TypeScript estricto | PARTIAL | todo `src/` en strict salvo `client`, `domain-diagnostics`, `provider-adapters` y `s3-object-store`; filas de base de datos aún `any`; fachadas separadas (ADR 0003) |
 | A03 | Repositorios/puertos para ambos motores | PARTIAL | solo puerto MailStore de grano grueso |
 | A04 | Contratos MailTransport, MailReceiver, MailboxSync, *Repository, JobQueue, BlobStorage, SecretStore, AuditSink | NOT_IMPLEMENTED | - |
 | A05 | Framework HTTP (Hono) y esquemas (Zod) o equivalente | PARTIAL | node:http y validación manual |

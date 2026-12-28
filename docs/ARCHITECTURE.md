@@ -23,10 +23,12 @@ flowchart TB
 | Reglas | `rules.js`, `access.js`, `delivery.js`, `domain-verification.js` | Sin almacenamiento, red ni protocolo |
 | Protocolos | `domain-auth.js`, `dkim.js`, `dsn.js`, `mime.js`, `smtp-transport.js`, `webhook.js` | Sin acceso a base de datos |
 | Adaptadores de entrada | `http-api.js`, `inbound-smtp.js` | Uno de cada, compartidos por ambos backends |
-| Almacenamiento | `index.js` + `sqlite-schema.js`; `postgres-store.js` + `postgres-schema.js` + `postgres-queue.js` | SQL propio de cada motor |
+| Almacenamiento | `index.js` + `sqlite/` + `sqlite-schema.js`; `postgres-store.js` + `postgres/` + `postgres-schema.js` + `postgres-queue.js` | SQL propio de cada motor; sin ciclos ni cruces entre backends |
 
-`audit/v5/tests/architecture.audit.mjs` comprueba estas reglas y que las declaraciones de `types/` coincidan con los métodos reales. `npm run check` exige sintaxis, `typecheck` (con consumidor TypeScript estricto en `test/types/`), ESLint Security con complejidad ciclomática máxima 20 y el inventario de licencias. El código es JavaScript con JSDoc: no hay migración a TypeScript ni `strict` sobre `src/`.
+`audit/v5/tests/architecture.audit.mjs` y `audit/v6/tests/architecture.audit.mjs` comprueban estas reglas y que las declaraciones de `types/` coincidan con los métodos reales. `npm run check` exige sintaxis, `typecheck` (con consumidor TypeScript estricto en `test/types/`), ESLint Security con complejidad ciclomática máxima 20 y el inventario de licencias. El código es TypeScript estricto con el `.js` generado junto a cada `.ts` (ADR 0002); quedan en JavaScript `client`, `domain-diagnostics`, `provider-adapters` y `s3-object-store`.
 
-La paridad se prueba ejecutando los mismos escenarios en los dos backends (`audit/v5/tests/`). Las fachadas siguen siendo dos archivos grandes porque su SQL y sus transacciones difieren; la duplicación medida y sus clones están en `audit/v5/ARCHITECTURE_REPORT.md`.
+La paridad se prueba ejecutando los mismos escenarios en los dos backends (`audit/v5/tests/` y `audit/v6/tests/parity.audit.mjs`). Cada fachada delega en módulos por responsabilidad (ADR 0003). La evaluación SOLID y las diferencias conocidas entre backends están en `audit/v6/ARCHITECTURE_REPORT.md`.
+
+Para añadir una operación: declararla en `types/` (incluido `MailStore`), implementarla en el módulo de la misma responsabilidad de `sqlite/` y de `postgres/`, delegar desde las dos fachadas y añadirla a la prueba de paridad.
 
 No se enlazan listeners al importar el paquete. No se afirma interoperabilidad ni entregabilidad pública.

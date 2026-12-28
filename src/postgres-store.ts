@@ -1,0 +1,129 @@
+import { resolveTxt } from 'node:dns/promises';
+import { Pool } from 'pg';
+import type { PoolClient } from 'pg';
+import { normalizeLimits } from './access.js';
+import { DEFAULT_MAX_ATTEMPTS,DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
+import { createApiServer,listenServer } from './http-api.js';
+import { PostgresQueue } from './postgres-queue.js';
+import { createVault } from './vault.js';
+import { assertKnownOptions } from './rules.js';
+import { validateWebhook } from './webhook.js';
+import type { Limits,ListenOptions,SmtpTransport,TxtResolver,Webhook,Worker } from '../types/common.js';
+import type { PostgresStoreOptions } from '../types/postgres-store.js';
+import type { Closer } from './http-api.js';
+import { assertInteger,authenticate } from './postgres/context.js';
+import * as maintenanceOps from './postgres/maintenance.js';
+import * as accountsOps from './postgres/accounts.js';
+import * as mailboxesOps from './postgres/mailboxes.js';
+import * as domainsOps from './postgres/domains.js';
+import * as contentOps from './postgres/content.js';
+import * as inboundOps from './postgres/inbound.js';
+import * as queueOps from './postgres/queue.js';
+import * as eventsOps from './postgres/events.js';
+import * as messagesOps from './postgres/messages.js';
+import * as deliveryOps from './postgres/delivery.js';
+
+// Every operation receives the facade first and lives in ./postgres/, grouped by responsibility.
+type Args<F> = F extends (store: any, ...args: infer A) => unknown ? A : never;
+
+export class PostgresStore {
+  dsnSecret: Buffer | undefined;
+  pool: Pool;
+  ownsPool: boolean;
+  onPoolError: () => void;
+  maxPendingJobs: number;
+  maxAttempts: number;
+  retryWindowMs: number;
+  queue: PostgresQueue;
+  listeners: Set<Closer>;
+  workers: Set<Worker>;
+  smtpTransport: SmtpTransport | null;
+  domainResolver: TxtResolver;
+  limits: Required<Limits>;
+  vault: ReturnType<typeof createVault>;
+  revalidatedAt: number;
+  webhook: Webhook | null;
+  constructor(options: PostgresStoreOptions = {}) {
+    assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook'], 'PostgresStore');
+    const { connectionString, pool, maxPendingJobs = 1000, maxAttempts = DEFAULT_MAX_ATTEMPTS, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = DEFAULT_RETRY_WINDOW_MS, limits, encryption, webhook = null } = options;
+    if (!pool && (typeof connectionString !== 'string' || !connectionString)) throw new TypeError('connectionString or pool is required');
+    assertInteger('maxPendingJobs', maxPendingJobs, 1, 100_000);
+    assertInteger('maxAttempts', maxAttempts, 1, 100);
+    assertInteger('retryWindowMs', retryWindowMs, 60_000, 30 * 24 * 60 * 60 * 1000);
+    this.pool = pool ?? new Pool({ connectionString, max: 10, application_name: 'postry-store' });
+    this.ownsPool = !pool;
+    this.onPoolError = () => {};
+    this.pool.on('error', this.onPoolError);
+    this.pool.on('connect', (client: PoolClient) => client.on('error', this.onPoolError));
+    this.maxPendingJobs = maxPendingJobs;
+    this.maxAttempts = maxAttempts;
+    this.retryWindowMs = retryWindowMs;
+    this.queue = new PostgresQueue({ pool: this.pool, maxAttempts });
+    this.listeners = new Set();
+    this.workers = new Set();
+    if (smtpTransport !== null && (!smtpTransport || (!smtpTransport.direct && typeof smtpTransport.host !== 'string'))) {
+      throw new TypeError('smtpTransport.host is required unless direct MX delivery is enabled');
+    }
+    this.smtpTransport = smtpTransport;
+    this.domainResolver = domainResolver;
+    this.limits = normalizeLimits(limits);
+    this.vault = createVault(encryption);
+    this.revalidatedAt = 0;
+    this.webhook = validateWebhook(webhook);
+  }
+  migrate(...args: Args<typeof maintenanceOps.migrate>) { return maintenanceOps.migrate(this, ...args); }
+  createTenant(...args: Args<typeof accountsOps.createTenant>) { return accountsOps.createTenant(this, ...args); }
+  createProject(...args: Args<typeof accountsOps.createProject>) { return accountsOps.createProject(this, ...args); }
+  createApiKey(...args: Args<typeof accountsOps.createApiKey>) { return accountsOps.createApiKey(this, ...args); }
+  rotateApiKey(...args: Args<typeof accountsOps.rotateApiKey>) { return accountsOps.rotateApiKey(this, ...args); }
+  deleteMailbox(...args: Args<typeof mailboxesOps.deleteMailbox>) { return mailboxesOps.deleteMailbox(this, ...args); }
+  deleteAlias(...args: Args<typeof mailboxesOps.deleteAlias>) { return mailboxesOps.deleteAlias(this, ...args); }
+  deleteDomain(...args: Args<typeof domainsOps.deleteDomain>) { return domainsOps.deleteDomain(this, ...args); }
+  deleteDraft(...args: Args<typeof contentOps.deleteDraft>) { return contentOps.deleteDraft(this, ...args); }
+  deleteTemplate(...args: Args<typeof contentOps.deleteTemplate>) { return contentOps.deleteTemplate(this, ...args); }
+  purge(...args: Args<typeof maintenanceOps.purge>) { return maintenanceOps.purge(this, ...args); }
+  reencrypt(...args: Args<typeof maintenanceOps.reencrypt>) { return maintenanceOps.reencrypt(this, ...args); }
+  revalidateDomains(...args: Args<typeof domainsOps.revalidateDomains>) { return domainsOps.revalidateDomains(this, ...args); }
+  createDomain(...args: Args<typeof domainsOps.createDomain>) { return domainsOps.createDomain(this, ...args); }
+  verifyDomain(...args: Args<typeof domainsOps.verifyDomain>) { return domainsOps.verifyDomain(this, ...args); }
+  listDomains(...args: Args<typeof domainsOps.listDomains>) { return domainsOps.listDomains(this, ...args); }
+  revokeApiKey(...args: Args<typeof accountsOps.revokeApiKey>) { return accountsOps.revokeApiKey(this, ...args); }
+  createMailbox(...args: Args<typeof mailboxesOps.createMailbox>) { return mailboxesOps.createMailbox(this, ...args); }
+  listMailboxes(...args: Args<typeof mailboxesOps.listMailboxes>) { return mailboxesOps.listMailboxes(this, ...args); }
+  createAlias(...args: Args<typeof mailboxesOps.createAlias>) { return mailboxesOps.createAlias(this, ...args); }
+  saveDraft(...args: Args<typeof contentOps.saveDraft>) { return contentOps.saveDraft(this, ...args); }
+  getDraft(...args: Args<typeof contentOps.getDraft>) { return contentOps.getDraft(this, ...args); }
+  listDrafts(...args: Args<typeof contentOps.listDrafts>) { return contentOps.listDrafts(this, ...args); }
+  sendDraft(...args: Args<typeof contentOps.sendDraft>) { return contentOps.sendDraft(this, ...args); }
+  saveTemplate(...args: Args<typeof contentOps.saveTemplate>) { return contentOps.saveTemplate(this, ...args); }
+  renderTemplate(...args: Args<typeof contentOps.renderTemplate>) { return contentOps.renderTemplate(this, ...args); }
+  storeInbound(...args: Args<typeof inboundOps.storeInbound>) { return inboundOps.storeInbound(this, ...args); }
+  listenSmtp(...args: Args<typeof inboundOps.listenSmtp>) { return inboundOps.listenSmtp(this, ...args); }
+  startWorker(...args: Args<typeof queueOps.startWorker>) { return queueOps.startWorker(this, ...args); }
+  listMailboxMessages(...args: Args<typeof mailboxesOps.listMailboxMessages>) { return mailboxesOps.listMailboxMessages(this, ...args); }
+  listThreads(...args: Args<typeof mailboxesOps.listThreads>) { return mailboxesOps.listThreads(this, ...args); }
+  listEvents(...args: Args<typeof eventsOps.listEvents>) { return eventsOps.listEvents(this, ...args); }
+  send(...args: Args<typeof messagesOps.send>) { return messagesOps.send(this, ...args); }
+  listMessages(...args: Args<typeof messagesOps.listMessages>) { return messagesOps.listMessages(this, ...args); }
+  getMessage(...args: Args<typeof messagesOps.getMessage>) { return messagesOps.getMessage(this, ...args); }
+  claimMessage(...args: Args<typeof queueOps.claimMessage>) { return queueOps.claimMessage(this, ...args); }
+  deliverNext(...args: Args<typeof deliveryOps.deliverNext>) { return deliveryOps.deliverNext(this, ...args); }
+  deliverClaimed(...args: Args<typeof deliveryOps.deliverClaimed>) { return deliveryOps.deliverClaimed(this, ...args); }
+  resolveDelivery(...args: Args<typeof deliveryOps.resolveDelivery>) { return deliveryOps.resolveDelivery(this, ...args); }
+  completeMessage(...args: Args<typeof queueOps.completeMessage>) { return queueOps.completeMessage(this, ...args); }
+  failMessage(...args: Args<typeof queueOps.failMessage>) { return queueOps.failMessage(this, ...args); }
+  dispatchEvents(...args: Args<typeof eventsOps.dispatchEvents>) { return eventsOps.dispatchEvents(this, ...args); }
+  queueStats(...args: Args<typeof queueOps.queueStats>) { return queueOps.queueStats(this, ...args); }
+  listenApi({ host = '127.0.0.1', port = 0 }: ListenOptions = {}) {
+    if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('PostgreSQL API can only bind to loopback in this release');
+    const server = createApiServer(this, { mode: 'postgres', authorize: async (apiKey) => Boolean(await authenticate(this, apiKey)) });
+    return listenServer(server, { host, port }, this.listeners);
+  }
+  listen(options?: ListenOptions) { return this.listenApi(options); }
+  async close() {
+    await Promise.all([...this.workers].map((worker) => worker.close()));
+    await Promise.all([...this.listeners].map((close) => close()));
+    this.pool.removeListener('error', this.onPoolError);
+    if (this.ownsPool) await this.pool.end();
+  }
+}
