@@ -97,6 +97,15 @@ paths:
         '200': { description: Quitada }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: No estaba en la lista }
+  /api/v1/templates/{name}/versions:
+    get:
+      summary: Versiones de una plantilla, la más reciente primero
+      parameters:
+        - { name: name, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Lista de versiones }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No existe en el proyecto }
   /api/v1/messages:
     get:
       summary: Lista mensajes salientes del proyecto autenticado

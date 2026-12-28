@@ -1,18 +1,14 @@
 // PostgreSQL: drafts and templates.
 import { randomUUID } from 'node:crypto';
-import { envelopeOf, withEnvelope, assertVariables, httpError, pageCursor, payloadHash, renderTemplate as applyTemplate, validateDraft, validateIdempotencyKey, validateLimit, validateMessage, validateTemplate } from '../rules.js';
+import { envelopeOf, withEnvelope, httpError, pageCursor, payloadHash, validateDraft, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import { queueMessage } from './messages.js';
-import type { ById, DraftInput, Keyed, Paging, RenderInput, SendDraftInput, TemplateInput } from '../../types/common.js';
+import type { ById, DraftInput, Paging, SendDraftInput } from '../../types/common.js';
 import { openBodies, requireOwner, transaction, assertRoom, deleteOne, requireVerifiedDomain } from './context.js';
 import type { PostgresStore } from '../postgres-store.js';
 
 export async function deleteDraft(store: PostgresStore, { apiKey, id }: Partial<ById> = {}) {
   return deleteOne(store, apiKey, 'send', 'DELETE FROM postry_drafts WHERE tenant_id=$1 AND project_id=$2 AND id::text=$3', id, 'draft');
-}
-
-export async function deleteTemplate(store: PostgresStore, { apiKey, name }: Partial<Keyed & { name: string }> = {}) {
-  return deleteOne(store, apiKey, 'manage', 'DELETE FROM postry_templates WHERE tenant_id=$1 AND project_id=$2 AND name=$3', name, 'template');
 }
 
 export async function saveDraft(store: PostgresStore, input: DraftInput) {
@@ -98,30 +94,3 @@ export async function sendDraft(store: PostgresStore, { apiKey, id, idempotencyK
   } finally { client.release(); }
 }
 
-export async function saveTemplate(store: PostgresStore, input: TemplateInput) {
-  const owner = await requireOwner(store, input?.apiKey, 'manage');
-  const { name, subject, text, html } = validateTemplate(input);
-  const result = await transaction(store, async (client) => {
-    await client.query('SELECT id FROM postry_projects WHERE tenant_id=$1 AND id=$2 FOR UPDATE', [owner.tenantId, owner.projectId]);
-    const existing = await client.query('SELECT id FROM postry_templates WHERE tenant_id=$1 AND project_id=$2 AND name=$3', [owner.tenantId, owner.projectId, name]);
-    if (!existing.rowCount) await assertRoom(store, client, 'postry_templates', 'templates', owner);
-    const templateId = existing.rows[0]?.id ?? randomUUID();
-    return client.query(`INSERT INTO postry_templates(id,tenant_id,project_id,name,subject,text_body,html_body)
-    VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(tenant_id,project_id,name) DO UPDATE SET subject=excluded.subject,
-    text_body=excluded.text_body,html_body=excluded.html_body,updated_at=clock_timestamp()
-    RETURNING id,name,subject,text_body AS text,html_body AS html,created_at AS "createdAt",updated_at AS "updatedAt"`,
-    [templateId, owner.tenantId, owner.projectId, name, subject,
-      store.vault.seal(text, encryptionContext('templates', templateId, 'text_body', owner.tenantId, owner.projectId)),
-      store.vault.seal(html, encryptionContext('templates', templateId, 'html_body', owner.tenantId, owner.projectId))]);
-  });
-  return openBodies(store, result.rows[0], 'templates', result.rows[0].id, owner.tenantId, owner.projectId);
-}
-
-export async function renderTemplate(store: PostgresStore, { apiKey, name, variables = {} }: RenderInput) {
-  const owner = await requireOwner(store, apiKey, 'send');
-  assertVariables(variables);
-  const result = await store.pool.query('SELECT id,subject,text_body AS text,html_body AS html FROM postry_templates WHERE tenant_id=$1 AND project_id=$2 AND name=$3',
-    [owner.tenantId, owner.projectId, name]);
-  if (!result.rowCount) throw httpError('template not found', 404);
-  return applyTemplate(openBodies(store, result.rows[0], 'templates', result.rows[0].id, owner.tenantId, owner.projectId), variables);
-}

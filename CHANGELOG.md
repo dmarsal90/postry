@@ -2,6 +2,7 @@
 
 ## Sin publicar (V6)
 
+- Historial de versiones de plantillas y previsualización de una versión concreta.
 - Lista de supresión por proyecto y `replay` de mensajes fallidos. **Cambio de comportamiento:** tras un rechazo del destinatario, los siguientes envíos a esa dirección devuelven 422 hasta quitarla de la lista.
 - Envío programado (`sendAt`), `cancel`, `tags` y `metadata`; estados `scheduled` y `cancelled`.
 - `cc`, `bcc`, `replyTo` y cabeceras permitidas al enviar y en drafts (esquema SQLite 13, PostgreSQL 9). DKIM firma también `Cc`, `Reply-To` y `List-Unsubscribe`.

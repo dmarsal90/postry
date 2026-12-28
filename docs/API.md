@@ -47,6 +47,10 @@ Cada proyecto tiene una lista de direcciones a las que no se envía: `addSuppres
 
 `replay({ apiKey, id })` o `POST /api/v1/messages/{id}/replay` vuelve a encolar un mensaje `failed`, `bounced` o `partial_bounce`, solo hacia quien no lo recibió, y deja el evento `message.replayed` (sin identificar aún al operador). Los inciertos se resuelven con `resolve`.
 
+## Plantillas versionadas
+
+Cada `saveTemplate` crea una versión (se conservan las 50 últimas). `listTemplateVersions({ apiKey, name })` las devuelve y `renderTemplate({ ..., version })` previsualiza una concreta; sin `version` usa la vigente. Una plantilla anterior a este cambio no tiene historial hasta que se vuelve a guardar.
+
 ## Claves, permisos y límites
 
 - Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.

@@ -166,6 +166,14 @@ export function renderTemplate(template, variables) {
         throw httpError('rendered template subject is invalid');
     return { subject, text: interpolate(template.text, false), html: interpolate(template.html, true) };
 }
+export const MAX_TEMPLATE_VERSIONS = 50;
+export function validateVersion(version) {
+    if (version === undefined || version === null)
+        return null;
+    if (!Number.isInteger(version) || version < 1)
+        throw httpError('version must be a positive integer');
+    return version;
+}
 export function assertVariables(variables) {
     if (!variables || typeof variables !== 'object' || Array.isArray(variables))
         throw httpError('variables must be an object');

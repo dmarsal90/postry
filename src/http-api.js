@@ -41,7 +41,11 @@ const ROUTES = [
     ['POST', /^drafts$/, async (s, c) => s.saveDraft({ ...await c.body(), apiKey: c.apiKey }), 201],
     ['POST', /^drafts\/([^/]+)\/send$/, (s, c) => s.sendDraft({ apiKey: c.apiKey, id: c.params[0], idempotencyKey: c.idempotencyKey }), 202],
     ['POST', /^templates$/, async (s, c) => s.saveTemplate({ ...await c.body(), apiKey: c.apiKey }), 201],
-    ['POST', /^templates\/([^/]+)\/render$/, async (s, c) => s.renderTemplate({ apiKey: c.apiKey, name: c.params[0], variables: (await c.body()).variables ?? {} })],
+    ['POST', /^templates\/([^/]+)\/render$/, async (s, c) => {
+            const { version, variables = {} } = await c.body();
+            return s.renderTemplate({ apiKey: c.apiKey, name: c.params[0], version, variables });
+        }],
+    ['GET', /^templates\/([^/]+)\/versions$/, (s, c) => listOf(s.listTemplateVersions({ apiKey: c.apiKey, name: c.params[0] }))],
     ['GET', /^events$/, (s, c) => listOf(s.listEvents({ apiKey: c.apiKey, ...paging(c) }))],
     ['GET', /^queue$/, (s, c) => listOf(s.queueStats({ apiKey: c.apiKey }))],
     ['POST', /^purge$/, async (s, c) => s.purge({ apiKey: c.apiKey, before: (await c.body()).before }), 200, 1024],

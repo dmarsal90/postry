@@ -158,6 +158,10 @@ export class PostryClient {
     return this.#request(`/api/v1/suppressions/${encodeURIComponent(address)}`, { method: 'DELETE' });
   }
 
+  listTemplateVersions(name) {
+    return this.#request(`/api/v1/templates/${encodeURIComponent(name)}/versions`);
+  }
+
   cancelMessage(id) {
     return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
   }

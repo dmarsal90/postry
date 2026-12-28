@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import { Pool,type PoolClient } from 'pg';
+import { Pool, type PoolClient } from 'pg';
 
 export interface Scope { tenantId: string; projectId: string }
 export interface JobOwner extends Scope { jobId: string; workerId: string }

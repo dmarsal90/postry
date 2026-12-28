@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion } from './common.js';
 
 export type * from './common.js';
 
@@ -46,6 +46,7 @@ export declare class Postry {
   sendDraft(input: SendDraftInput): SendResult;
   deleteDraft(input: ById): { deleted: boolean };
   saveTemplate(input: TemplateInput): Template;
+  listTemplateVersions(input: Keyed & { name: string }): TemplateVersion[];
   renderTemplate(input: RenderInput): { subject: string; text: string; html: string };
   deleteTemplate(input: Keyed & { name: string }): { deleted: boolean };
   send(input: SendInput): SendResult;

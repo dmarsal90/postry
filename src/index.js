@@ -17,6 +17,7 @@ import * as mailboxesOps from './sqlite/mailboxes.js';
 import * as contentOps from './sqlite/content.js';
 import * as maintenanceOps from './sqlite/maintenance.js';
 import * as suppressionsOps from './sqlite/suppressions.js';
+import * as templatesOps from './sqlite/templates.js';
 import * as messagesOps from './sqlite/messages.js';
 import * as queueOps from './sqlite/queue.js';
 import * as deliveryOps from './sqlite/delivery.js';
@@ -130,7 +131,7 @@ export class Postry {
     deleteAlias(...args) { return mailboxesOps.deleteAlias(this, ...args); }
     deleteDomain(...args) { return domainsOps.deleteDomain(this, ...args); }
     deleteDraft(...args) { return contentOps.deleteDraft(this, ...args); }
-    deleteTemplate(...args) { return contentOps.deleteTemplate(this, ...args); }
+    deleteTemplate(...args) { return templatesOps.deleteTemplate(this, ...args); }
     purge(...args) { return maintenanceOps.purge(this, ...args); }
     reencrypt(...args) { return maintenanceOps.reencrypt(this, ...args); }
     revalidateDomains(...args) { return domainsOps.revalidateDomains(this, ...args); }
@@ -142,8 +143,9 @@ export class Postry {
     getDraft(...args) { return contentOps.getDraft(this, ...args); }
     getMessage(...args) { return messagesOps.getMessage(this, ...args); }
     sendDraft(...args) { return contentOps.sendDraft(this, ...args); }
-    saveTemplate(...args) { return contentOps.saveTemplate(this, ...args); }
-    renderTemplate(...args) { return contentOps.renderTemplate(this, ...args); }
+    saveTemplate(...args) { return templatesOps.saveTemplate(this, ...args); }
+    listTemplateVersions(...args) { return templatesOps.listTemplateVersions(this, ...args); }
+    renderTemplate(...args) { return templatesOps.renderTemplate(this, ...args); }
     send(...args) { return messagesOps.send(this, ...args); }
     claimJob(...args) { return queueOps.claimJob(this, ...args); }
     completeJob(...args) { return queueOps.completeJob(this, ...args); }

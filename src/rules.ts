@@ -169,6 +169,14 @@ export function renderTemplate(template: { subject: string; text: string; html: 
   return { subject, text: interpolate(template.text, false), html: interpolate(template.html, true) };
 }
 
+export const MAX_TEMPLATE_VERSIONS = 50;
+
+export function validateVersion(version: unknown): number | null {
+  if (version === undefined || version === null) return null;
+  if (!Number.isInteger(version) || (version as number) < 1) throw httpError('version must be a positive integer');
+  return version as number;
+}
+
 export function assertVariables(variables: unknown): void {
   if (!variables || typeof variables !== 'object' || Array.isArray(variables)) throw httpError('variables must be an object');
 }

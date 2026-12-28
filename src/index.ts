@@ -1,26 +1,27 @@
 import { randomBytes } from 'node:crypto';
-import { chmodSync,copyFileSync,existsSync,mkdirSync,constants } from 'node:fs';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, constants } from 'node:fs';
 import { resolveTxt } from 'node:dns/promises';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeLimits } from './access.js';
 import { DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
-import { createApiServer,listenServer } from './http-api.js';
+import { createApiServer, listenServer } from './http-api.js';
 import { migrateSqlite } from './sqlite-schema.js';
 import { createVault } from './vault.js';
 import { assertKnownOptions } from './rules.js';
 import { validateWebhook } from './webhook.js';
-import type { Limits,ListenOptions,SmtpTransport,TxtResolver,Webhook,Worker } from '../types/common.js';
+import type { Limits, ListenOptions, SmtpTransport, TxtResolver, Webhook, Worker } from '../types/common.js';
 import type { PostryOptions } from '../types/index.js';
 import type { Closer } from './http-api.js';
-import type { Sqlite,Settings } from './sqlite/context.js';
-import { fileSha256,assertOpen,authenticate } from './sqlite/context.js';
+import type { Sqlite, Settings } from './sqlite/context.js';
+import { fileSha256, assertOpen, authenticate } from './sqlite/context.js';
 import * as accountsOps from './sqlite/accounts.js';
 import * as domainsOps from './sqlite/domains.js';
 import * as mailboxesOps from './sqlite/mailboxes.js';
 import * as contentOps from './sqlite/content.js';
 import * as maintenanceOps from './sqlite/maintenance.js';
 import * as suppressionsOps from './sqlite/suppressions.js';
+import * as templatesOps from './sqlite/templates.js';
 import * as messagesOps from './sqlite/messages.js';
 import * as queueOps from './sqlite/queue.js';
 import * as deliveryOps from './sqlite/delivery.js';
@@ -119,7 +120,7 @@ export class Postry {
   deleteAlias(...args: Args<typeof mailboxesOps.deleteAlias>) { return mailboxesOps.deleteAlias(this, ...args); }
   deleteDomain(...args: Args<typeof domainsOps.deleteDomain>) { return domainsOps.deleteDomain(this, ...args); }
   deleteDraft(...args: Args<typeof contentOps.deleteDraft>) { return contentOps.deleteDraft(this, ...args); }
-  deleteTemplate(...args: Args<typeof contentOps.deleteTemplate>) { return contentOps.deleteTemplate(this, ...args); }
+  deleteTemplate(...args: Args<typeof templatesOps.deleteTemplate>) { return templatesOps.deleteTemplate(this, ...args); }
   purge(...args: Args<typeof maintenanceOps.purge>) { return maintenanceOps.purge(this, ...args); }
   reencrypt(...args: Args<typeof maintenanceOps.reencrypt>) { return maintenanceOps.reencrypt(this, ...args); }
   revalidateDomains(...args: Args<typeof domainsOps.revalidateDomains>) { return domainsOps.revalidateDomains(this, ...args); }
@@ -131,8 +132,9 @@ export class Postry {
   getDraft(...args: Args<typeof contentOps.getDraft>) { return contentOps.getDraft(this, ...args); }
   getMessage(...args: Args<typeof messagesOps.getMessage>) { return messagesOps.getMessage(this, ...args); }
   sendDraft(...args: Args<typeof contentOps.sendDraft>) { return contentOps.sendDraft(this, ...args); }
-  saveTemplate(...args: Args<typeof contentOps.saveTemplate>) { return contentOps.saveTemplate(this, ...args); }
-  renderTemplate(...args: Args<typeof contentOps.renderTemplate>) { return contentOps.renderTemplate(this, ...args); }
+  saveTemplate(...args: Args<typeof templatesOps.saveTemplate>) { return templatesOps.saveTemplate(this, ...args); }
+  listTemplateVersions(...args: Args<typeof templatesOps.listTemplateVersions>) { return templatesOps.listTemplateVersions(this, ...args); }
+  renderTemplate(...args: Args<typeof templatesOps.renderTemplate>) { return templatesOps.renderTemplate(this, ...args); }
   send(...args: Args<typeof messagesOps.send>) { return messagesOps.send(this, ...args); }
   claimJob(...args: Args<typeof queueOps.claimJob>) { return queueOps.claimJob(this, ...args); }
   completeJob(...args: Args<typeof queueOps.completeJob>) { return queueOps.completeJob(this, ...args); }

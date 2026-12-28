@@ -148,3 +148,28 @@ both(test, 'a refusal of the content does not suppress anybody', async (t, start
   await env.worker();
   assert.deepEqual(await env.store.listSuppressions({ apiKey: env.key }), []);
 });
+
+both(test, 'templates keep their versions, sealed, and any of them can be previewed', async (t, start, backend) => {
+  const encryption = { activeKey: 'k1', keys: { k1: Buffer.alloc(32, 1) } };
+  const env = await start({ encryption });
+  const { store, key: apiKey } = env;
+  const save = (subject) => store.saveTemplate({ apiKey, name: 'welcome', subject, text: 'hi {{who}}' });
+  assert.equal((await save('one')).version, 1);
+  assert.equal((await save('two')).version, 2);
+  assert.deepEqual((await store.listTemplateVersions({ apiKey, name: 'welcome' })).map((v) => [v.version, v.subject, v.text]), [[2, 'two', 'hi {{who}}'], [1, 'one', 'hi {{who}}']]);
+  assert.equal((await store.renderTemplate({ apiKey, name: 'welcome', version: 1, variables: { who: 'a' } })).subject, 'one');
+  assert.equal((await store.renderTemplate({ apiKey, name: 'welcome' })).subject, 'two');
+  const prefix = backend === 'postgres' ? 'postry_' : '';
+  const stored = await env.query(`SELECT text_body FROM ${prefix}template_versions`);
+  assert.ok(stored.length === 2 && stored.every((row) => !row.text_body.includes('hi')));
+  await assert.rejects(async () => store.renderTemplate({ apiKey, name: 'welcome', version: 9 }), /not found/);
+  await assert.rejects(async () => store.renderTemplate({ apiKey, name: 'welcome', version: '1' }), /positive integer/);
+  await assert.rejects(async () => store.listTemplateVersions({ apiKey: env.otherKey, name: 'welcome' }), /not found/);
+  // A template from before versions existed keeps its content as version 1.
+  await env.query(`DELETE FROM ${prefix}template_versions`);
+  assert.equal((await save('three')).version, 2);
+  assert.equal((await store.listTemplateVersions({ apiKey, name: 'welcome' }))[1].subject, 'two');
+  assert.equal((await store.reencrypt()).rows, 0);
+  await store.deleteTemplate({ apiKey, name: 'welcome' });
+  assert.equal((await env.query(`SELECT id FROM ${prefix}template_versions`)).length, 0);
+});

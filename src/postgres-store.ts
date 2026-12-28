@@ -2,16 +2,16 @@ import { resolveTxt } from 'node:dns/promises';
 import { Pool } from 'pg';
 import type { PoolClient } from 'pg';
 import { normalizeLimits } from './access.js';
-import { DEFAULT_MAX_ATTEMPTS,DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
-import { createApiServer,listenServer } from './http-api.js';
+import { DEFAULT_MAX_ATTEMPTS, DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
+import { createApiServer, listenServer } from './http-api.js';
 import { PostgresQueue } from './postgres-queue.js';
 import { createVault } from './vault.js';
 import { assertKnownOptions } from './rules.js';
 import { validateWebhook } from './webhook.js';
-import type { Limits,ListenOptions,SmtpTransport,TxtResolver,Webhook,Worker } from '../types/common.js';
+import type { Limits, ListenOptions, SmtpTransport, TxtResolver, Webhook, Worker } from '../types/common.js';
 import type { PostgresStoreOptions } from '../types/postgres-store.js';
 import type { Closer } from './http-api.js';
-import { assertInteger,authenticate } from './postgres/context.js';
+import { assertInteger, authenticate } from './postgres/context.js';
 import * as maintenanceOps from './postgres/maintenance.js';
 import * as accountsOps from './postgres/accounts.js';
 import * as mailboxesOps from './postgres/mailboxes.js';
@@ -21,6 +21,7 @@ import * as inboundOps from './postgres/inbound.js';
 import * as queueOps from './postgres/queue.js';
 import * as eventsOps from './postgres/events.js';
 import * as suppressionsOps from './postgres/suppressions.js';
+import * as templatesOps from './postgres/templates.js';
 import * as messagesOps from './postgres/messages.js';
 import * as deliveryOps from './postgres/delivery.js';
 
@@ -81,7 +82,7 @@ export class PostgresStore {
   deleteAlias(...args: Args<typeof mailboxesOps.deleteAlias>) { return mailboxesOps.deleteAlias(this, ...args); }
   deleteDomain(...args: Args<typeof domainsOps.deleteDomain>) { return domainsOps.deleteDomain(this, ...args); }
   deleteDraft(...args: Args<typeof contentOps.deleteDraft>) { return contentOps.deleteDraft(this, ...args); }
-  deleteTemplate(...args: Args<typeof contentOps.deleteTemplate>) { return contentOps.deleteTemplate(this, ...args); }
+  deleteTemplate(...args: Args<typeof templatesOps.deleteTemplate>) { return templatesOps.deleteTemplate(this, ...args); }
   purge(...args: Args<typeof maintenanceOps.purge>) { return maintenanceOps.purge(this, ...args); }
   reencrypt(...args: Args<typeof maintenanceOps.reencrypt>) { return maintenanceOps.reencrypt(this, ...args); }
   revalidateDomains(...args: Args<typeof domainsOps.revalidateDomains>) { return domainsOps.revalidateDomains(this, ...args); }
@@ -96,8 +97,9 @@ export class PostgresStore {
   getDraft(...args: Args<typeof contentOps.getDraft>) { return contentOps.getDraft(this, ...args); }
   listDrafts(...args: Args<typeof contentOps.listDrafts>) { return contentOps.listDrafts(this, ...args); }
   sendDraft(...args: Args<typeof contentOps.sendDraft>) { return contentOps.sendDraft(this, ...args); }
-  saveTemplate(...args: Args<typeof contentOps.saveTemplate>) { return contentOps.saveTemplate(this, ...args); }
-  renderTemplate(...args: Args<typeof contentOps.renderTemplate>) { return contentOps.renderTemplate(this, ...args); }
+  saveTemplate(...args: Args<typeof templatesOps.saveTemplate>) { return templatesOps.saveTemplate(this, ...args); }
+  listTemplateVersions(...args: Args<typeof templatesOps.listTemplateVersions>) { return templatesOps.listTemplateVersions(this, ...args); }
+  renderTemplate(...args: Args<typeof templatesOps.renderTemplate>) { return templatesOps.renderTemplate(this, ...args); }
   storeInbound(...args: Args<typeof inboundOps.storeInbound>) { return inboundOps.storeInbound(this, ...args); }
   listenSmtp(...args: Args<typeof inboundOps.listenSmtp>) { return inboundOps.listenSmtp(this, ...args); }
   startWorker(...args: Args<typeof queueOps.startWorker>) { return queueOps.startWorker(this, ...args); }

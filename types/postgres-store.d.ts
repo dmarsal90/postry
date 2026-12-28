@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion } from './common.js';
 
 export type * from './common.js';
 
@@ -47,6 +47,7 @@ export declare class PostgresStore {
   sendDraft(input: SendDraftInput): Promise<SendResult>;
   deleteDraft(input: ById): Promise<{ deleted: boolean }>;
   saveTemplate(input: TemplateInput): Promise<Template>;
+  listTemplateVersions(input: Keyed & { name: string }): Promise<TemplateVersion[]>;
   renderTemplate(input: RenderInput): Promise<{ subject: string; text: string; html: string }>;
   deleteTemplate(input: Keyed & { name: string }): Promise<{ deleted: boolean }>;
   send(input: SendInput): Promise<SendResult>;

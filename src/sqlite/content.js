@@ -1,14 +1,11 @@
 // SQLite: drafts and templates.
 import { randomUUID } from 'node:crypto';
-import { envelopeOf, withEnvelope, assertVariables, httpError, payloadHash, renderTemplate as applyTemplate, validateDraft, validateIdempotencyKey, validateLimit, validateMessage, validateTemplate } from '../rules.js';
+import { envelopeOf, withEnvelope, httpError, payloadHash, validateDraft, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import { queueMessage } from './messages.js';
 import { now, json, badRequest, page, assertOpen, requireVerifiedDomain, authenticate, assertRoom, requireOwner, openBodies, deleteOne } from './context.js';
 export function deleteDraft(store, { apiKey, id } = {}) {
     return deleteOne(store, apiKey, 'send', 'DELETE FROM drafts WHERE tenant_id=? AND project_id=? AND id=?', id, 'draft');
-}
-export function deleteTemplate(store, { apiKey, name } = {}) {
-    return deleteOne(store, apiKey, 'manage', 'DELETE FROM templates WHERE tenant_id=? AND project_id=? AND name=?', name, 'template');
 }
 export function saveDraft(store, input) {
     assertOpen(store);
@@ -105,29 +102,4 @@ export function sendDraft(store, { apiKey, id, idempotencyKey }) {
         store.db.exec('ROLLBACK');
         throw error;
     }
-}
-export function saveTemplate(store, input) {
-    assertOpen(store);
-    const owner = requireOwner(store, input?.apiKey, 'manage');
-    const { name, subject, text, html } = validateTemplate(input);
-    const existing = store.db.prepare('SELECT id FROM templates WHERE tenant_id=? AND project_id=? AND name=?').get(owner.tenant_id, owner.project_id, name);
-    if (!existing)
-        assertRoom(store, 'templates', 'templates', owner);
-    const templateId = existing?.id ?? randomUUID();
-    const seal = (value, column) => store.vault.seal(value, encryptionContext('templates', templateId, column, owner.tenant_id, owner.project_id));
-    const timestamp = now();
-    store.db.prepare(`INSERT INTO templates(id,tenant_id,project_id,name,subject,text_body,html_body,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)
-    ON CONFLICT(tenant_id,project_id,name) DO UPDATE SET subject=excluded.subject,text_body=excluded.text_body,html_body=excluded.html_body,updated_at=excluded.updated_at`)
-        .run(templateId, owner.tenant_id, owner.project_id, name, subject, seal(text, 'text_body'), seal(html, 'html_body'), timestamp, timestamp);
-    return openBodies(store, store.db.prepare('SELECT id,name,subject,text_body AS text,html_body AS html,created_at AS createdAt,updated_at AS updatedAt FROM templates WHERE tenant_id=? AND project_id=? AND name=?')
-        .get(owner.tenant_id, owner.project_id, name), 'templates', templateId, owner.tenant_id, owner.project_id);
-}
-export function renderTemplate(store, { apiKey, name, variables = {} }) {
-    const owner = requireOwner(store, apiKey, 'send');
-    assertVariables(variables);
-    const stored = store.db.prepare('SELECT id,subject,text_body AS text,html_body AS html FROM templates WHERE tenant_id=? AND project_id=? AND name=?')
-        .get(owner.tenant_id, owner.project_id, name);
-    if (!stored)
-        throw httpError('template not found', 404);
-    return applyTemplate(openBodies(store, stored, 'templates', stored.id, owner.tenant_id, owner.project_id), variables);
 }

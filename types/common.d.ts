@@ -51,7 +51,7 @@ export interface SendInput extends Keyed, Envelope { from: string; to: string[];
 export interface DraftInput extends Keyed, Envelope { id?: string; from: string; to?: string[]; subject?: string; text?: string; html?: string }
 export interface SendDraftInput extends ById { idempotencyKey?: string }
 export interface TemplateInput extends Keyed { name: string; subject: string; text?: string; html?: string }
-export interface RenderInput extends Keyed { name: string; variables?: Record<string, unknown> }
+export interface RenderInput extends Keyed { name: string; version?: number; variables?: Record<string, unknown> }
 export interface SuppressionInput extends Keyed { address: string; reason?: 'manual' | 'complaint' }
 export interface SuppressionPaging extends Keyed { limit?: number; after?: string }
 export interface Suppression { address: string; reason: string; createdAt: string | Date }
@@ -64,7 +64,8 @@ export interface InboundMessage {
   messageId: string | null; inReplyTo: string | null; references: string[]; authResults: Record<string, unknown>; createdAt: string | Date;
 }
 export interface Draft extends Envelope { id: string; from: string; to: string[]; subject: string; text: string; html: string }
-export interface Template { id: string; name: string; subject: string; text: string; html: string }
+export interface Template { id: string; name: string; subject: string; text: string; html: string; version?: number }
+export interface TemplateVersion { version: number; subject: string; text: string; html: string; createdAt: string | Date }
 export interface Thread { id: string; subject: string; messages: InboundMessage[] }
 export interface Mailbox { id: string; tenantId: string; projectId: string; address: string }
 
@@ -117,6 +118,7 @@ export interface ContentStore {
   sendDraft(input: SendDraftInput): Awaitable<SendResult>;
   deleteDraft(input: ById): Awaitable<{ deleted: boolean }>;
   saveTemplate(input: TemplateInput): Awaitable<Template>;
+  listTemplateVersions(input: Keyed & { name: string }): Awaitable<TemplateVersion[]>;
   renderTemplate(input: RenderInput): Awaitable<{ subject: string; text: string; html: string }>;
   deleteTemplate(input: Keyed & { name: string }): Awaitable<{ deleted: boolean }>;
 }

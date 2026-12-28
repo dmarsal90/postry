@@ -113,6 +113,9 @@ export async function applyPostgresSchema(pool) {
     CREATE TABLE IF NOT EXISTS postry_instance_secrets (name TEXT PRIMARY KEY, value BYTEA NOT NULL);
     ALTER TABLE postry_messages ADD COLUMN IF NOT EXISTS extra_json JSONB NOT NULL DEFAULT '{}';
     ALTER TABLE postry_drafts ADD COLUMN IF NOT EXISTS extra_json JSONB NOT NULL DEFAULT '{}';
+    CREATE TABLE IF NOT EXISTS postry_template_versions (id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, template_id UUID NOT NULL,
+      version INTEGER NOT NULL, subject TEXT NOT NULL, text_body TEXT NOT NULL, html_body TEXT NOT NULL, created_at TIMESTAMPTZ(3) NOT NULL,
+      UNIQUE(template_id,version), FOREIGN KEY(template_id) REFERENCES postry_templates(id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS postry_suppressions (tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, address TEXT NOT NULL, reason TEXT NOT NULL,
       created_at TIMESTAMPTZ(3) NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY(tenant_id,project_id,address),
       FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);

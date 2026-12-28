@@ -1,8 +1,8 @@
-import { connect as connectNet,isIP,BlockList,type Socket } from 'node:net';
-import { connect as connectTls,type TLSSocket } from 'node:tls';
-import { resolveMx,lookup } from 'node:dns/promises';
+import { connect as connectNet, isIP, BlockList, type Socket } from 'node:net';
+import { connect as connectTls, type TLSSocket } from 'node:tls';
+import { resolveMx, lookup } from 'node:dns/promises';
 import { domainToASCII } from 'node:url';
-import type { SmtpAuth,SmtpTransport } from '../types/common.js';
+import type { SmtpAuth, SmtpTransport } from '../types/common.js';
 
 export interface RejectedRecipient { recipient: string; code: number }
 export interface SmtpError extends Error {
