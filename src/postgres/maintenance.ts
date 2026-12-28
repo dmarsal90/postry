@@ -34,7 +34,7 @@ export async function purge(store: PostgresStore, { apiKey, before }: Partial<Ke
   if (!cutoff) throw httpError('before is required');
   const scope = [owner.tenantId, owner.projectId, cutoff];
   const finished = `SELECT id FROM postry_messages WHERE tenant_id=$1 AND project_id=$2 AND created_at<$3
-    AND status IN ('captured_local','accepted_by_smtp','partial_bounce','bounced','delivered_to_remote','failed')`;
+    AND status IN ('captured_local','accepted_by_smtp','partial_bounce','bounced','delivered_to_remote','failed','cancelled')`;
   return transaction(store, async (client) => {
     await client.query(`DELETE FROM postry_jobs WHERE tenant_id=$1 AND project_id=$2 AND payload->>'messageId' IN (SELECT id::text FROM (${finished}) done)`, scope);
     const events = await client.query('DELETE FROM postry_events WHERE tenant_id=$1 AND project_id=$2 AND created_at<$3', scope);

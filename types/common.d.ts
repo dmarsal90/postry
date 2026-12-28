@@ -43,7 +43,10 @@ export interface Paging extends Keyed { limit?: number; before?: string; beforeI
 export interface MailboxPaging extends Paging { mailboxId: string }
 
 // Optional parts of a message. bcc is delivered to but never written into the headers.
-export interface Envelope { cc?: string[]; bcc?: string[]; replyTo?: string; headers?: Record<string, string> }
+export interface Envelope {
+  cc?: string[]; bcc?: string[]; replyTo?: string; headers?: Record<string, string>;
+  tags?: string[]; metadata?: Record<string, string>; sendAt?: string;
+}
 export interface SendInput extends Keyed, Envelope { from: string; to: string[]; subject: string; text?: string; html?: string; idempotencyKey?: string | null }
 export interface DraftInput extends Keyed, Envelope { id?: string; from: string; to?: string[]; subject?: string; text?: string; html?: string }
 export interface SendDraftInput extends ById { idempotencyKey?: string }
@@ -116,6 +119,7 @@ export interface ContentStore {
 }
 export interface MessageStore {
   send(input: SendInput): Awaitable<SendResult>;
+  cancel(input: ById): Awaitable<{ id: string; status: string }>;
   getMessage(input: ById): Awaitable<Message>;
   listMessages(input: Paging): Awaitable<Message[]>;
   resolveDelivery(input: ResolveInput): Awaitable<{ id: string; status: string }>;

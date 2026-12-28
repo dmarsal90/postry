@@ -14,7 +14,7 @@ export function purge(store: Postry, { apiKey, before }: Partial<Keyed & { befor
   if (!cutoff) throw badRequest('before is required');
   const scope = [owner.tenant_id, owner.project_id, cutoff];
   const finished = `SELECT id FROM messages WHERE tenant_id=? AND project_id=? AND created_at<?
-    AND status IN ('captured_local','accepted_by_smtp','partial_bounce','bounced','delivered_to_remote','failed')`;
+    AND status IN ('captured_local','accepted_by_smtp','partial_bounce','bounced','delivered_to_remote','failed','cancelled')`;
   return transaction(store, () => {
     for (const table of ['draft_sends', 'delivery_recipients', 'dsn_reports', 'local_captures', 'jobs']) {
       store.db.prepare(`DELETE FROM ${table} WHERE message_id IN (${finished})`).run(...scope);

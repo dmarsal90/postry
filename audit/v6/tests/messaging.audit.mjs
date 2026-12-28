@@ -53,3 +53,53 @@ both(test, 'the envelope is validated and part of the idempotency check', async 
   await store.send({ apiKey, ...base, idempotencyKey: 'k' });
   await rejects({ idempotencyKey: 'k', bcc: ['other@a.test'] }, /different payload/);
 });
+
+const later = () => new Date(Date.now() + 3_600_000).toISOString();
+
+both(test, 'a scheduled message waits, can be cancelled and is never sent afterwards', async (t, start) => {
+  const env = await start();
+  const { store, key: apiKey } = env;
+  const sent = await store.send({ apiKey, ...base, sendAt: later(), tags: ['news'], metadata: { order: '7' } });
+  assert.equal(sent.status, 'scheduled');
+  await env.worker();
+  const waiting = await store.getMessage({ apiKey, id: sent.id });
+  assert.deepEqual([waiting.status, waiting.tags, waiting.metadata], ['scheduled', ['news'], { order: '7' }]);
+  await assert.rejects(async () => store.cancel({ apiKey: env.otherKey, id: sent.id }), /not found/);
+  assert.equal((await store.cancel({ apiKey, id: sent.id })).status, 'cancelled');
+  assert.equal((await store.cancel({ apiKey, id: sent.id })).status, 'cancelled');
+  assert.equal((await store.getMessage({ apiKey, id: sent.id })).status, 'cancelled');
+  assert.equal((await store.purge({ apiKey, before: later() })).messages, 1);
+});
+
+both(test, 'a due message is sent, a sent one cannot be cancelled and drafts schedule too', async (t, start) => {
+  const env = await start();
+  const { store, key: apiKey } = env;
+  const sent = await store.send({ apiKey, ...base, sendAt: new Date(Date.now() - 1000).toISOString() });
+  assert.equal(sent.status, 'queued');
+  await env.worker();
+  await assert.rejects(async () => store.cancel({ apiKey, id: sent.id }), /no longer be cancelled/);
+  const draft = await store.saveDraft({ apiKey, ...base, sendAt: later() });
+  assert.equal((await store.sendDraft({ apiKey, id: draft.id })).status, 'scheduled');
+  await assert.rejects(async () => store.send({ apiKey, ...base, sendAt: '2099-01-01T00:00:00Z' }), /a year/);
+  await assert.rejects(async () => store.send({ apiKey, ...base, tags: ['bad tag'] }), /tags/);
+  await assert.rejects(async () => store.send({ apiKey, ...base, metadata: { a: 1 } }), /metadata/);
+});
+
+both(test, 'a database from the previous schema is upgraded on restart and keeps its schedule', async (t, start, backend) => {
+  const env = await start();
+  const { key: apiKey } = env;
+  const old = await env.store.send({ apiKey, ...base });
+  const postgres = backend === 'postgres';
+  for (const table of ['messages', 'drafts']) await (postgres ? env.query(`ALTER TABLE postry_${table} DROP COLUMN extra_json`) : env.query(`ALTER TABLE ${table} DROP COLUMN extra_json`));
+  if (postgres) {
+    await env.query('ALTER TABLE postry_jobs DROP CONSTRAINT postry_jobs_status_check');
+    await env.query("ALTER TABLE postry_jobs ADD CONSTRAINT postry_jobs_status_check CHECK (status IN ('queued','processing','completed','failed','delivery_uncertain'))");
+    await env.query('DELETE FROM postry_schema_migrations WHERE version=9');
+  } else await env.query('DELETE FROM schema_migrations WHERE version=13');
+  let store = await env.reopen({});
+  assert.equal((await store.getMessage({ apiKey, id: old.id })).subject, 's');
+  const sent = await store.send({ apiKey, ...base, cc: ['cc@a.test'], sendAt: later() });
+  store = await env.reopen({});
+  assert.deepEqual((await store.getMessage({ apiKey, id: sent.id })).cc, ['cc@a.test']);
+  assert.equal((await store.cancel({ apiKey, id: sent.id })).status, 'cancelled');
+});

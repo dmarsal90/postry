@@ -60,15 +60,15 @@ export async function applyPostgresSchema(pool: Pool): Promise<void> {
     CREATE INDEX IF NOT EXISTS postry_messages_scope_created ON postry_messages(tenant_id,project_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS postry_jobs (
       id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, payload JSONB NOT NULL,
-      status TEXT NOT NULL CHECK(status IN ('queued','processing','completed','failed','delivery_uncertain')),
+      status TEXT NOT NULL CHECK(status IN ('queued','processing','completed','failed','delivery_uncertain','cancelled')),
       created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), available_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
       attempts INTEGER NOT NULL DEFAULT 0, lease_owner TEXT, lease_expires_at TIMESTAMPTZ, last_error_code TEXT, completed_at TIMESTAMPTZ,
       FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
     DO $$ BEGIN
       IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='postry_jobs'::regclass AND conname='postry_jobs_status_check'
-        AND pg_get_constraintdef(oid) NOT LIKE '%delivery_uncertain%') THEN
+        AND pg_get_constraintdef(oid) NOT LIKE '%cancelled%') THEN
         ALTER TABLE postry_jobs DROP CONSTRAINT postry_jobs_status_check;
-        ALTER TABLE postry_jobs ADD CONSTRAINT postry_jobs_status_check CHECK (status IN ('queued','processing','completed','failed','delivery_uncertain'));
+        ALTER TABLE postry_jobs ADD CONSTRAINT postry_jobs_status_check CHECK (status IN ('queued','processing','completed','failed','delivery_uncertain','cancelled'));
       END IF;
     END $$;
     CREATE TABLE IF NOT EXISTS postry_draft_sends (

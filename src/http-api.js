@@ -31,6 +31,7 @@ const ROUTES = [
             const input = await c.body();
             return s.send({ ...input, apiKey: c.apiKey, idempotencyKey: c.idempotencyKey ?? input.idempotencyKey });
         }, (result) => (result.duplicate ? 200 : 202)],
+    ['POST', /^messages\/([^/]+)\/cancel$/, (s, c) => s.cancel({ apiKey: c.apiKey, id: c.params[0] })],
     ['POST', /^messages\/([^/]+)\/resolve$/, async (s, c) => s.resolveDelivery({ apiKey: c.apiKey, id: c.params[0], action: (await c.body()).action }), 200, 1024],
     ['GET', /^drafts$/, (s, c) => listOf(s.listDrafts({ apiKey: c.apiKey, ...paging(c) }))],
     ['POST', /^drafts$/, async (s, c) => s.saveDraft({ ...await c.body(), apiKey: c.apiKey }), 201],

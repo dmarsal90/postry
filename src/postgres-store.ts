@@ -109,6 +109,7 @@ export class PostgresStore {
   claimMessage(...args: Args<typeof queueOps.claimMessage>) { return queueOps.claimMessage(this, ...args); }
   deliverNext(...args: Args<typeof deliveryOps.deliverNext>) { return deliveryOps.deliverNext(this, ...args); }
   deliverClaimed(...args: Args<typeof deliveryOps.deliverClaimed>) { return deliveryOps.deliverClaimed(this, ...args); }
+  cancel(...args: Args<typeof messagesOps.cancel>) { return messagesOps.cancel(this, ...args); }
   resolveDelivery(...args: Args<typeof deliveryOps.resolveDelivery>) { return deliveryOps.resolveDelivery(this, ...args); }
   completeMessage(...args: Args<typeof queueOps.completeMessage>) { return queueOps.completeMessage(this, ...args); }
   failMessage(...args: Args<typeof queueOps.failMessage>) { return queueOps.failMessage(this, ...args); }

@@ -140,6 +140,10 @@ export class PostryClient {
     return this.#request('/api/v1/purge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ before }) });
   }
 
+  cancelMessage(id) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+  }
+
   resolveDelivery(id, action) {
     return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/resolve`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }),

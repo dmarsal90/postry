@@ -37,6 +37,10 @@ Los listados aceptan `before=<ISO>` y `beforeId=<id>` para paginar hacia atrás:
 
 `send` y los drafts aceptan `cc`, `bcc`, `replyTo` y `headers`. `bcc` se entrega pero nunca se escribe en el mensaje. `to` necesita al menos una dirección y `to`+`cc`+`bcc` suman como máximo 100. En `headers` solo se admiten `X-*` (salvo `X-Postry-*`), `List-Id`, `List-Unsubscribe`, `List-Unsubscribe-Post`, `In-Reply-To` y `References`, en ASCII imprimible.
 
+## Envío programado y cancelación
+
+`sendAt` (ISO 8601, hasta un año) deja el mensaje en `scheduled` hasta esa hora; una hora pasada se envía ya. `cancel({ apiKey, id })` o `POST /api/v1/messages/{id}/cancel` lo pasa a `cancelled` solo si ningún worker ha empezado a entregarlo (409 en caso contrario). `tags` (hasta 10) y `metadata` (hasta 20 claves de texto) se guardan y se devuelven, pero no viajan en el correo.
+
 ## Claves, permisos y límites
 
 - Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.

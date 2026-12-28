@@ -92,14 +92,14 @@ export function sendDraft(store, { apiKey, id, idempotencyKey }) {
         }
         const messageId = randomUUID();
         const createdAt = now();
-        queueMessage(store, owner, messageId, message, idempotencyKey ?? null, hash, createdAt);
+        const status = queueMessage(store, owner, messageId, message, idempotencyKey ?? null, hash, createdAt);
         store.db.prepare('INSERT INTO draft_sends(tenant_id,project_id,draft_id,message_id,idempotency_key,created_at) VALUES(?,?,?,?,?,?)')
             .run(owner.tenant_id, owner.project_id, id, messageId, idempotencyKey ?? null, createdAt);
         const removed = store.db.prepare('DELETE FROM drafts WHERE id=? AND tenant_id=? AND project_id=?').run(id, owner.tenant_id, owner.project_id);
         if (removed.changes !== 1)
             throw new Error('draft changed while it was being sent');
         store.db.exec('COMMIT');
-        return { id: messageId, status: 'queued', duplicate: false };
+        return { id: messageId, status, duplicate: false };
     }
     catch (error) {
         store.db.exec('ROLLBACK');

@@ -51,6 +51,7 @@ export declare class Postry {
   send(input: SendInput): SendResult;
   getMessage(input: ById): Message;
   listMessages(input: Paging): Message[];
+  cancel(input: ById): { id: string; status: string };
   resolveDelivery(input: ResolveInput): { id: string; status: string };
   listEvents(input: Paging): Array<{ id: string; type: string }>;
   queueStats(input: Keyed): Record<string, number>;

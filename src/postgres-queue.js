@@ -24,7 +24,7 @@ export class PostgresQueue {
       tenant_id TEXT NOT NULL,
       project_id TEXT NOT NULL,
       payload JSONB NOT NULL,
-      status TEXT NOT NULL CHECK (status IN ('queued','processing','completed','failed','delivery_uncertain')),
+      status TEXT NOT NULL CHECK (status IN ('queued','processing','completed','failed','delivery_uncertain','cancelled')),
       created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
       available_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
       attempts INTEGER NOT NULL DEFAULT 0,
@@ -35,9 +35,9 @@ export class PostgresQueue {
     );
     DO $$ BEGIN
       IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='postry_jobs'::regclass AND conname='postry_jobs_status_check'
-        AND pg_get_constraintdef(oid) NOT LIKE '%delivery_uncertain%') THEN
+        AND pg_get_constraintdef(oid) NOT LIKE '%cancelled%') THEN
         ALTER TABLE postry_jobs DROP CONSTRAINT postry_jobs_status_check;
-        ALTER TABLE postry_jobs ADD CONSTRAINT postry_jobs_status_check CHECK (status IN ('queued','processing','completed','failed','delivery_uncertain'));
+        ALTER TABLE postry_jobs ADD CONSTRAINT postry_jobs_status_check CHECK (status IN ('queued','processing','completed','failed','delivery_uncertain','cancelled'));
       END IF;
     END $$;
     CREATE INDEX IF NOT EXISTS postry_jobs_claim_idx ON postry_jobs(status,available_at,created_at);

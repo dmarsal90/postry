@@ -52,6 +52,7 @@ export declare class PostgresStore {
   send(input: SendInput): Promise<SendResult>;
   getMessage(input: ById): Promise<Message>;
   listMessages(input: Paging): Promise<Message[]>;
+  cancel(input: ById): Promise<{ id: string; status: string }>;
   resolveDelivery(input: ResolveInput): Promise<{ id: string; status: string }>;
   listEvents(input: Paging): Promise<Array<{ id: string; type: string }>>;
   queueStats(input: Keyed): Promise<Record<string, number>>;

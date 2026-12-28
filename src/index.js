@@ -149,6 +149,7 @@ export class Postry {
     failJob(...args) { return queueOps.failJob(this, ...args); }
     processNext(...args) { return queueOps.processNext(this, ...args); }
     deliverNext(...args) { return deliveryOps.deliverNext(this, ...args); }
+    cancel(...args) { return messagesOps.cancel(this, ...args); }
     resolveDelivery(...args) { return deliveryOps.resolveDelivery(this, ...args); }
     startWorker(...args) { return queueOps.startWorker(this, ...args); }
     queueStats(...args) { return queueOps.queueStats(this, ...args); }

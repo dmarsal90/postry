@@ -2,6 +2,7 @@
 
 ## Sin publicar (V6)
 
+- Envío programado (`sendAt`), `cancel`, `tags` y `metadata`; estados `scheduled` y `cancelled`.
 - `cc`, `bcc`, `replyTo` y cabeceras permitidas al enviar y en drafts (esquema SQLite 13, PostgreSQL 9). DKIM firma también `Cc`, `Reply-To` y `List-Unsubscribe`.
 - **Cambio de comportamiento:** `Postry.create` y `PostgresStore` rechazan opciones desconocidas en lugar de ignorarlas.
 - **Cambio de comportamiento:** PostgreSQL responde como SQLite: 404 al crear un proyecto o una clave sobre un tenant o proyecto inexistente, 401 si `createMailbox` recibe un `tenantId`/`projectId` ajeno, y crea el tenant `local` cuando hace falta. SQLite responde 404 en `createApiKey` en vez del error de la base de datos.

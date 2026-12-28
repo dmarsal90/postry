@@ -33,9 +33,10 @@ const assertSize = (value, label) => {
 // Anything else (From, Content-Type, DKIM-Signature, X-Postry-*...) is set by Postry and cannot be overridden.
 const ALLOWED_HEADER = /^(?:x-(?!postry-)[a-z0-9-]{1,60}|list-id|list-unsubscribe|list-unsubscribe-post|in-reply-to|references)$/i;
 // The stored and hashed form: fixed key order, and nothing at all for the parts that were not used.
-export function envelopeOf({ cc, bcc, replyTo, headers }) {
+export function envelopeOf({ cc, bcc, replyTo, headers, tags, metadata, sendAt }) {
     return { ...(cc?.length ? { cc } : {}), ...(bcc?.length ? { bcc } : {}), ...(replyTo ? { replyTo } : {}),
-        ...(headers && Object.keys(headers).length ? { headers } : {}) };
+        ...(headers && Object.keys(headers).length ? { headers } : {}), ...(tags?.length ? { tags } : {}),
+        ...(metadata && Object.keys(metadata).length ? { metadata } : {}), ...(sendAt ? { sendAt } : {}) };
 }
 export const recipientsOf = ({ to, cc = [], bcc = [] }) => [...new Set([...to, ...cc, ...bcc])];
 // Turns a stored row back into a message: `extra` is the JSON column that holds the envelope.
@@ -58,7 +59,34 @@ function validateHeaders(headers) {
     }
     return Object.fromEntries(entries);
 }
-function validateEnvelope({ cc, bcc, replyTo, headers }, to) {
+const LABEL = /^[A-Za-z0-9_.-]{1,50}$/;
+const MAX_SCHEDULE_MS = 365 * 86_400_000;
+// Labels for the sender's own use: stored and returned, never written into the message.
+function validateTags(tags) {
+    if (tags === undefined || tags === null)
+        return undefined;
+    if (!Array.isArray(tags) || tags.length > 10 || !tags.every((tag) => typeof tag === 'string' && LABEL.test(tag)))
+        throw httpError('tags must be at most 10 short labels');
+    return tags;
+}
+function validateMetadata(metadata) {
+    if (metadata === undefined || metadata === null)
+        return undefined;
+    const entries = typeof metadata === 'object' && !Array.isArray(metadata) ? Object.entries(metadata).sort(([a], [b]) => a.localeCompare(b)) : null;
+    if (!entries || entries.length > 20 || !entries.every(([key, value]) => LABEL.test(key) && typeof value === 'string' && value.length <= 500)) {
+        throw httpError('metadata must be at most 20 short keys with text values of up to 500 characters');
+    }
+    return Object.fromEntries(entries);
+}
+function validateSendAt(sendAt) {
+    const time = normalizeInstant(sendAt, 'sendAt');
+    if (time && Date.parse(time) > Date.now() + MAX_SCHEDULE_MS)
+        throw httpError('sendAt cannot be more than a year ahead');
+    return time ?? undefined;
+}
+// The moment a message must wait for, or null when it is due now.
+export const dueAt = ({ sendAt }) => (sendAt && Date.parse(sendAt) > Date.now() ? sendAt : null);
+function validateEnvelope({ cc, bcc, replyTo, headers, tags, metadata, sendAt }, to) {
     for (const [field, list] of [['cc', cc], ['bcc', bcc]]) {
         if (list === undefined || list === null)
             continue;
@@ -70,7 +98,7 @@ function validateEnvelope({ cc, bcc, replyTo, headers }, to) {
         throw httpError('to, cc and bcc allow 100 addresses in total');
     if (replyTo !== undefined && replyTo !== null)
         validateAddress(replyTo, 'replyTo');
-    return envelopeOf({ cc, bcc, replyTo, headers: validateHeaders(headers) });
+    return envelopeOf({ cc, bcc, replyTo, headers: validateHeaders(headers), tags: validateTags(tags), metadata: validateMetadata(metadata), sendAt: validateSendAt(sendAt) });
 }
 export function validateMessage(input) {
     if (!input || typeof input !== 'object' || Array.isArray(input))

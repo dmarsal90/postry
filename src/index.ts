@@ -138,6 +138,7 @@ export class Postry {
   failJob(...args: Args<typeof queueOps.failJob>) { return queueOps.failJob(this, ...args); }
   processNext(...args: Args<typeof queueOps.processNext>) { return queueOps.processNext(this, ...args); }
   deliverNext(...args: Args<typeof deliveryOps.deliverNext>) { return deliveryOps.deliverNext(this, ...args); }
+  cancel(...args: Args<typeof messagesOps.cancel>) { return messagesOps.cancel(this, ...args); }
   resolveDelivery(...args: Args<typeof deliveryOps.resolveDelivery>) { return deliveryOps.resolveDelivery(this, ...args); }
   startWorker(...args: Args<typeof queueOps.startWorker>) { return queueOps.startWorker(this, ...args); }
   queueStats(...args: Args<typeof queueOps.queueStats>) { return queueOps.queueStats(this, ...args); }

@@ -76,14 +76,14 @@ export async function sendDraft(store: PostgresStore, { apiKey, id, idempotencyK
     hash = payloadHash(message);
     await requireVerifiedDomain(store, owner, message.from, 'sender', client);
     const messageId = randomUUID();
-    await queueMessage(store, client, owner, messageId, message, hash);
+    const status = await queueMessage(store, client, owner, messageId, message, hash);
     await client.query(`INSERT INTO postry_draft_sends(tenant_id,project_id,draft_id,message_id,idempotency_key)
       VALUES($1,$2,$3,$4,$5)`, [owner.tenantId, owner.projectId, id, messageId, message.idempotencyKey]);
     const removed = await client.query('DELETE FROM postry_drafts WHERE id=$1 AND tenant_id=$2 AND project_id=$3',
       [id, owner.tenantId, owner.projectId]);
     if (!removed.rowCount) throw new Error('draft changed while it was being sent');
     await client.query('COMMIT');
-    return { id: messageId, status: 'queued', duplicate: false };
+    return { id: messageId, status, duplicate: false };
   } catch (error: any) {
     await client.query('ROLLBACK');
     if (error.code === '23505' && idempotencyKey) {
