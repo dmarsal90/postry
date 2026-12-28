@@ -184,7 +184,7 @@ both(test, 'mail from a connected account leaves through its provider, once', as
   assert.equal((await deliver(store)).status, 'accepted_by_smtp');
   assert.equal(await deliver(store), null);
   assert.equal(fake.sent.length, 1);
-  assert.match(fake.sent[0].url, /gmail\.googleapis\.com.*uploadType=media/);
+  assert.equal(fake.sent[0].url, 'https://gmail.googleapis.com/upload/gmail/v1/users/me/messages/send?uploadType=media');
   assert.match(fake.sent[0].mime, /^From: <?person@example\.test>?\r$/m);
   assert.match(fake.sent[0].headers.authorization, /^Bearer access-/);
   assert.deepEqual((await store.getMessage({ apiKey, id })).via, { provider: 'google', account: person });
@@ -194,7 +194,7 @@ both(test, 'Microsoft receives the same MIME in base64', async (t, start) => {
   const { fake, store, apiKey } = await sending(start, {}, { name: 'microsoft', scope: 'User.Read Mail.Send' });
   await store.send({ apiKey, ...mail });
   assert.equal((await deliver(store)).status, 'accepted_by_smtp');
-  assert.match(fake.sent[0].url, /graph\.microsoft\.com\/v1\.0\/me\/sendMail/);
+  assert.equal(fake.sent[0].url, 'https://graph.microsoft.com/v1.0/me/sendMail');
   assert.match(fake.sent[0].mime, /Subject: s\r\n/);
 });
 
