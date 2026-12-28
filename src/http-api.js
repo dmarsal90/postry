@@ -35,7 +35,9 @@ const ROUTES = [
             return s.send({ ...input, apiKey: c.apiKey, idempotencyKey: c.idempotencyKey ?? input.idempotencyKey });
         }, (result) => (result.duplicate ? 200 : 202), SEND_LIMIT],
     ['GET', /^messages\/([^/]+)\/attachments$/, (s, c) => listOf(s.listAttachments({ apiKey: c.apiKey, id: c.params[0] }))],
-    ['GET', /^messages\/([^/]+)\/attachments\/(\d{1,3})$/, async (s, c) => {
+    ['GET', /^messages\/([^/]+)\/attachments\/([^/]+)$/, async (s, c) => {
+            if (!/^\d{1,3}$/.test(c.params[1]))
+                throw httpError('attachment not found', 404);
             const found = await s.getAttachment({ apiKey: c.apiKey, id: c.params[0], index: Number(c.params[1]) });
             return { ...found, content: found.content.toString('base64') };
         }],
