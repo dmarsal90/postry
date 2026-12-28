@@ -1,0 +1,179 @@
+interface Page { limit?: number; before?: string; beforeId?: string }
+interface ClientOptions { apiKey?: string; baseUrl?: string; fetchImpl?: typeof fetch; timeoutMs?: number }
+type Message = Record<string, unknown>;
+
+const page = (limit: number, before?: string, beforeId?: string) => new URLSearchParams({ limit: String(limit), ...(before ? { before } : {}), ...(beforeId ? { beforeId } : {}) });
+
+export class PostryClient {
+  baseUrl: URL;
+  apiKey: string;
+  fetchImpl: typeof fetch;
+  timeoutMs: number;
+
+  constructor({ baseUrl = 'http://127.0.0.1:3000', apiKey, fetchImpl = fetch, timeoutMs = 10_000 }: ClientOptions = {}) {
+    if (typeof apiKey !== 'string' || !apiKey) throw new TypeError('apiKey is required');
+    const url = new URL(baseUrl);
+    if (url.protocol !== 'https:' && !(url.protocol === 'http:' && ['127.0.0.1', '::1', 'localhost'].includes(url.hostname))) {
+      throw new TypeError('HTTP is allowed only for loopback; use HTTPS for remote API');
+    }
+    this.baseUrl = url;
+    this.apiKey = apiKey;
+    this.fetchImpl = fetchImpl;
+    this.timeoutMs = timeoutMs;
+  }
+
+  async #request(path: string, options: { method?: string; headers?: Record<string, string>; body?: string } = {}): Promise<any> {
+    const response = await this.fetchImpl(new URL(path, this.baseUrl), {
+      ...options,
+      headers: { authorization: `Bearer ${this.apiKey}`, ...(options.headers ?? {}) },
+      signal: AbortSignal.timeout(this.timeoutMs),
+    });
+    const body = await response.json();
+    if (!response.ok) {
+      throw Object.assign(new Error(body?.error?.message ?? `HTTP ${response.status}`), { status: response.status, code: body?.error?.code });
+    }
+    return body;
+  }
+
+  send(message: Message, { idempotencyKey }: { idempotencyKey?: string } = {}) {
+    return this.#request('/api/v1/messages', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', ...(idempotencyKey ? { 'idempotency-key': idempotencyKey } : {}) },
+      body: JSON.stringify(message),
+    });
+  }
+
+  createDomain(domain: string) {
+    return this.#request('/api/v1/domains', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ domain }),
+    });
+  }
+
+  verifyDomain(domain: string) {
+    return this.#request(`/api/v1/domains/${encodeURIComponent(domain)}/verify`, { method: 'POST' });
+  }
+
+  listDomains() {
+    return this.#request('/api/v1/domains');
+  }
+
+  listMessages({ limit = 50, before, beforeId }: Page = {}) {
+    return this.#request(`/api/v1/messages?${page(limit, before, beforeId)}`);
+  }
+
+  createMailbox(address: string) {
+    return this.#request('/api/v1/mailboxes', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ address }),
+    });
+  }
+
+  listMailboxes({ limit = 50, before, beforeId }: Page = {}) {
+    return this.#request(`/api/v1/mailboxes?${page(limit, before, beforeId)}`);
+  }
+
+  createMailboxAlias(mailboxId: string, address: string) {
+    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/aliases`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address }),
+    });
+  }
+
+  listMailboxMessages(mailboxId: string, { limit = 50, before, beforeId }: Page = {}) {
+    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?${page(limit, before, beforeId)}`);
+  }
+
+  listThreads(mailboxId: string, { limit = 50 }: { limit?: number } = {}) {
+    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/threads?limit=${encodeURIComponent(limit)}`);
+  }
+
+  saveDraft(draft: Message) {
+    return this.#request('/api/v1/drafts', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(draft) });
+  }
+
+  listDrafts({ limit = 50, before, beforeId }: Page = {}) {
+    return this.#request(`/api/v1/drafts?${page(limit, before, beforeId)}`);
+  }
+
+  sendDraft(id: string, { idempotencyKey }: { idempotencyKey?: string } = {}) {
+    return this.#request(`/api/v1/drafts/${encodeURIComponent(id)}/send`, {
+      method: 'POST', ...(idempotencyKey ? { headers: { 'idempotency-key': idempotencyKey } } : {}),
+    });
+  }
+
+  saveTemplate(template: Message) {
+    return this.#request('/api/v1/templates', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(template) });
+  }
+
+  renderTemplate(name: string, variables: Message = {}) {
+    return this.#request(`/api/v1/templates/${encodeURIComponent(name)}/render`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ variables }),
+    });
+  }
+
+  queueStats() {
+    return this.#request('/api/v1/queue');
+  }
+
+  listEvents({ limit = 50, before, beforeId }: Page = {}) {
+    return this.#request(`/api/v1/events?${page(limit, before, beforeId)}`);
+  }
+
+  #delete(kind: string, id: string) {
+    return this.#request(`/api/v1/${kind}/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  deleteMailbox(id: string) { return this.#delete('mailboxes', id); }
+
+  deleteAlias(id: string) { return this.#delete('aliases', id); }
+
+  deleteDomain(domain: string) { return this.#delete('domains', domain); }
+
+  deleteDraft(id: string) { return this.#delete('drafts', id); }
+
+  deleteTemplate(name: string) { return this.#delete('templates', name); }
+
+  purge(before: string) {
+    return this.#request('/api/v1/purge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ before }) });
+  }
+
+  replayMessage(id: string) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/replay`, { method: 'POST' });
+  }
+
+  listSuppressions() {
+    return this.#request('/api/v1/suppressions');
+  }
+
+  addSuppression(address: string, reason?: 'manual' | 'complaint') {
+    return this.#request('/api/v1/suppressions', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address, reason }),
+    });
+  }
+
+  removeSuppression(address: string) {
+    return this.#request(`/api/v1/suppressions/${encodeURIComponent(address)}`, { method: 'DELETE' });
+  }
+
+  listTemplateVersions(name: string) {
+    return this.#request(`/api/v1/templates/${encodeURIComponent(name)}/versions`);
+  }
+
+  listAttachments(id: string) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/attachments`);
+  }
+
+  getAttachment(id: string, index: number) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/attachments/${encodeURIComponent(index)}`);
+  }
+
+  cancelMessage(id: string) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+  }
+
+  resolveDelivery(id: string, action: 'accepted' | 'bounced' | 'retry') {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/resolve`, {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action }),
+    });
+  }
+}

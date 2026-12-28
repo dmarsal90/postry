@@ -57,6 +57,16 @@ Cada `saveTemplate` crea una versión (se conservan las 50 últimas). `listTempl
 
 Los bytes van fuera de la base de datos, cifrados si hay `encryption` y comprobados con SHA-256. SQLite los guarda en `<dataDir>/attachments`; `backup` los copia a `<destino>.attachments` y `restore` los recupera. PostgreSQL necesita `attachmentStore` accesible desde todos los workers (`S3ObjectStore` sirve). `purge` borra los ficheros; si el proceso cae entre el borrado de filas y el de ficheros quedan huérfanos. No se analizan en busca de malware.
 
+## Configuración
+
+```js
+await Postry.create({ mode: 'local', dataDir: './postry-data', database: { driver: 'sqlite' }, queue: { driver: 'sqlite', maxPendingJobs: 1000 }, storage: { driver: 'local' } });
+```
+
+Todo es opcional y esos son los valores por defecto. Un nombre desconocido, un driver que no existe o un valor fuera de rango fallan antes de crear nada. Solo hay modo `local`, base y cola SQLite y almacén local; para PostgreSQL se usa `PostgresStore`, con `attachmentStore` si hay adjuntos.
+
+Precedencia: en la API solo cuentan las opciones del código, no se leen variables de entorno. La CLI usa sus flags y, con `--backend postgres`, `POSTRY_DATABASE_URL`. Las variables están listadas en `.env.example`.
+
 ## Claves, permisos y límites
 
 - Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.

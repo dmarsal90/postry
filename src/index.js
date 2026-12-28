@@ -9,7 +9,7 @@ import { DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
 import { createApiServer, listenServer } from './http-api.js';
 import { migrateSqlite } from './sqlite-schema.js';
 import { createVault } from './vault.js';
-import { assertKnownOptions } from './rules.js';
+import { validateConfig } from './config.js';
 import { validateWebhook } from './webhook.js';
 import { fileSha256, assertOpen, authenticate } from './sqlite/context.js';
 import * as accountsOps from './sqlite/accounts.js';
@@ -27,13 +27,10 @@ import * as eventsOps from './sqlite/events.js';
 import * as inboundOps from './sqlite/inbound.js';
 export class Postry {
     static async create(options = {}) {
-        assertKnownOptions(options, ['mode', 'dataDir', 'databaseFile', 'queue', 'smtpTransport', 'webhook', 'limits', 'encryption', 'allowPublicSmtp', 'domainResolver'], 'Postry');
-        assertKnownOptions(options.queue ?? {}, ['maxPendingJobs'], 'queue');
-        if (options.mode && options.mode !== 'local')
-            throw new Error('Only local mode is available in this release');
-        const dataDir = resolve(options.dataDir ?? './postry-data');
+        const config = validateConfig(options);
+        const dataDir = resolve(config.dataDir);
         mkdirSync(dataDir, { recursive: true, mode: 0o700 });
-        const databasePath = resolve(dataDir, options.databaseFile ?? 'postry.sqlite');
+        const databasePath = resolve(dataDir, config.databaseFile);
         const db = new DatabaseSync(databasePath, { enableForeignKeyConstraints: true });
         const rows = db;
         migrateSqlite(db);
@@ -44,12 +41,14 @@ export class Postry {
             }
             catch { /* platform may not support POSIX modes */ }
         }
-        return new Postry(rows, dataDir, databasePath, { maxPendingJobs: options.queue?.maxPendingJobs ?? 1000, smtpTransport: options.smtpTransport ?? null,
+        return new Postry(rows, dataDir, databasePath, { maxPendingJobs: config.maxPendingJobs, smtpTransport: options.smtpTransport ?? null,
             webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt } });
     }
     static async restore({ backupPath, dataDir, sha256, ...options } = {}) {
         if (typeof backupPath !== 'string' || !backupPath || typeof dataDir !== 'string' || !dataDir)
             throw new TypeError('backupPath and dataDir are required');
+        // A bad option must not leave a half-restored directory behind.
+        validateConfig({ ...options, dataDir });
         const source = resolve(backupPath);
         const targetDir = resolve(dataDir);
         const target = resolve(targetDir, options.databaseFile ?? 'postry.sqlite');
@@ -102,8 +101,6 @@ export class Postry {
         this.limits = normalizeLimits(limits);
         this.vault = createVault(encryption);
         this.revalidatedAt = 0;
-        if (!Number.isInteger(maxPendingJobs) || maxPendingJobs < 1 || maxPendingJobs > 100_000)
-            throw new RangeError('queue.maxPendingJobs must be an integer from 1 to 100000');
         this.db = db;
         this.dataDir = dataDir;
         this.blobs = new LocalBlobStore(join(dataDir, 'attachments'));

@@ -6,10 +6,10 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 
 | Estado | Requisitos |
 |---|---|
-| IMPLEMENTED_VERIFIED | 41 |
+| IMPLEMENTED_VERIFIED | 44 |
 | IMPLEMENTED_NOT_VERIFIED | 2 |
 | PARTIAL | 33 |
-| NOT_IMPLEMENTED | 34 |
+| NOT_IMPLEMENTED | 31 |
 | Total | 110 |
 
 ## §3 Modos y distribución
@@ -17,7 +17,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | ID | Requisito | Estado | Evidencia o hueco |
 |---|---|---|---|
 | M01 | Paquete npm `postry` embebible, sin servicios externos | IMPLEMENTED_VERIFIED | evidence V5 clean-install |
-| M02 | Monorepo con workspaces y paquetes optativos | NOT_IMPLEMENTED | paquete único (el prompt permite ajustarlo por ADR; falta el ADR) |
+| M02 | Monorepo con workspaces y paquetes optativos | PARTIAL | paquete único por decisión (ADR 0004); sin workspaces |
 | M03 | API embedded sin listeners implícitos, close idempotente | IMPLEMENTED_VERIFIED | test/postry.test.js; architecture.audit |
 | M04 | Standalone: REST, receptor SMTP y worker por CLI | PARTIAL | `postry start` solo captura local; no configura entrega |
 | M05 | Docker opcional para standalone | NOT_IMPLEMENTED | no hay Dockerfile |
@@ -31,7 +31,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | M13 | Modo connected (Gmail, Graph, SMTP/IMAP) | NOT_IMPLEMENTED | `Postry.create` rechaza otro modo |
 | M14 | SMTP saliente por relé externo autenticado | IMPLEMENTED_VERIFIED | v6 verification.audit |
 | M15 | Modo hybrid con políticas de enrutamiento | NOT_IMPLEMENTED | transporte único por proceso |
-| M16 | Configuración `mode/database/queue/storage` con esquema validado | NOT_IMPLEMENTED | opciones sueltas; sin drivers |
+| M16 | Configuración `mode/database/queue/storage` con esquema validado | PARTIAL | esquema validado (`config.audit.mjs`); solo modo local y drivers sqlite/local; PostgreSQL por `PostgresStore` |
 | M17 | `.env.example` y precedencia documentada | NOT_IMPLEMENTED | no existe |
 | M18 | SQLite por defecto, WAL, foreign keys, busy timeout, migraciones | IMPLEMENTED_VERIFIED | sqlite-schema.js; upgrade-history |
 | M19 | Cola persistente con leases, backpressure y recuperación | IMPLEMENTED_VERIFIED | resilience.audit |
@@ -45,11 +45,11 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | ID | Requisito | Estado | Evidencia o hueco |
 |---|---|---|---|
 | A01 | Hexagonal/DDD: dominio independiente | PARTIAL | rules/access puros; fachadas mezclan aplicación y SQL |
-| A02 | TypeScript estricto | PARTIAL | todo `src/` en strict salvo `client`, `domain-diagnostics`, `provider-adapters` y `s3-object-store`; filas de base de datos aún `any`; fachadas separadas (ADR 0003) |
-| A03 | Repositorios/puertos para ambos motores | PARTIAL | solo puerto MailStore de grano grueso |
-| A04 | Contratos MailTransport, MailReceiver, MailboxSync, *Repository, JobQueue, BlobStorage, SecretStore, AuditSink | NOT_IMPLEMENTED | - |
-| A05 | Framework HTTP (Hono) y esquemas (Zod) o equivalente | PARTIAL | node:http y validación manual |
-| A06 | ORM (Drizzle) o alternativa justificada por ADR | PARTIAL | SQL directo; ADR 0001 no lo justifica |
+| A02 | TypeScript estricto | PARTIAL | todo `src/` en strict; las filas de base de datos siguen siendo `any` |
+| A03 | Repositorios/puertos para ambos motores | IMPLEMENTED_VERIFIED | puertos por responsabilidad y módulos por backend (ADR 0003), `parity.audit.mjs` |
+| A04 | Contratos MailTransport, MailReceiver, MailboxSync, *Repository, JobQueue, BlobStorage, SecretStore, AuditSink | PARTIAL | puertos de `MailStore` y `BlobStore`; faltan los de proveedores, secretos, sincronización y auditoría |
+| A05 | Framework HTTP (Hono) y esquemas (Zod) o equivalente | IMPLEMENTED_VERIFIED | equivalente justificado: `node:http` y validación central (ADR 0004) |
+| A06 | ORM (Drizzle) o alternativa justificada por ADR | IMPLEMENTED_VERIFIED | SQL directo justificado (ADR 0004) |
 | A07 | Modelo: tenants, projects, API keys, dominios, mailboxes, alias, mensajes, destinatarios, hilos, outbox, eventos | IMPLEMENTED_VERIFIED | DATA_SCHEMA; contract.audit |
 | A08 | Modelo: users, memberships, roles/permissions | NOT_IMPLEMENTED | - |
 | A09 | Modelo: identidades remitentes, folders/labels, attachments, inbound routes, provider connections, sync cursors, suppressions, quarantines, audit events, key versions | NOT_IMPLEMENTED | `quarantined` es solo un estado por DMARC |
