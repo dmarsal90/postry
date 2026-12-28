@@ -50,6 +50,10 @@ jobs:
         run: npm run licenses:check
       - name: Run tests
         run: npm test
+      - name: Unpack the baseline source for the V2 upgrade test
+        run: |
+          git fetch --depth=1 origin 334964d54c127eae773303a9f1f87dc9466a26f5
+          git archive --prefix=base/ 334964d54c127eae773303a9f1f87dc9466a26f5 src | tar x
       - name: Run regression tests
         run: node --test --test-concurrency=1 'audit/tests/*.audit.mjs' 'audit/v2/tests/*.audit.mjs' 'audit/v3/tests/*.audit.mjs' 'audit/v5/tests/*.audit.mjs' 'audit/v6/tests/*.audit.mjs'
       - name: Check dependency advisories
