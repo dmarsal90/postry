@@ -1,4 +1,4 @@
-tarball sha256 9f2cfbf1d81c10386fc09290a64b06b5fbfb4d5f7d3cb454eafa113f70bcb3b8
+tarball sha256 e9761c15b2c1562c65ba5925813fa40df7ff792f48dc6e1baf69b759dffdf118
 v22.24.0
 ok - every export resolves from the installed package
 ok - README quickstart, verbatim

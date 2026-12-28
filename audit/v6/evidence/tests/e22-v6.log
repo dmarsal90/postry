@@ -1,0 +1,96 @@
+TAP version 13
+# Subtest: src/*.js is up to date with src/*.ts
+ok 1 - src/*.js is up to date with src/*.ts
+  ---
+  duration_ms: 4309.426092
+  type: 'test'
+  ...
+# (node:28) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: sqlite: a pe1 look-alike stored by an earlier version does not break reads after upgrade
+ok 2 - sqlite: a pe1 look-alike stored by an earlier version does not break reads after upgrade
+  ---
+  duration_ms: 41.17663
+  type: 'test'
+  ...
+# Subtest: postgres: a pe1 look-alike stored by an earlier version does not break reads after upgrade
+ok 3 - postgres: a pe1 look-alike stored by an earlier version does not break reads after upgrade
+  ---
+  duration_ms: 339.528411
+  type: 'test'
+  ...
+# Subtest: sqlite: a pe2 look-alike stored by an earlier version does not break reads after upgrade
+ok 4 - sqlite: a pe2 look-alike stored by an earlier version does not break reads after upgrade
+  ---
+  duration_ms: 30.607749
+  type: 'test'
+  ...
+# Subtest: postgres: a pe2 look-alike stored by an earlier version does not break reads after upgrade
+ok 5 - postgres: a pe2 look-alike stored by an earlier version does not break reads after upgrade
+  ---
+  duration_ms: 329.9188
+  type: 'test'
+  ...
+# Subtest: sqlite: the upgrade leaves genuinely sealed rows untouched
+ok 6 - sqlite: the upgrade leaves genuinely sealed rows untouched
+  ---
+  duration_ms: 30.596224
+  type: 'test'
+  ...
+# Subtest: postgres: the upgrade leaves genuinely sealed rows untouched
+ok 7 - postgres: the upgrade leaves genuinely sealed rows untouched
+  ---
+  duration_ms: 183.557651
+  type: 'test'
+  ...
+# Subtest: sqlite: one unmarked look-alike does not stop an operator from turning encryption on
+ok 8 - sqlite: one unmarked look-alike does not stop an operator from turning encryption on
+  ---
+  duration_ms: 21.091104
+  type: 'test'
+  ...
+# Subtest: postgres: one unmarked look-alike does not stop an operator from turning encryption on
+ok 9 - postgres: one unmarked look-alike does not stop an operator from turning encryption on
+  ---
+  duration_ms: 182.605085
+  type: 'test'
+  ...
+# Subtest: sqlite: text that begins with the literal marker round-trips, before and after encryption is enabled
+ok 10 - sqlite: text that begins with the literal marker round-trips, before and after encryption is enabled
+  ---
+  duration_ms: 25.253602
+  type: 'test'
+  ...
+# Subtest: postgres: text that begins with the literal marker round-trips, before and after encryption is enabled
+ok 11 - postgres: text that begins with the literal marker round-trips, before and after encryption is enabled
+  ---
+  duration_ms: 154.513135
+  type: 'test'
+  ...
+# Subtest: sqlite: the SDK pages through HTTP with before and beforeId without skipping ties
+ok 12 - sqlite: the SDK pages through HTTP with before and beforeId without skipping ties
+  ---
+  duration_ms: 57.687835
+  type: 'test'
+  ...
+# Subtest: postgres: the SDK pages through HTTP with before and beforeId without skipping ties
+ok 13 - postgres: the SDK pages through HTTP with before and beforeId without skipping ties
+  ---
+  duration_ms: 140.685918
+  type: 'test'
+  ...
+# Subtest: an authenticated relay accepts mail over STARTTLS and rejects a wrong password
+ok 14 - an authenticated relay accepts mail over STARTTLS and rejects a wrong password
+  ---
+  duration_ms: 413.456935
+  type: 'test'
+  ...
+1..14
+# tests 14
+# suites 0
+# pass 14
+# fail 0
+# cancelled 0
+# skipped 0
+# todo 0
+# duration_ms 6717.019782

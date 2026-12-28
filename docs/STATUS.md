@@ -8,7 +8,9 @@ Actualizado: 2026-12-27
 
 ## V6 en curso (rama `feat/postry-product-completion-v6`)
 
-Plan aprobado: [`audit/v6/PLAN.md`](../audit/v6/PLAN.md). Fase A cerrada (V6-001). Fase B empezada: `access`, `domain-verification`, `dsn`, `mime`, `rules`, `vault`, `webhook`, `smtp-transport`, `delivery`, `domain-auth`, `dkim`, `inbound-smtp`, `http-api`, los dos esquemas, `postgres-queue`, `postgres-store` e `index` en TypeScript estricto (pendientes: `client`, `domain-diagnostics`, `provider-adapters`, `s3-object-store`; las filas de base de datos son `any`). Fases C–G sin empezar.
+Plan aprobado: [`audit/v6/PLAN.md`](../audit/v6/PLAN.md). Fase A cerrada (V6-001). Fase B empezada: `access`, `domain-verification`, `dsn`, `mime`, `rules`, `vault`, `webhook`, `smtp-transport`, `delivery`, `domain-auth`, `dkim`, `inbound-smtp`, `http-api`, los dos esquemas, `postgres-queue`, `postgres-store` e `index` en TypeScript estricto (pendientes: `client`, `domain-diagnostics`, `provider-adapters`, `s3-object-store`; las filas de base de datos son `any`). Las dos fachadas están separadas por responsabilidad en `src/sqlite/` y `src/postgres/` (ADR 0003); no hay capa de aplicación común porque una API es síncrona y la otra asíncrona.
+
+Tras la separación: suites con los mismos resultados en Node 22 y 24, instalación limpia correcta con tipos de consumidor, 51 mutaciones detectadas y 1 superviviente equivalente (`audit/v6/evidence/mutate-generated.mjs`). Fases C–G sin empezar.
 
 Gate en este punto (Node 22 y 24 con PostgreSQL 17.12): producto 43/0, V1 34/3, V2 49/2, V3 163/0, V5 49/0, V6 14/0; `npm run check` correcto; instalación limpia del tarball correcta. Los 5 fallos son los históricos.
 

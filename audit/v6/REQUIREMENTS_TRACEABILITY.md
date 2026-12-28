@@ -45,7 +45,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | ID | Requisito | Estado | Evidencia o hueco |
 |---|---|---|---|
 | A01 | Hexagonal/DDD: dominio independiente | PARTIAL | rules/access puros; fachadas mezclan aplicación y SQL |
-| A02 | TypeScript estricto | PARTIAL | todo `src/` en strict salvo `client`, `domain-diagnostics`, `provider-adapters` y `s3-object-store`; filas de base de datos aún `any` |
+| A02 | TypeScript estricto | PARTIAL | todo `src/` en strict salvo `client`, `domain-diagnostics`, `provider-adapters` y `s3-object-store`; filas de base de datos aún `any`; fachadas separadas (ADR 0003) |
 | A03 | Repositorios/puertos para ambos motores | PARTIAL | solo puerto MailStore de grano grueso |
 | A04 | Contratos MailTransport, MailReceiver, MailboxSync, *Repository, JobQueue, BlobStorage, SecretStore, AuditSink | NOT_IMPLEMENTED | - |
 | A05 | Framework HTTP (Hono) y esquemas (Zod) o equivalente | PARTIAL | node:http y validación manual |

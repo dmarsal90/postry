@@ -13,7 +13,7 @@ test('src/*.js is up to date with src/*.ts', (t) => {
   const out = mkdtempSync(join(tmpdir(), 'postry-build-'));
   t.after(() => rmSync(out, { recursive: true, force: true }));
   execFileSync(process.execPath, [join(root, 'node_modules/typescript/bin/tsc'), '-p', 'tsconfig.build.json', '--outDir', out, '--rootDir', 'src'], { cwd: root });
-  const sources = readdirSync(join(root, 'src')).filter((name) => name.endsWith('.ts') && !name.endsWith('.d.ts'));
+  const sources = readdirSync(join(root, 'src'), { recursive: true }).filter((name) => name.endsWith('.ts') && !name.endsWith('.d.ts'));
   assert.ok(sources.length >= 7);
   for (const name of sources) {
     const built = name.replace(/\.ts$/, '.js');
