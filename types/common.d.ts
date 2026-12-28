@@ -78,18 +78,22 @@ export interface ClaimOptions { workerId?: string; leaseMs?: number }
 export interface DispatchOptions { limit?: number; nowMs?: number }
 export interface RevalidateOptions { resolver?: TxtResolver; now?: Date; limit?: number }
 
-// Port implemented by both storage backends. SQLite answers synchronously where no I/O is pending.
-export interface MailStore {
+// Ports implemented by both storage backends, one per responsibility. SQLite answers synchronously where no I/O is pending.
+export interface AccountStore {
   createTenant(input: { id?: string; name: string }): Awaitable<{ id: string; name: string }>;
   createProject(input: { tenantId: string; id?: string; name: string }): Awaitable<{ id: string; tenantId: string; name: string }>;
   createApiKey(input: CreateApiKeyInput): Awaitable<ApiKey>;
   rotateApiKey(input: ApiKeyOwner & { keyId: string }): Awaitable<ApiKey>;
   revokeApiKey(input: ApiKeyOwner & { keyId: string }): Awaitable<boolean>;
+}
+export interface DomainStore {
   createDomain(input: Keyed & { domain: string }): Awaitable<{ domain: string; verified: boolean; verificationRecord?: { name: string; value: string } }>;
   verifyDomain(input: Keyed & { domain: string; resolver?: TxtResolver }): Awaitable<{ domain: string; verified: boolean }>;
   revalidateDomains(options?: RevalidateOptions): Awaitable<{ checked: number; revoked: number }>;
   listDomains(input: Keyed): Awaitable<Array<{ domain: string; verified: boolean }>>;
   deleteDomain(input: Keyed & { domain: string }): Awaitable<{ deleted: boolean }>;
+}
+export interface MailboxStore {
   createMailbox(input: Keyed & { address: string }): Awaitable<Mailbox>;
   listMailboxes(input: Paging): Awaitable<Mailbox[]>;
   deleteMailbox(input: ById): Awaitable<{ deleted: boolean }>;
@@ -97,6 +101,8 @@ export interface MailStore {
   deleteAlias(input: ById): Awaitable<{ deleted: boolean }>;
   listMailboxMessages(input: MailboxPaging): Awaitable<InboundMessage[]>;
   listThreads(input: Keyed & { mailboxId: string; limit?: number }): Awaitable<Thread[]>;
+}
+export interface ContentStore {
   saveDraft(input: DraftInput): Awaitable<Draft>;
   getDraft(input: ById): Awaitable<Draft>;
   listDrafts(input: Paging): Awaitable<Draft[]>;
@@ -105,18 +111,27 @@ export interface MailStore {
   saveTemplate(input: TemplateInput): Awaitable<Template>;
   renderTemplate(input: RenderInput): Awaitable<{ subject: string; text: string; html: string }>;
   deleteTemplate(input: Keyed & { name: string }): Awaitable<{ deleted: boolean }>;
+}
+export interface MessageStore {
   send(input: SendInput): Awaitable<SendResult>;
   getMessage(input: ById): Awaitable<Message>;
   listMessages(input: Paging): Awaitable<Message[]>;
   resolveDelivery(input: ResolveInput): Awaitable<{ id: string; status: string }>;
-  listEvents(input: Paging): Awaitable<Array<{ id: string; type: string }>>;
   queueStats(input: Keyed): Awaitable<Record<string, number>>;
+}
+export interface EventStore {
+  listEvents(input: Paging): Awaitable<Array<{ id: string; type: string }>>;
+  dispatchEvents(options?: DispatchOptions): Promise<number>;
+}
+export interface MaintenanceStore {
   purge(input: Keyed & { before: string }): Awaitable<{ messages: number; inbound: number; events: number }>;
   reencrypt(): Awaitable<{ rows: number }>;
-  dispatchEvents(options?: DispatchOptions): Promise<number>;
+}
+export interface StoreRuntime {
   deliverNext(options?: ClaimOptions): Promise<unknown>;
   listen(options?: ListenOptions): Promise<Listener>;
   listenSmtp(options?: SmtpListenOptions): Promise<Listener>;
   startWorker(options?: WorkerOptions): Worker;
   close(): Promise<void>;
 }
+export interface MailStore extends AccountStore, DomainStore, MailboxStore, ContentStore, MessageStore, EventStore, MaintenanceStore, StoreRuntime {}
