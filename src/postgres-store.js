@@ -19,6 +19,9 @@ import * as eventsOps from './postgres/events.js';
 import * as suppressionsOps from './postgres/suppressions.js';
 import * as templatesOps from './postgres/templates.js';
 import * as attachmentsOps from './postgres/attachments.js';
+import * as connectionOps from './connections.js';
+import { connectionRepository } from './postgres/connections.js';
+import { validateOAuthClients } from './oauth.js';
 import * as messagesOps from './postgres/messages.js';
 import * as deliveryOps from './postgres/delivery.js';
 export class PostgresStore {
@@ -39,8 +42,10 @@ export class PostgresStore {
     revalidatedAt;
     webhook;
     blobs;
+    oauthClients;
+    providerFetch;
     constructor(options = {}) {
-        assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore'], 'PostgresStore');
+        assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore', 'oauth', 'providerFetch'], 'PostgresStore');
         const { connectionString, pool, maxPendingJobs = 1000, maxAttempts = DEFAULT_MAX_ATTEMPTS, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = DEFAULT_RETRY_WINDOW_MS, limits, encryption, webhook = null } = options;
         if (!pool && (typeof connectionString !== 'string' || !connectionString))
             throw new TypeError('connectionString or pool is required');
@@ -66,6 +71,8 @@ export class PostgresStore {
         this.limits = normalizeLimits(limits);
         this.vault = createVault(encryption);
         this.blobs = options.attachmentStore ?? null;
+        this.oauthClients = validateOAuthClients(options.oauth);
+        this.providerFetch = options.providerFetch ?? fetch;
         this.revalidatedAt = 0;
         this.webhook = validateWebhook(webhook);
     }
@@ -112,6 +119,11 @@ export class PostgresStore {
     addSuppression(...args) { return suppressionsOps.addSuppression(this, ...args); }
     listSuppressions(...args) { return suppressionsOps.listSuppressions(this, ...args); }
     removeSuppression(...args) { return suppressionsOps.removeSuppression(this, ...args); }
+    startConnection(input) { return connectionOps.startConnection(environment(this), input); }
+    completeConnection(input) { return connectionOps.completeConnection(environment(this), input); }
+    listConnections(input) { return connectionOps.listConnections(environment(this), input); }
+    verifyConnection(input) { return connectionOps.verifyConnection(environment(this), input); }
+    removeConnection(input) { return connectionOps.removeConnection(environment(this), input); }
     listAttachments(...args) { return attachmentsOps.listAttachments(this, ...args); }
     getAttachment(...args) { return attachmentsOps.getAttachment(this, ...args); }
     cancel(...args) { return messagesOps.cancel(this, ...args); }
@@ -134,4 +146,7 @@ export class PostgresStore {
         if (this.ownsPool)
             await this.pool.end();
     }
+}
+function environment(store) {
+    return { repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch } };
 }

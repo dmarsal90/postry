@@ -18,6 +18,8 @@ Fase C: `MailStore` dividido en puertos; `cc`/`bcc`/`replyTo`/cabeceras, envío 
 
 Cierre de la fase B: todo `src/` en TypeScript estricto, configuración `mode`/`database`/`queue`/`storage` validada y ADR 0004. Gate: `npm run check` (0 errores, 126 avisos), `npm test`, `npm run pack:check`; Node 22 y 24 con PostgreSQL 17.12: producto 43/43, V1 34/37, V2 49/51 (5 fallos históricos), V3 163/163, V5 49/49 (Node 22 y 24), V6 52/52; instalación limpia y tipos de consumidor en Node 22; mutaciones: 51 detectadas, 1 superviviente conocida. Siguen pendientes de A01–A04: filas de base de datos como `any` y contratos de proveedores, secretos y auditoría, que llegan con las fases D–F.
 
+Fase D, entrega 1 (autorización de cuentas Google y Microsoft con OAuth2 + PKCE; esquema PostgreSQL 10). Gate: `npm run check` (0 errores, 132 avisos), `npm test`, `npm run pack:check`; Node 22 y 24 con PostgreSQL 17.12: producto 43/43, V1 34/37, V2 49/51 (5 fallos históricos), V3 163/163, V5 49/49, V6 68/68; instalación limpia y tipos de consumidor en Node 22; mutaciones: 51 detectadas, 1 superviviente conocida. Probado solo contra un proveedor simulado; sin envío ni sincronización.
+
 Gate en este punto (Node 22 y 24 con PostgreSQL 17.12): producto 43/0, V1 34/3, V2 49/2, V3 163/0, V5 49/0, V6 14/0; `npm run check` correcto; instalación limpia del tarball correcta. Los 5 fallos son los históricos.
 
 Mutaciones tras convertir el transporte: 47 de V5 detectadas, 1 superviviente equivalente (`smtp-uncertain-to-next-mx`); las 4 que ya no encajan con el JavaScript generado se repiten en `audit/v6/evidence/mutate-generated.mjs`, todas detectadas.

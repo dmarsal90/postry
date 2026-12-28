@@ -159,6 +159,26 @@ export class PostryClient {
     return this.#request(`/api/v1/templates/${encodeURIComponent(name)}/versions`);
   }
 
+  startConnection(provider: 'google' | 'microsoft', redirectUri: string) {
+    return this.#request('/api/v1/connections', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider, redirectUri }) });
+  }
+
+  completeConnection(state: string, code: string) {
+    return this.#request('/api/v1/connections/complete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ state, code }) });
+  }
+
+  listConnections() {
+    return this.#request('/api/v1/connections');
+  }
+
+  verifyConnection(id: string) {
+    return this.#request(`/api/v1/connections/${encodeURIComponent(id)}/verify`, { method: 'POST' });
+  }
+
+  removeConnection(id: string) {
+    return this.#delete('connections', id);
+  }
+
   listAttachments(id: string) {
     return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/attachments`);
   }

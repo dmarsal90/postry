@@ -67,6 +67,24 @@ Todo es opcional y esos son los valores por defecto. Un nombre desconocido, un d
 
 Precedencia: en la API solo cuentan las opciones del código, no se leen variables de entorno. La CLI usa sus flags y, con `--backend postgres`, `POSTRY_DATABASE_URL`. Las variables están listadas en `.env.example`.
 
+## Cuentas de proveedor (OAuth2)
+
+Primera parte del modo conectado: autorizar una cuenta de Google o Microsoft. **Todavía no se envía ni se lee correo con ella**, y solo se ha probado contra un proveedor simulado.
+
+Necesitas tu propia app OAuth y cifrado activado (los tokens nunca se guardan en claro):
+
+```js
+await Postry.create({ encryption, oauth: { google: { clientId, clientSecret }, microsoft: { clientId, clientSecret, tenant: 'common' } } });
+```
+
+1. `startConnection({ apiKey, provider, redirectUri })` devuelve `authorizationUrl`. La `redirectUri` es de tu aplicación (https, o http en loopback) y debe estar registrada en el proveedor. Postry no abre ningún callback.
+2. Tu aplicación recibe `code` y `state` y llama a `completeConnection({ apiKey, state, code })`. Cada autorización sirve una vez y caduca a los 10 minutos.
+3. `listConnections`, `verifyConnection({ id })` (renueva el token si hace falta) y `removeConnection({ id })`.
+
+Permisos pedidos: Google `gmail.send` y `gmail.metadata`; Microsoft `offline_access`, `User.Read` y `Mail.Send`. Si el proveedor rechaza el refresh token la conexión pasa a `revoked` y hay que autorizar de nuevo; un fallo temporal no la cambia. Al borrar, Google revoca el permiso completo de la app para esa cuenta (también para otros proyectos tuyos que la usen) y responde `revoked: true`; Microsoft no ofrece revocar un token, así que solo se borra en Postry y el permiso se retira desde la cuenta.
+
+HTTP: `GET`/`POST /api/v1/connections`, `POST /api/v1/connections/complete`, `POST /api/v1/connections/{id}/verify`, `DELETE /api/v1/connections/{id}`. Iniciar, completar, comprobar y borrar exigen `manage`.
+
 ## Claves, permisos y límites
 
 - Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.

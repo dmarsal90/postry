@@ -123,6 +123,21 @@ export class PostryClient {
     listTemplateVersions(name) {
         return this.#request(`/api/v1/templates/${encodeURIComponent(name)}/versions`);
     }
+    startConnection(provider, redirectUri) {
+        return this.#request('/api/v1/connections', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider, redirectUri }) });
+    }
+    completeConnection(state, code) {
+        return this.#request('/api/v1/connections/complete', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ state, code }) });
+    }
+    listConnections() {
+        return this.#request('/api/v1/connections');
+    }
+    verifyConnection(id) {
+        return this.#request(`/api/v1/connections/${encodeURIComponent(id)}/verify`, { method: 'POST' });
+    }
+    removeConnection(id) {
+        return this.#delete('connections', id);
+    }
     listAttachments(id) {
         return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/attachments`);
     }

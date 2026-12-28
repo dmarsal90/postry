@@ -126,6 +126,64 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: No existe }
         '410': { description: El fichero falta o no coincide con su checksum }
+  /api/v1/connections:
+    get:
+      summary: Lista las cuentas de proveedor conectadas
+      responses:
+        '200': { description: Conexiones sin secretos }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      summary: Inicia la autorización OAuth2 con PKCE (scope manage)
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [provider, redirectUri]
+              properties:
+                provider: { type: string, enum: [google, microsoft] }
+                redirectUri: { type: string, format: uri }
+      responses:
+        '201': { description: id, authorizationUrl y expiresAt }
+        '400': { description: Proveedor sin configurar, sin cifrado o redirectUri inválida }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/connections/complete:
+    post:
+      summary: Entrega el code y el state recibidos en tu redirectUri
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [state, code]
+              properties: { state: { type: string }, code: { type: string } }
+      responses:
+        '200': { description: Conexión activa }
+        '400': { description: Faltan datos o permisos }
+        '404': { description: Autorización desconocida, usada o caducada }
+        '502': { description: El proveedor rechazó o no respondió }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/connections/{connectionId}/verify:
+    post:
+      summary: Comprueba la conexión y renueva el token si hace falta
+      parameters:
+        - { name: connectionId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Conexión activa }
+        '404': { description: No existe en el proyecto }
+        '409': { description: Hay que autorizar de nuevo }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/connections/{connectionId}:
+    delete:
+      summary: Desconecta y, en Google, revoca el token
+      parameters:
+        - { name: connectionId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: deleted y revoked }
+        '404': { description: No existe en el proyecto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/messages:
     get:
       summary: Lista mensajes salientes del proyecto autenticado

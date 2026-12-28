@@ -166,4 +166,17 @@ export interface AttachmentStore {
   listAttachments(input: ById): Promise<AttachmentInfo[]>;
   getAttachment(input: ById & { index: number }): Promise<AttachmentContent>;
 }
-export interface MailStore extends AttachmentStore, SuppressionStore, AccountStore, DomainStore, MailboxStore, ContentStore, MessageStore, EventStore, MaintenanceStore, StoreRuntime {}
+export type ProviderName = 'google' | 'microsoft';
+// Your own OAuth app registrations; `tenant` applies to Microsoft only.
+export type OAuthClients = Partial<Record<ProviderName, { clientId: string; clientSecret?: string; tenant?: string }>>;
+export interface Connection { id: string; provider: ProviderName; account: string | null; status: string; scopes: string[]; createdAt: string }
+export interface StartConnectionInput extends Keyed { provider: ProviderName; redirectUri: string }
+export interface CompleteConnectionInput extends Keyed { state: string; code: string }
+export interface ConnectionStore {
+  startConnection(input: StartConnectionInput): Promise<{ id: string; authorizationUrl: string; expiresAt: string }>;
+  completeConnection(input: CompleteConnectionInput): Promise<Connection>;
+  listConnections(input: Keyed): Promise<Connection[]>;
+  verifyConnection(input: ById): Promise<Connection>;
+  removeConnection(input: ById): Promise<{ deleted: boolean; revoked: boolean }>;
+}
+export interface MailStore extends ConnectionStore, AttachmentStore, SuppressionStore, AccountStore, DomainStore, MailboxStore, ContentStore, MessageStore, EventStore, MaintenanceStore, StoreRuntime {}
