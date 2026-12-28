@@ -20,7 +20,7 @@ M09|Cliente de buzón con token de usuario separado|N|solo API keys de proyecto
 M10|Dashboard opcional|P|buzones y cola de solo lectura
 M11|Modo local/sandbox|V|suite y clean-install
 M12|Modo native (MX directo y recepción pública)|P|existe vía `smtpTransport`/`allowPublicSmtp`; sin `mode`; sin infraestructura real
-M13|Modo connected (Gmail, Graph, SMTP/IMAP)|N|`Postry.create` rechaza otro modo
+M13|Modo connected (Gmail, Graph, SMTP/IMAP)|P|autorización de cuentas Google y Microsoft; sin envío ni recepción
 M14|SMTP saliente por relé externo autenticado|V|v6 verification.audit
 M15|Modo hybrid con políticas de enrutamiento|N|transporte único por proceso
 M16|Configuración `mode/database/queue/storage` con esquema validado|P|esquema validado (`config.audit.mjs`); solo modo local y drivers sqlite/local; PostgreSQL por `PostgresStore`
@@ -80,7 +80,7 @@ P01|Gmail API con OAuth2/PKCE, historyId, watch|N|-
 P02|Microsoft Graph: sendMail, delta, subscriptions|N|-
 P03|SMTP genérico con TLS verificado y credenciales|P|relé global del proceso; no por tenant ni con XOAUTH2
 P04|IMAP cliente|N|-
-P05|Tokens cifrados, refresh y revocación|N|-
+P05|Tokens cifrados, refresh y revocación|U|OAuth2 con PKCE, tokens cifrados, refresh y revocación (`connections.audit.mjs`, simulador); sin cuentas reales
 P06|Dedupe, sync incremental, 401/403/429/Retry-After|N|-
 P07|Contrato de forma de adaptadores|V|suite producto (solo nombres de métodos)
 ''')

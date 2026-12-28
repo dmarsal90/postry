@@ -7,9 +7,9 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | Estado | Requisitos |
 |---|---|
 | IMPLEMENTED_VERIFIED | 44 |
-| IMPLEMENTED_NOT_VERIFIED | 2 |
-| PARTIAL | 33 |
-| NOT_IMPLEMENTED | 31 |
+| IMPLEMENTED_NOT_VERIFIED | 3 |
+| PARTIAL | 34 |
+| NOT_IMPLEMENTED | 29 |
 | Total | 110 |
 
 ## §3 Modos y distribución
@@ -28,7 +28,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | M10 | Dashboard opcional | PARTIAL | buzones y cola de solo lectura |
 | M11 | Modo local/sandbox | IMPLEMENTED_VERIFIED | suite y clean-install |
 | M12 | Modo native (MX directo y recepción pública) | PARTIAL | existe vía `smtpTransport`/`allowPublicSmtp`; sin `mode`; sin infraestructura real |
-| M13 | Modo connected (Gmail, Graph, SMTP/IMAP) | NOT_IMPLEMENTED | `Postry.create` rechaza otro modo |
+| M13 | Modo connected (Gmail, Graph, SMTP/IMAP) | PARTIAL | autorización de cuentas Google y Microsoft; sin envío ni recepción |
 | M14 | SMTP saliente por relé externo autenticado | IMPLEMENTED_VERIFIED | v6 verification.audit |
 | M15 | Modo hybrid con políticas de enrutamiento | NOT_IMPLEMENTED | transporte único por proceso |
 | M16 | Configuración `mode/database/queue/storage` con esquema validado | PARTIAL | esquema validado (`config.audit.mjs`); solo modo local y drivers sqlite/local; PostgreSQL por `PostgresStore` |
@@ -97,7 +97,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | P02 | Microsoft Graph: sendMail, delta, subscriptions | NOT_IMPLEMENTED | - |
 | P03 | SMTP genérico con TLS verificado y credenciales | PARTIAL | relé global del proceso; no por tenant ni con XOAUTH2 |
 | P04 | IMAP cliente | NOT_IMPLEMENTED | - |
-| P05 | Tokens cifrados, refresh y revocación | NOT_IMPLEMENTED | - |
+| P05 | Tokens cifrados, refresh y revocación | IMPLEMENTED_NOT_VERIFIED | OAuth2 con PKCE, tokens cifrados, refresh y revocación (`connections.audit.mjs`, simulador); sin cuentas reales |
 | P06 | Dedupe, sync incremental, 401/403/429/Retry-After | NOT_IMPLEMENTED | - |
 | P07 | Contrato de forma de adaptadores | IMPLEMENTED_VERIFIED | suite producto (solo nombres de métodos) |
 
