@@ -12,6 +12,8 @@ Plan aprobado: [`audit/v6/PLAN.md`](../audit/v6/PLAN.md). Fase A cerrada (V6-001
 
 Tras la separación: suites con los mismos resultados en Node 22 y 24, instalación limpia correcta con tipos de consumidor, 51 mutaciones detectadas y 1 superviviente equivalente (`audit/v6/evidence/mutate-generated.mjs`). Fases C–G sin empezar.
 
+Revisión SOLID y de paridad ([`audit/v6/ARCHITECTURE_REPORT.md`](../audit/v6/ARCHITECTURE_REPORT.md)): corregidas las diferencias de permisos, errores y campos entre backends, el encolado duplicado, el ciclo de importación y las opciones desconocidas ignoradas. `npm run check`, `npm test` y `npm run pack:check` correctos; en Node 22 y 24 con PostgreSQL 17.12: producto 43/43, V1 34/37, V2 49/51, V3 163/163, V5 49/49, V6 20/20 (los 5 fallos son históricos); 51 mutaciones detectadas y 1 superviviente equivalente. La instalación limpia no se repitió tras estos cambios.
+
 Gate en este punto (Node 22 y 24 con PostgreSQL 17.12): producto 43/0, V1 34/3, V2 49/2, V3 163/0, V5 49/0, V6 14/0; `npm run check` correcto; instalación limpia del tarball correcta. Los 5 fallos son los históricos.
 
 Mutaciones tras convertir el transporte: 47 de V5 detectadas, 1 superviviente equivalente (`smtp-uncertain-to-next-mx`); las 4 que ya no encajan con el JavaScript generado se repiten en `audit/v6/evidence/mutate-generated.mjs`, todas detectadas.

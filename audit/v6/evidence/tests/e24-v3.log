@@ -2,989 +2,989 @@ TAP version 13
 # Subtest: sqlite: an expiry given with a timezone offset or another format is honoured
 ok 1 - sqlite: an expiry given with a timezone offset or another format is honoured
   ---
-  duration_ms: 27.908193
+  duration_ms: 29.812653
   type: 'test'
   ...
 # Subtest: sqlite: scopes restrict what a key can do
 ok 2 - sqlite: scopes restrict what a key can do
   ---
-  duration_ms: 22.131796
+  duration_ms: 22.466465
   type: 'test'
   ...
 # Subtest: sqlite: rotating a key keeps its scopes and retires the old secret
 ok 3 - sqlite: rotating a key keeps its scopes and retires the old secret
   ---
-  duration_ms: 14.021266
+  duration_ms: 13.432339
   type: 'test'
   ...
 # Subtest: sqlite: resource limits stop unbounded growth
 ok 4 - sqlite: resource limits stop unbounded growth
   ---
-  duration_ms: 16.298034
+  duration_ms: 15.812997
   type: 'test'
   ...
 # Subtest: sqlite: deleting frees the address and stays inside the project
 ok 5 - sqlite: deleting frees the address and stays inside the project
   ---
-  duration_ms: 15.460044
+  duration_ms: 14.866324
   type: 'test'
   ...
 # Subtest: sqlite: purge removes finished mail older than the cutoff and nothing else
 ok 6 - sqlite: purge removes finished mail older than the cutoff and nothing else
   ---
-  duration_ms: 19.242725
+  duration_ms: 18.892257
   type: 'test'
   ...
 # Subtest: sqlite: listings can be paged backwards in time
 ok 7 - sqlite: listings can be paged backwards in time
   ---
-  duration_ms: 31.767569
+  duration_ms: 31.780398
   type: 'test'
   ...
 # Subtest: sqlite: bodies are encrypted at rest, readable through the API and re-keyed on rotation
 ok 8 - sqlite: bodies are encrypted at rest, readable through the API and re-keyed on rotation
   ---
-  duration_ms: 20.66957
+  duration_ms: 20.421308
   type: 'test'
   ...
 # Subtest: postgres: an expiry given with a timezone offset or another format is honoured
 ok 9 - postgres: an expiry given with a timezone offset or another format is honoured
   ---
-  duration_ms: 229.783558
+  duration_ms: 220.883928
   type: 'test'
   ...
 # Subtest: postgres: scopes restrict what a key can do
 ok 10 - postgres: scopes restrict what a key can do
   ---
-  duration_ms: 118.771044
+  duration_ms: 104.683978
   type: 'test'
   ...
 # Subtest: postgres: rotating a key keeps its scopes and retires the old secret
 ok 11 - postgres: rotating a key keeps its scopes and retires the old secret
   ---
-  duration_ms: 104.784252
+  duration_ms: 100.228537
   type: 'test'
   ...
 # Subtest: postgres: resource limits stop unbounded growth
 ok 12 - postgres: resource limits stop unbounded growth
   ---
-  duration_ms: 120.803257
+  duration_ms: 111.524718
   type: 'test'
   ...
 # Subtest: postgres: deleting frees the address and stays inside the project
 ok 13 - postgres: deleting frees the address and stays inside the project
   ---
-  duration_ms: 123.581479
+  duration_ms: 110.94841
   type: 'test'
   ...
 # Subtest: postgres: purge removes finished mail older than the cutoff and nothing else
 ok 14 - postgres: purge removes finished mail older than the cutoff and nothing else
   ---
-  duration_ms: 119.663672
+  duration_ms: 116.385963
   type: 'test'
   ...
 # Subtest: postgres: listings can be paged backwards in time
 ok 15 - postgres: listings can be paged backwards in time
   ---
-  duration_ms: 128.077605
+  duration_ms: 113.673667
   type: 'test'
   ...
 # Subtest: postgres: bodies are encrypted at rest, readable through the API and re-keyed on rotation
 ok 16 - postgres: bodies are encrypted at rest, readable through the API and re-keyed on rotation
   ---
-  duration_ms: 115.418567
+  duration_ms: 125.895289
   type: 'test'
   ...
 # Subtest: encrypted bodies reach the peer in clear and inbound mail is sealed
 ok 17 - encrypted bodies reach the peer in clear and inbound mail is sealed
   ---
-  duration_ms: 194.268307
+  duration_ms: 203.165713
   type: 'test'
   ...
 # Subtest: .test addresses skip DNS only while nothing can leave the machine
 ok 18 - .test addresses skip DNS only while nothing can leave the machine
   ---
-  duration_ms: 11.129113
+  duration_ms: 13.740303
   type: 'test'
   ...
 # Subtest: a foreign address answers the same whether or not it exists
 ok 19 - a foreign address answers the same whether or not it exists
   ---
-  duration_ms: 11.481533
+  duration_ms: 12.04927
   type: 'test'
   ...
 # Subtest: one source cannot hold more than its share of SMTP connections
 ok 20 - one source cannot hold more than its share of SMTP connections
   ---
-  duration_ms: 1116.636853
+  duration_ms: 1117.465857
   type: 'test'
   ...
 # Subtest: a full project stops accepting inbound mail
 ok 21 - a full project stops accepting inbound mail
   ---
-  duration_ms: 310.404217
+  duration_ms: 307.321185
   type: 'test'
   ...
 # Subtest: the API authenticates before reading a body and never reports internal errors as 400
 ok 22 - the API authenticates before reading a body and never reports internal errors as 400
   ---
-  duration_ms: 59.740472
+  duration_ms: 65.034361
   type: 'test'
   ...
 # Subtest: an existing data directory keeps its permissions and a backup is never world readable
 ok 23 - an existing data directory keeps its permissions and a backup is never world readable
   ---
-  duration_ms: 24.619491
+  duration_ms: 33.652215
   type: 'test'
   ...
 # Subtest: a domain whose TXT record disappears is eventually unverified
 ok 24 - a domain whose TXT record disappears is eventually unverified
   ---
-  duration_ms: 14.256526
+  duration_ms: 19.999797
   type: 'test'
   ...
 # Subtest: sqlite: a captured message appears in the recipient mailbox, by address or alias, once
 ok 25 - sqlite: a captured message appears in the recipient mailbox, by address or alias, once
   ---
-  duration_ms: 39.398792
+  duration_ms: 36.213243
   type: 'test'
   ...
 # Subtest: postgres: a captured message appears in the recipient mailbox
 ok 26 - postgres: a captured message appears in the recipient mailbox
   ---
-  duration_ms: 145.480684
+  duration_ms: 148.773597
   type: 'test'
   ...
 # Subtest: oversigned absent headers (V1 POSTRY-013): a conformant signature passes here and in mailauth
 ok 27 - oversigned absent headers (V1 POSTRY-013): a conformant signature passes here and in mailauth
   ---
-  duration_ms: 31.054018
+  duration_ms: 29.677232
   type: 'test'
   ...
 # Subtest: oversigned absent headers (V1 POSTRY-013): the trailing-CRLF fixture fails here as it does in mailauth
 ok 28 - oversigned absent headers (V1 POSTRY-013): the trailing-CRLF fixture fails here as it does in mailauth
   ---
-  duration_ms: 4.71149
+  duration_ms: 4.635892
   type: 'test'
   ...
 # Subtest: 8-bit non-UTF-8 body (V1 POSTRY-014): a conformant signature passes here and in mailauth
 ok 29 - 8-bit non-UTF-8 body (V1 POSTRY-014): a conformant signature passes here and in mailauth
   ---
-  duration_ms: 4.04816
+  duration_ms: 3.763817
   type: 'test'
   ...
 # Subtest: 8-bit non-UTF-8 body (V1 POSTRY-014): the trailing-CRLF fixture fails here as it does in mailauth
 ok 30 - 8-bit non-UTF-8 body (V1 POSTRY-014): the trailing-CRLF fixture fails here as it does in mailauth
   ---
-  duration_ms: 2.895411
+  duration_ms: 2.775694
   type: 'test'
   ...
 # Subtest: whitespace around h= colons (V2-005): a conformant signature passes here and in mailauth
 ok 31 - whitespace around h= colons (V2-005): a conformant signature passes here and in mailauth
   ---
-  duration_ms: 3.61485
+  duration_ms: 3.14765
   type: 'test'
   ...
 # Subtest: whitespace around h= colons (V2-005): the trailing-CRLF fixture fails here as it does in mailauth
 ok 32 - whitespace around h= colons (V2-005): the trailing-CRLF fixture fails here as it does in mailauth
   ---
-  duration_ms: 2.852003
+  duration_ms: 2.853574
   type: 'test'
   ...
 # Subtest: POSTRY-029 (direct, opted-in loopback): an accepted recipient is persisted before the next one is attempted
 ok 33 - POSTRY-029 (direct, opted-in loopback): an accepted recipient is persisted before the next one is attempted
   ---
-  duration_ms: 2044.049768
+  duration_ms: 2045.675925
   type: 'test'
   ...
 # Subtest: sqlite relay: a lost reply after DATA is held, never resent
 ok 34 - sqlite relay: a lost reply after DATA is held, never resent
   ---
-  duration_ms: 50.15758
+  duration_ms: 57.834719
   type: 'test'
   ...
 # Subtest: sqlite direct: a lost reply after DATA is held, never resent
 ok 35 - sqlite direct: a lost reply after DATA is held, never resent
   ---
-  duration_ms: 17.106261
+  duration_ms: 20.251752
   type: 'test'
   ...
 # Subtest: sqlite: an uncertain delivery can be resolved as accepted
 ok 36 - sqlite: an uncertain delivery can be resolved as accepted
   ---
-  duration_ms: 16.154142
+  duration_ms: 15.650284
   type: 'test'
   ...
 # Subtest: sqlite: an uncertain delivery can be resolved as bounced
 ok 37 - sqlite: an uncertain delivery can be resolved as bounced
   ---
-  duration_ms: 15.564781
+  duration_ms: 14.840008
   type: 'test'
   ...
 # Subtest: sqlite: an uncertain delivery can be resolved as retry
 ok 38 - sqlite: an uncertain delivery can be resolved as retry
   ---
-  duration_ms: 17.670848
+  duration_ms: 16.997129
   type: 'test'
   ...
 # Subtest: sqlite: a worker that died while transmitting leaves the message uncertain
 ok 39 - sqlite: a worker that died while transmitting leaves the message uncertain
   ---
-  duration_ms: 14.254509
+  duration_ms: 13.398985
   type: 'test'
   ...
 # Subtest: sqlite: a 550 after DATA bounces at once
 ok 40 - sqlite: a 550 after DATA bounces at once
   ---
-  duration_ms: 16.557937
+  duration_ms: 13.838714
   type: 'test'
   ...
 # Subtest: sqlite: a deferred recipient is still retried after 40 attempts inside the window
 ok 41 - sqlite: a deferred recipient is still retried after 40 attempts inside the window
   ---
-  duration_ms: 98.386634
+  duration_ms: 97.148558
   type: 'test'
   ...
 # Subtest: sqlite: an old job that was never attempted is attempted, not discarded
 ok 42 - sqlite: an old job that was never attempted is attempted, not discarded
   ---
-  duration_ms: 18.244855
+  duration_ms: 15.731789
   type: 'test'
   ...
 # Subtest: sqlite: a partly accepted message that exhausts its retries ends as partial_bounce
 ok 43 - sqlite: a partly accepted message that exhausts its retries ends as partial_bounce
   ---
-  duration_ms: 15.944568
+  duration_ms: 15.411795
   type: 'test'
   ...
 # Subtest: postgres relay: a lost reply after DATA is held, never resent
 ok 44 - postgres relay: a lost reply after DATA is held, never resent
   ---
-  duration_ms: 139.095269
+  duration_ms: 142.386431
   type: 'test'
   ...
 # Subtest: postgres direct: a lost reply after DATA is held, never resent
 ok 45 - postgres direct: a lost reply after DATA is held, never resent
   ---
-  duration_ms: 119.158342
+  duration_ms: 114.981452
   type: 'test'
   ...
 # Subtest: postgres: an uncertain delivery can be resolved as accepted
 ok 46 - postgres: an uncertain delivery can be resolved as accepted
   ---
-  duration_ms: 125.144799
+  duration_ms: 115.187733
   type: 'test'
   ...
 # Subtest: postgres: an uncertain delivery can be resolved as bounced
 ok 47 - postgres: an uncertain delivery can be resolved as bounced
   ---
-  duration_ms: 117.327301
+  duration_ms: 111.782636
   type: 'test'
   ...
 # Subtest: postgres: an uncertain delivery can be resolved as retry
 ok 48 - postgres: an uncertain delivery can be resolved as retry
   ---
-  duration_ms: 123.436865
+  duration_ms: 121.599861
   type: 'test'
   ...
 # Subtest: postgres: a worker that died while transmitting leaves the message uncertain
 ok 49 - postgres: a worker that died while transmitting leaves the message uncertain
   ---
-  duration_ms: 113.571284
+  duration_ms: 138.715985
   type: 'test'
   ...
 # Subtest: postgres: a 550 after DATA bounces at once
 ok 50 - postgres: a 550 after DATA bounces at once
   ---
-  duration_ms: 104.94075
+  duration_ms: 106.073823
   type: 'test'
   ...
 # Subtest: postgres: a deferred recipient is still retried after 40 attempts inside the window
 ok 51 - postgres: a deferred recipient is still retried after 40 attempts inside the window
   ---
-  duration_ms: 385.79287
+  duration_ms: 310.403483
   type: 'test'
   ...
 # Subtest: postgres: an old job that was never attempted is attempted, not discarded
 ok 52 - postgres: an old job that was never attempted is attempted, not discarded
   ---
-  duration_ms: 122.213587
+  duration_ms: 104.737288
   type: 'test'
   ...
 # Subtest: postgres: a partly accepted message that exhausts its retries ends as partial_bounce
 ok 53 - postgres: a partly accepted message that exhausts its retries ends as partial_bounce
   ---
-  duration_ms: 110.282348
+  duration_ms: 104.581292
   type: 'test'
   ...
 # Subtest: a DSN is applied only when it carries the token of that message
 ok 54 - a DSN is applied only when it carries the token of that message
   ---
-  duration_ms: 516.622907
+  duration_ms: 504.380681
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: relaxed/relaxed plain
 ok 55 - postry signs, mailauth verifies: relaxed/relaxed plain
   ---
-  duration_ms: 37.08632
+  duration_ms: 31.704208
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: relaxed/relaxed plain
 ok 56 - mailauth signs, postry verifies: relaxed/relaxed plain
   ---
-  duration_ms: 8.49446
+  duration_ms: 12.262958
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: relaxed/relaxed indented
 ok 57 - postry signs, mailauth verifies: relaxed/relaxed indented
   ---
-  duration_ms: 4.202216
+  duration_ms: 4.190616
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: relaxed/relaxed indented
 ok 58 - mailauth signs, postry verifies: relaxed/relaxed indented
   ---
-  duration_ms: 4.155597
+  duration_ms: 4.043942
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: relaxed/relaxed empty
 ok 59 - postry signs, mailauth verifies: relaxed/relaxed empty
   ---
-  duration_ms: 4.29015
+  duration_ms: 4.076497
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: relaxed/relaxed empty
 ok 60 - mailauth signs, postry verifies: relaxed/relaxed empty
   ---
-  duration_ms: 3.170871
+  duration_ms: 3.183849
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: relaxed/relaxed blankTail
 ok 61 - postry signs, mailauth verifies: relaxed/relaxed blankTail
   ---
-  duration_ms: 2.84719
+  duration_ms: 3.047746
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: relaxed/relaxed blankTail
 ok 62 - mailauth signs, postry verifies: relaxed/relaxed blankTail
   ---
-  duration_ms: 4.361475
+  duration_ms: 3.864782
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: relaxed/relaxed noFinalCrlf
 ok 63 - postry signs, mailauth verifies: relaxed/relaxed noFinalCrlf
   ---
-  duration_ms: 3.176594
+  duration_ms: 3.322192
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: relaxed/relaxed noFinalCrlf
 ok 64 - mailauth signs, postry verifies: relaxed/relaxed noFinalCrlf
   ---
-  duration_ms: 4.050215
+  duration_ms: 4.709682
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: relaxed/relaxed utf8
 ok 65 - postry signs, mailauth verifies: relaxed/relaxed utf8
   ---
-  duration_ms: 2.599787
+  duration_ms: 2.611644
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: relaxed/relaxed utf8
 ok 66 - mailauth signs, postry verifies: relaxed/relaxed utf8
   ---
-  duration_ms: 2.920956
+  duration_ms: 2.957431
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: relaxed/simple plain
 ok 67 - postry signs, mailauth verifies: relaxed/simple plain
   ---
-  duration_ms: 3.948811
+  duration_ms: 3.804152
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: relaxed/simple plain
 ok 68 - mailauth signs, postry verifies: relaxed/simple plain
   ---
-  duration_ms: 2.547863
+  duration_ms: 2.612344
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: relaxed/simple indented
 ok 69 - postry signs, mailauth verifies: relaxed/simple indented
   ---
-  duration_ms: 2.980277
+  duration_ms: 3.380161
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: relaxed/simple indented
 ok 70 - mailauth signs, postry verifies: relaxed/simple indented
   ---
-  duration_ms: 2.586178
+  duration_ms: 3.419648
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: relaxed/simple empty
 ok 71 - postry signs, mailauth verifies: relaxed/simple empty
   ---
-  duration_ms: 2.5323
+  duration_ms: 3.304339
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: relaxed/simple empty
 ok 72 - mailauth signs, postry verifies: relaxed/simple empty
   ---
-  duration_ms: 2.930168
+  duration_ms: 3.138832
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: relaxed/simple blankTail
 ok 73 - postry signs, mailauth verifies: relaxed/simple blankTail
   ---
-  duration_ms: 2.903091
+  duration_ms: 2.800675
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: relaxed/simple blankTail
 ok 74 - mailauth signs, postry verifies: relaxed/simple blankTail
   ---
-  duration_ms: 2.93296
+  duration_ms: 2.906393
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: relaxed/simple noFinalCrlf
 ok 75 - postry signs, mailauth verifies: relaxed/simple noFinalCrlf
   ---
-  duration_ms: 2.860798
+  duration_ms: 2.873137
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: relaxed/simple noFinalCrlf
 ok 76 - mailauth signs, postry verifies: relaxed/simple noFinalCrlf
   ---
-  duration_ms: 3.03897
+  duration_ms: 2.816428
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: relaxed/simple utf8
 ok 77 - postry signs, mailauth verifies: relaxed/simple utf8
   ---
-  duration_ms: 2.472421
+  duration_ms: 2.430804
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: relaxed/simple utf8
 ok 78 - mailauth signs, postry verifies: relaxed/simple utf8
   ---
-  duration_ms: 3.455681
+  duration_ms: 3.519205
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: simple/relaxed plain
 ok 79 - postry signs, mailauth verifies: simple/relaxed plain
   ---
-  duration_ms: 2.971833
+  duration_ms: 3.01274
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: simple/relaxed plain
 ok 80 - mailauth signs, postry verifies: simple/relaxed plain
   ---
-  duration_ms: 2.815854
+  duration_ms: 2.637619
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: simple/relaxed indented
 ok 81 - postry signs, mailauth verifies: simple/relaxed indented
   ---
-  duration_ms: 3.195646
+  duration_ms: 2.946229
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: simple/relaxed indented
 ok 82 - mailauth signs, postry verifies: simple/relaxed indented
   ---
-  duration_ms: 2.877687
+  duration_ms: 2.775052
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: simple/relaxed empty
 ok 83 - postry signs, mailauth verifies: simple/relaxed empty
   ---
-  duration_ms: 4.07171
+  duration_ms: 2.540232
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: simple/relaxed empty
 ok 84 - mailauth signs, postry verifies: simple/relaxed empty
   ---
-  duration_ms: 2.543536
+  duration_ms: 3.991923
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: simple/relaxed blankTail
 ok 85 - postry signs, mailauth verifies: simple/relaxed blankTail
   ---
-  duration_ms: 3.017824
+  duration_ms: 2.194445
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: simple/relaxed blankTail
 ok 86 - mailauth signs, postry verifies: simple/relaxed blankTail
   ---
-  duration_ms: 2.818366
+  duration_ms: 2.425553
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: simple/relaxed noFinalCrlf
 ok 87 - postry signs, mailauth verifies: simple/relaxed noFinalCrlf
   ---
-  duration_ms: 2.741808
+  duration_ms: 2.277408
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: simple/relaxed noFinalCrlf
 ok 88 - mailauth signs, postry verifies: simple/relaxed noFinalCrlf
   ---
-  duration_ms: 2.74111
+  duration_ms: 2.576498
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: simple/relaxed utf8
 ok 89 - postry signs, mailauth verifies: simple/relaxed utf8
   ---
-  duration_ms: 1.852693
+  duration_ms: 1.948704
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: simple/relaxed utf8
 ok 90 - mailauth signs, postry verifies: simple/relaxed utf8
   ---
-  duration_ms: 2.228508
+  duration_ms: 2.499695
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: simple/simple plain
 ok 91 - postry signs, mailauth verifies: simple/simple plain
   ---
-  duration_ms: 1.891286
+  duration_ms: 2.032647
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: simple/simple plain
 ok 92 - mailauth signs, postry verifies: simple/simple plain
   ---
-  duration_ms: 2.347429
+  duration_ms: 2.390268
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: simple/simple indented
 ok 93 - postry signs, mailauth verifies: simple/simple indented
   ---
-  duration_ms: 2.235557
+  duration_ms: 2.362053
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: simple/simple indented
 ok 94 - mailauth signs, postry verifies: simple/simple indented
   ---
-  duration_ms: 2.712147
+  duration_ms: 2.646789
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: simple/simple empty
 ok 95 - postry signs, mailauth verifies: simple/simple empty
   ---
-  duration_ms: 1.954795
+  duration_ms: 2.265716
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: simple/simple empty
 ok 96 - mailauth signs, postry verifies: simple/simple empty
   ---
-  duration_ms: 2.50592
+  duration_ms: 3.171947
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: simple/simple blankTail
 ok 97 - postry signs, mailauth verifies: simple/simple blankTail
   ---
-  duration_ms: 2.179865
+  duration_ms: 2.320815
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: simple/simple blankTail
 ok 98 - mailauth signs, postry verifies: simple/simple blankTail
   ---
-  duration_ms: 2.276314
+  duration_ms: 2.459089
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: simple/simple noFinalCrlf
 ok 99 - postry signs, mailauth verifies: simple/simple noFinalCrlf
   ---
-  duration_ms: 2.354477
+  duration_ms: 2.557945
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: simple/simple noFinalCrlf
 ok 100 - mailauth signs, postry verifies: simple/simple noFinalCrlf
   ---
-  duration_ms: 2.251259
+  duration_ms: 2.70938
   type: 'test'
   ...
 # Subtest: postry signs, mailauth verifies: simple/simple utf8
 ok 101 - postry signs, mailauth verifies: simple/simple utf8
   ---
-  duration_ms: 2.103655
+  duration_ms: 2.335518
   type: 'test'
   ...
 # Subtest: mailauth signs, postry verifies: simple/simple utf8
 ok 102 - mailauth signs, postry verifies: simple/simple utf8
   ---
-  duration_ms: 2.4064
+  duration_ms: 2.450827
   type: 'test'
   ...
 # Subtest: nodemailer signs an indented body, postry verifies
 ok 103 - nodemailer signs an indented body, postry verifies
   ---
-  duration_ms: 18.550453
+  duration_ms: 18.813736
   type: 'test'
   ...
 # Subtest: an added From header invalidates a postry signature
 ok 104 - an added From header invalidates a postry signature
   ---
-  duration_ms: 1.760292
+  duration_ms: 2.052461
   type: 'test'
   ...
 # Subtest: keys below 1024 bits and non-RSA keys are rejected
 ok 105 - keys below 1024 bits and non-RSA keys are rejected
   ---
-  duration_ms: 4.214639
+  duration_ms: 5.66051
   type: 'test'
   ...
 # Subtest: an expired signature (x=) does not pass
 ok 106 - an expired signature (x=) does not pass
   ---
-  duration_ms: 3.084682
+  duration_ms: 3.42924
   type: 'test'
   ...
 # Subtest: verification is linear: header value with a long space run
 ok 107 - verification is linear: header value with a long space run
   ---
-  duration_ms: 0.918077
+  duration_ms: 1.124037
   type: 'test'
   ...
 # Subtest: verification is linear: body line with a long space run
 ok 108 - verification is linear: body line with a long space run
   ---
-  duration_ms: 0.504297
+  duration_ms: 0.564224
   type: 'test'
   ...
 # Subtest: verification is linear: b= tag followed by a long space run
 ok 109 - verification is linear: b= tag followed by a long space run
   ---
-  duration_ms: 0.773892
+  duration_ms: 0.794983
   type: 'test'
   ...
 # Subtest: many headers and a huge h= list do not stall verification
 ok 110 - many headers and a huge h= list do not stall verification
   ---
-  duration_ms: 42.722843
+  duration_ms: 45.005368
   type: 'test'
   ...
 # Subtest: a flood of signatures causes a bounded number of DNS lookups
 ok 111 - a flood of signatures causes a bounded number of DNS lookups
   ---
-  duration_ms: 5.578807
+  duration_ms: 5.647628
   type: 'test'
   ...
 # Subtest: oversigning: an independent verifier also rejects an added From
 ok 112 - oversigning: an independent verifier also rejects an added From
   ---
-  duration_ms: 9.94091
+  duration_ms: 8.050218
   type: 'test'
   ...
 # Subtest: a second From is rejected even when the signer did not oversign
 ok 113 - a second From is rejected even when the signer did not oversign
   ---
-  duration_ms: 9.545206
+  duration_ms: 4.037991
   type: 'test'
   ...
 # Subtest: DKIM and DSN parsing of random input neither throws nor stalls
 ok 114 - DKIM and DSN parsing of random input neither throws nor stalls
   ---
-  duration_ms: 61.477079
+  duration_ms: 67.839067
   type: 'test'
   ...
 # Subtest: DSN parsing stays linear on repetitive 1 MiB input
 ok 115 - DSN parsing stays linear on repetitive 1 MiB input
   ---
-  duration_ms: 118.674598
+  duration_ms: 129.996323
   type: 'test'
   ...
 # Subtest: SPF, DMARC and domain normalization survive random records
 ok 116 - SPF, DMARC and domain normalization survive random records
   ---
-  duration_ms: 90.500885
+  duration_ms: 80.158544
   type: 'test'
   ...
 # Subtest: the SMTP client fails cleanly on random peer replies
 ok 117 - the SMTP client fails cleanly on random peer replies
   ---
-  duration_ms: 194.848498
+  duration_ms: 189.129334
   type: 'test'
   ...
 # Subtest: the receiver keeps serving after garbage sessions
 ok 118 - the receiver keeps serving after garbage sessions
   ---
-  duration_ms: 9477.646658
+  duration_ms: 9482.640672
   type: 'test'
   ...
 # Subtest: one hostile inbound message of nearly 1 MiB does not stall the engine
 ok 119 - one hostile inbound message of nearly 1 MiB does not stall the engine
   ---
-  duration_ms: 2232.380906
+  duration_ms: 2230.774015
   type: 'test'
   ...
-# report marker: total 397 ms, longest block 205 ms, reply 250
-# references: total 189 ms, longest block 25 ms, reply 250
-# from angle brackets: total 348 ms, longest block 177 ms, reply 250
-# from comments: total 193 ms, longest block 32 ms, reply 250
-# encoded words: total 192 ms, longest block 32 ms, reply 250
-# dsn fields: total 175 ms, longest block 24 ms, reply 250
-# many headers: total 172 ms, longest block 21 ms, reply 554
-# mime boundaries: total 163 ms, longest block 20 ms, reply 554
-# html body: total 202 ms, longest block 29 ms, reply 250
+# report marker: total 427 ms, longest block 233 ms, reply 250
+# references: total 193 ms, longest block 28 ms, reply 250
+# from angle brackets: total 344 ms, longest block 179 ms, reply 250
+# from comments: total 190 ms, longest block 32 ms, reply 250
+# encoded words: total 187 ms, longest block 26 ms, reply 250
+# dsn fields: total 178 ms, longest block 26 ms, reply 250
+# many headers: total 163 ms, longest block 20 ms, reply 554
+# mime boundaries: total 163 ms, longest block 21 ms, reply 554
+# html body: total 186 ms, longest block 34 ms, reply 250
 # url body: total 176 ms, longest block 25 ms, reply 250
 # Subtest: sqlite: a job that keeps killing its worker is eventually failed
 ok 120 - sqlite: a job that keeps killing its worker is eventually failed
   ---
-  duration_ms: 35.271551
+  duration_ms: 30.737881
   type: 'test'
   ...
 # Subtest: postgres: a job that keeps killing its worker is eventually failed
 ok 121 - postgres: a job that keeps killing its worker is eventually failed
   ---
-  duration_ms: 548.597545
+  duration_ms: 556.978408
   type: 'test'
   ...
 # Subtest: postgres: migrate is repeatable, concurrent and refuses a newer schema
 ok 122 - postgres: migrate is repeatable, concurrent and refuses a newer schema
   ---
-  duration_ms: 173.829372
+  duration_ms: 175.03002
   type: 'test'
   ...
 # Subtest: restore rejects a wrong checksum and leftover journal files
 ok 123 - restore rejects a wrong checksum and leftover journal files
   ---
-  duration_ms: 28.010789
+  duration_ms: 30.921633
   type: 'test'
   ...
 # Subtest: sqlite: every documented operation exists
 ok 124 - sqlite: every documented operation exists
   ---
-  duration_ms: 139.212233
+  duration_ms: 128.401897
   type: 'test'
   ...
 # Subtest: sqlite: the SDK can delete, purge and page
 ok 125 - sqlite: the SDK can delete, purge and page
   ---
-  duration_ms: 33.213071
+  duration_ms: 41.156944
   type: 'test'
   ...
 # Subtest: postgres: every documented operation exists
 ok 126 - postgres: every documented operation exists
   ---
-  duration_ms: 166.087619
+  duration_ms: 171.81333
   type: 'test'
   ...
 # Subtest: postgres: the SDK can delete, purge and page
 ok 127 - postgres: the SDK can delete, purge and page
   ---
-  duration_ms: 134.38265
+  duration_ms: 143.717784
   type: 'test'
   ...
 # Subtest: the CLI creates, rotates and revokes keys
 ok 128 - the CLI creates, rotates and revokes keys
   ---
-  duration_ms: 1281.360522
+  duration_ms: 1279.629435
   type: 'test'
   ...
 # Subtest: sqlite: webhooks are signed with a timestamp and a stale signature is rejected
 ok 129 - sqlite: webhooks are signed with a timestamp and a stale signature is rejected
   ---
-  duration_ms: 19.814793
+  duration_ms: 20.400782
   type: 'test'
   ...
 # Subtest: postgres: webhooks are signed with a timestamp and a stale signature is rejected
 ok 130 - postgres: webhooks are signed with a timestamp and a stale signature is rejected
   ---
-  duration_ms: 105.016958
+  duration_ms: 115.934726
   type: 'test'
   ...
 # Subtest: postgres: an authenticated DSN updates the message and a forged one does not
 ok 131 - postgres: an authenticated DSN updates the message and a forged one does not
   ---
-  duration_ms: 628.268532
+  duration_ms: 655.039889
   type: 'test'
   ...
 # Subtest: SIGKILL between DATA and the reply leaves the message uncertain, never resent
 ok 132 - SIGKILL between DATA and the reply leaves the message uncertain, never resent
   ---
-  duration_ms: 1847.800262
+  duration_ms: 1796.213866
   type: 'test'
   ...
 # Subtest: sqlite: processes sharing one database capture each job exactly once
 ok 133 - sqlite: processes sharing one database capture each job exactly once
   ---
-  duration_ms: 777.89947
+  duration_ms: 887.562401
   type: 'test'
   ...
 # Subtest: postgres: independent workers claim each job exactly once
 ok 134 - postgres: independent workers claim each job exactly once
   ---
-  duration_ms: 669.429655
+  duration_ms: 698.694622
   type: 'test'
   ...
 # Subtest: a definitive 5xx after DATA is a permanent rejection, not an uncertain delivery
 ok 135 - a definitive 5xx after DATA is a permanent rejection, not an uncertain delivery
   ---
-  duration_ms: 16.409612
+  duration_ms: 15.963386
   type: 'test'
   ...
 # Subtest: a definitive 4xx after DATA is retryable, not uncertain
 ok 136 - a definitive 4xx after DATA is retryable, not uncertain
   ---
-  duration_ms: 3.734284
+  duration_ms: 3.898
   type: 'test'
   ...
 # Subtest: a lost reply after DATA is uncertain
 ok 137 - a lost reply after DATA is uncertain
   ---
-  duration_ms: 2.489801
+  duration_ms: 2.65672
   type: 'test'
   ...
 # Subtest: an uncertain delivery is never retried on the next MX
 ok 138 - an uncertain delivery is never retried on the next MX
   ---
-  duration_ms: 2.634166
+  duration_ms: 3.346235
   type: 'test'
   ...
 # Subtest: beforeData runs before the message leaves, and its failure prevents sending
 ok 139 - beforeData runs before the message leaves, and its failure prevents sending
   ---
-  duration_ms: 3.076754
+  duration_ms: 3.610552
   type: 'test'
   ...
 # Subtest: a 5xx at greeting does not permanently bounce
 ok 140 - a 5xx at greeting does not permanently bounce
   ---
-  duration_ms: 2.853227
+  duration_ms: 2.743871
   type: 'test'
   ...
 # Subtest: a 5xx at EHLO does not permanently bounce
 ok 141 - a 5xx at EHLO does not permanently bounce
   ---
-  duration_ms: 2.043374
+  duration_ms: 2.480184
   type: 'test'
   ...
 # Subtest: direct delivery blocks 127.0.0.1 even with an injected resolver
 ok 142 - direct delivery blocks 127.0.0.1 even with an injected resolver
   ---
-  duration_ms: 0.497946
+  duration_ms: 0.527794
   type: 'test'
   ...
 # Subtest: direct delivery blocks 10.1.2.3 even with an injected resolver
 ok 143 - direct delivery blocks 10.1.2.3 even with an injected resolver
   ---
-  duration_ms: 0.159722
+  duration_ms: 0.186671
   type: 'test'
   ...
 # Subtest: direct delivery blocks 169.254.169.254 even with an injected resolver
 ok 144 - direct delivery blocks 169.254.169.254 even with an injected resolver
   ---
-  duration_ms: 0.184645
+  duration_ms: 0.239576
   type: 'test'
   ...
 # Subtest: direct delivery blocks 100.64.0.1 even with an injected resolver
 ok 145 - direct delivery blocks 100.64.0.1 even with an injected resolver
   ---
-  duration_ms: 0.102898
+  duration_ms: 0.109375
   type: 'test'
   ...
 # Subtest: direct delivery blocks ::1 even with an injected resolver
 ok 146 - direct delivery blocks ::1 even with an injected resolver
   ---
-  duration_ms: 5.783452
+  duration_ms: 5.887571
   type: 'test'
   ...
 # Subtest: direct delivery blocks 0:0:0:0:0:0:0:1 even with an injected resolver
 ok 147 - direct delivery blocks 0:0:0:0:0:0:0:1 even with an injected resolver
   ---
-  duration_ms: 0.203563
+  duration_ms: 0.198342
   type: 'test'
   ...
 # Subtest: direct delivery blocks ::ffff:169.254.169.254 even with an injected resolver
 ok 148 - direct delivery blocks ::ffff:169.254.169.254 even with an injected resolver
   ---
-  duration_ms: 0.130682
+  duration_ms: 0.099381
   type: 'test'
   ...
 # Subtest: direct delivery blocks ::ffff:7f00:1 even with an injected resolver
 ok 149 - direct delivery blocks ::ffff:7f00:1 even with an injected resolver
   ---
-  duration_ms: 0.103526
+  duration_ms: 0.093021
   type: 'test'
   ...
 # Subtest: direct delivery blocks ::ffff:a00:1 even with an injected resolver
 ok 150 - direct delivery blocks ::ffff:a00:1 even with an injected resolver
   ---
-  duration_ms: 0.114835
+  duration_ms: 0.110213
   type: 'test'
   ...
 # Subtest: direct delivery blocks 64:ff9b::a00:1 even with an injected resolver
 ok 151 - direct delivery blocks 64:ff9b::a00:1 even with an injected resolver
   ---
-  duration_ms: 0.114277
+  duration_ms: 0.187229
   type: 'test'
   ...
 # Subtest: direct delivery blocks fd00::1 even with an injected resolver
 ok 152 - direct delivery blocks fd00::1 even with an injected resolver
   ---
-  duration_ms: 0.095847
+  duration_ms: 0.134954
   type: 'test'
   ...
 # Subtest: direct delivery blocks fe80::1 even with an injected resolver
 ok 153 - direct delivery blocks fe80::1 even with an injected resolver
   ---
-  duration_ms: 0.091659
+  duration_ms: 0.102106
   type: 'test'
   ...
 # Subtest: direct delivery blocks 2002:7f00:1::1 even with an injected resolver
 ok 154 - direct delivery blocks 2002:7f00:1::1 even with an injected resolver
   ---
-  duration_ms: 0.080978
+  duration_ms: 0.089177
   type: 'test'
   ...
 # Subtest: a blocked first MX does not prevent trying a public second MX
 ok 155 - a blocked first MX does not prevent trying a public second MX
   ---
-  duration_ms: 304.245094
+  duration_ms: 303.037643
   type: 'test'
   ...
 # Subtest: bare CR cannot smuggle a second end of data
 ok 156 - bare CR cannot smuggle a second end of data
   ---
-  duration_ms: 4.265459
+  duration_ms: 2.937041
   type: 'test'
   ...
 # Subtest: a message without a final newline still terminates DATA
 ok 157 - a message without a final newline still terminates DATA
   ---
-  duration_ms: 3.002129
+  duration_ms: 2.430423
   type: 'test'
   ...
 # Subtest: SMTPUTF8 is used when the peer offers it and refused when it does not
 ok 158 - SMTPUTF8 is used when the peer offers it and refused when it does not
   ---
-  duration_ms: 3.540633
+  duration_ms: 3.263558
   type: 'test'
   ...
 # Subtest: the session deadline is separate from the idle timeout
 ok 159 - the session deadline is separate from the idle timeout
   ---
-  duration_ms: 905.618266
+  duration_ms: 906.870643
   type: 'test'
   ...
 # Subtest: every multicast and reserved IPv4 block is refused
 ok 160 - every multicast and reserved IPv4 block is refused
   ---
-  duration_ms: 0.851879
+  duration_ms: 0.63367
   type: 'test'
   ...
 # Subtest: after a lost reply the next MX is not contacted
 ok 161 - after a lost reply the next MX is not contacted
   ---
-  duration_ms: 2.603248
+  duration_ms: 4.243994
   type: 'test'
   ...
 # Subtest: a relay that demands authentication keeps the mail queued
 ok 162 - a relay that demands authentication keeps the mail queued
   ---
-  duration_ms: 9.748968
+  duration_ms: 5.716804
   type: 'test'
   ...
 # Subtest: by default a peer that trickles replies is cut off after ten idle timeouts
 ok 163 - by default a peer that trickles replies is cut off after ten idle timeouts
   ---
-  duration_ms: 2002.866331
+  duration_ms: 2001.789555
   type: 'test'
   ...
 1..163
@@ -995,4 +995,4 @@ ok 163 - by default a peer that trickles replies is cut off after ten idle timeo
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 89716.460118
+# duration_ms 89451.95026

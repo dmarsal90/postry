@@ -1,96 +1,136 @@
 TAP version 13
-# Subtest: src/*.js is up to date with src/*.ts
-ok 1 - src/*.js is up to date with src/*.ts
+# (node:14) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: there are no import cycles
+ok 1 - there are no import cycles
   ---
-  duration_ms: 4309.426092
+  duration_ms: 1.357855
   type: 'test'
   ...
-# (node:28) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# Subtest: storage modules never reach the other backend, and only its facade reaches them
+ok 2 - storage modules never reach the other backend, and only its facade reaches them
+  ---
+  duration_ms: 0.615986
+  type: 'test'
+  ...
+# Subtest: a misspelt option is rejected instead of ignored
+ok 3 - a misspelt option is rejected instead of ignored
+  ---
+  duration_ms: 1.320139
+  type: 'test'
+  ...
+# Subtest: src/*.js is up to date with src/*.ts
+ok 4 - src/*.js is up to date with src/*.ts
+  ---
+  duration_ms: 4415.260742
+  type: 'test'
+  ...
+# (node:36) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (Use `node --trace-warnings ...` to show where the warning was created)
+# Subtest: sqlite: parity
+ok 5 - sqlite: parity
+  ---
+  duration_ms: 64.077328
+  type: 'test'
+  ...
+# Subtest: postgres: parity
+ok 6 - postgres: parity
+  ---
+  duration_ms: 365.230959
+  type: 'test'
+  ...
+# Subtest: both backends answer alike
+ok 7 - both backends answer alike
+  ---
+  duration_ms: 1.554441
+  type: 'test'
+  ...
+# (node:48) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
 # Subtest: sqlite: a pe1 look-alike stored by an earlier version does not break reads after upgrade
-ok 2 - sqlite: a pe1 look-alike stored by an earlier version does not break reads after upgrade
+ok 8 - sqlite: a pe1 look-alike stored by an earlier version does not break reads after upgrade
   ---
-  duration_ms: 41.17663
+  duration_ms: 43.158008
   type: 'test'
   ...
 # Subtest: postgres: a pe1 look-alike stored by an earlier version does not break reads after upgrade
-ok 3 - postgres: a pe1 look-alike stored by an earlier version does not break reads after upgrade
+ok 9 - postgres: a pe1 look-alike stored by an earlier version does not break reads after upgrade
   ---
-  duration_ms: 339.528411
+  duration_ms: 217.154205
   type: 'test'
   ...
 # Subtest: sqlite: a pe2 look-alike stored by an earlier version does not break reads after upgrade
-ok 4 - sqlite: a pe2 look-alike stored by an earlier version does not break reads after upgrade
+ok 10 - sqlite: a pe2 look-alike stored by an earlier version does not break reads after upgrade
   ---
-  duration_ms: 30.607749
+  duration_ms: 23.58231
   type: 'test'
   ...
 # Subtest: postgres: a pe2 look-alike stored by an earlier version does not break reads after upgrade
-ok 5 - postgres: a pe2 look-alike stored by an earlier version does not break reads after upgrade
+ok 11 - postgres: a pe2 look-alike stored by an earlier version does not break reads after upgrade
   ---
-  duration_ms: 329.9188
+  duration_ms: 204.252811
   type: 'test'
   ...
 # Subtest: sqlite: the upgrade leaves genuinely sealed rows untouched
-ok 6 - sqlite: the upgrade leaves genuinely sealed rows untouched
+ok 12 - sqlite: the upgrade leaves genuinely sealed rows untouched
   ---
-  duration_ms: 30.596224
+  duration_ms: 21.275941
   type: 'test'
   ...
 # Subtest: postgres: the upgrade leaves genuinely sealed rows untouched
-ok 7 - postgres: the upgrade leaves genuinely sealed rows untouched
+ok 13 - postgres: the upgrade leaves genuinely sealed rows untouched
   ---
-  duration_ms: 183.557651
+  duration_ms: 165.73181
   type: 'test'
   ...
 # Subtest: sqlite: one unmarked look-alike does not stop an operator from turning encryption on
-ok 8 - sqlite: one unmarked look-alike does not stop an operator from turning encryption on
+ok 14 - sqlite: one unmarked look-alike does not stop an operator from turning encryption on
   ---
-  duration_ms: 21.091104
+  duration_ms: 16.316498
   type: 'test'
   ...
 # Subtest: postgres: one unmarked look-alike does not stop an operator from turning encryption on
-ok 9 - postgres: one unmarked look-alike does not stop an operator from turning encryption on
+ok 15 - postgres: one unmarked look-alike does not stop an operator from turning encryption on
   ---
-  duration_ms: 182.605085
+  duration_ms: 153.529055
   type: 'test'
   ...
 # Subtest: sqlite: text that begins with the literal marker round-trips, before and after encryption is enabled
-ok 10 - sqlite: text that begins with the literal marker round-trips, before and after encryption is enabled
+ok 16 - sqlite: text that begins with the literal marker round-trips, before and after encryption is enabled
   ---
-  duration_ms: 25.253602
+  duration_ms: 16.055352
   type: 'test'
   ...
 # Subtest: postgres: text that begins with the literal marker round-trips, before and after encryption is enabled
-ok 11 - postgres: text that begins with the literal marker round-trips, before and after encryption is enabled
+ok 17 - postgres: text that begins with the literal marker round-trips, before and after encryption is enabled
   ---
-  duration_ms: 154.513135
+  duration_ms: 149.687697
   type: 'test'
   ...
 # Subtest: sqlite: the SDK pages through HTTP with before and beforeId without skipping ties
-ok 12 - sqlite: the SDK pages through HTTP with before and beforeId without skipping ties
+ok 18 - sqlite: the SDK pages through HTTP with before and beforeId without skipping ties
   ---
-  duration_ms: 57.687835
+  duration_ms: 59.508306
   type: 'test'
   ...
 # Subtest: postgres: the SDK pages through HTTP with before and beforeId without skipping ties
-ok 13 - postgres: the SDK pages through HTTP with before and beforeId without skipping ties
+ok 19 - postgres: the SDK pages through HTTP with before and beforeId without skipping ties
   ---
-  duration_ms: 140.685918
+  duration_ms: 147.788159
   type: 'test'
   ...
 # Subtest: an authenticated relay accepts mail over STARTTLS and rejects a wrong password
-ok 14 - an authenticated relay accepts mail over STARTTLS and rejects a wrong password
+ok 20 - an authenticated relay accepts mail over STARTTLS and rejects a wrong password
   ---
-  duration_ms: 413.456935
+  duration_ms: 286.800963
   type: 'test'
   ...
-1..14
-# tests 14
+1..20
+# tests 20
 # suites 0
-# pass 14
+# pass 20
 # fail 0
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 6717.019782
+# duration_ms 7570.612762
