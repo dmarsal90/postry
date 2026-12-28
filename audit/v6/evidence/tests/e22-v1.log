@@ -4,43 +4,43 @@ TAP version 13
 # Subtest: POSTRY-001 SPF honours ip4 CIDR prefixes
 ok 1 - POSTRY-001 SPF honours ip4 CIDR prefixes
   ---
-  duration_ms: 3.19898
+  duration_ms: 3.262194
   type: 'test'
   ...
 # Subtest: POSTRY-002 DMARC does not align unrelated domains under a public suffix
 ok 2 - POSTRY-002 DMARC does not align unrelated domains under a public suffix
   ---
-  duration_ms: 1.790923
+  duration_ms: 1.949215
   type: 'test'
   ...
 # Subtest: POSTRY-010 DMARC applies sp= to subdomains
 ok 3 - POSTRY-010 DMARC applies sp= to subdomains
   ---
-  duration_ms: 0.408567
+  duration_ms: 0.434843
   type: 'test'
   ...
 # Subtest: POSTRY-011 SPF with no matching mechanism is neutral, not permerror
 ok 4 - POSTRY-011 SPF with no matching mechanism is neutral, not permerror
   ---
-  duration_ms: 0.39893
+  duration_ms: 0.500764
   type: 'test'
   ...
 # Subtest: POSTRY-011 SPF matches IPv4-mapped client addresses against ip4
 ok 5 - POSTRY-011 SPF matches IPv4-mapped client addresses against ip4
   ---
-  duration_ms: 3.873292
+  duration_ms: 4.1191
   type: 'test'
   ...
 # Subtest: POSTRY-012 DKIM rejects a signature that does not cover From
 ok 6 - POSTRY-012 DKIM rejects a signature that does not cover From
   ---
-  duration_ms: 3.828244
+  duration_ms: 3.710653
   type: 'test'
   ...
 # Subtest: POSTRY-013 DKIM accepts oversigned (absent) headers as RFC 6376 requires
 not ok 7 - POSTRY-013 DKIM accepts oversigned (absent) headers as RFC 6376 requires
   ---
-  duration_ms: 4.712287
+  duration_ms: 4.881383
   type: 'test'
   location: '/w/audit/tests/domain-auth.audit.mjs:58:1'
   failureType: 'testCodeFailure'
@@ -62,7 +62,7 @@ not ok 7 - POSTRY-013 DKIM accepts oversigned (absent) headers as RFC 6376 requi
 # Subtest: POSTRY-014 DKIM verifies 8-bit non-UTF-8 bodies on the original bytes
 not ok 8 - POSTRY-014 DKIM verifies 8-bit non-UTF-8 bodies on the original bytes
   ---
-  duration_ms: 2583.891326
+  duration_ms: 2574.388454
   type: 'test'
   location: '/w/audit/tests/domain-auth.audit.mjs:64:1'
   failureType: 'testCodeFailure'
@@ -85,31 +85,31 @@ not ok 8 - POSTRY-014 DKIM verifies 8-bit non-UTF-8 bodies on the original bytes
 # Subtest: POSTRY-003 control: a plain spoofed From is rejected
 ok 9 - POSTRY-003 control: a plain spoofed From is rejected
   ---
-  duration_ms: 2529.148175
+  duration_ms: 2527.489305
   type: 'test'
   ...
 # Subtest: POSTRY-003 a second From address cannot bypass DMARC reject
 ok 10 - POSTRY-003 a second From address cannot bypass DMARC reject
   ---
-  duration_ms: 2526.312246
+  duration_ms: 2532.571821
   type: 'test'
   ...
 # Subtest: POSTRY-003 a duplicate From header cannot bypass DMARC reject
 ok 11 - POSTRY-003 a duplicate From header cannot bypass DMARC reject
   ---
-  duration_ms: 2526.086098
+  duration_ms: 2527.462122
   type: 'test'
   ...
 # Subtest: control: bare-LF dot sequences do not smuggle a second message
 ok 12 - control: bare-LF dot sequences do not smuggle a second message
   ---
-  duration_ms: 10096.154913
+  duration_ms: 10084.331116
   type: 'test'
   ...
 # Subtest: control: the signer and verifier round-trip
 ok 13 - control: the signer and verifier round-trip
   ---
-  duration_ms: 2.481373
+  duration_ms: 2.525572
   type: 'test'
   ...
 # (node:26) ExperimentalWarning: SQLite is an experimental feature and might change at any time
@@ -117,7 +117,7 @@ ok 13 - control: the signer and verifier round-trip
 # Subtest: POSTRY-004 another tenant cannot break delivery to an alias
 not ok 14 - POSTRY-004 another tenant cannot break delivery to an alias
   ---
-  duration_ms: 44.125622
+  duration_ms: 40.438293
   type: 'test'
   location: '/w/audit/tests/engine.audit.mjs:13:1'
   failureType: 'testCodeFailure'
@@ -139,7 +139,7 @@ not ok 14 - POSTRY-004 another tenant cannot break delivery to an alias
   stack: |-
     requireVerifiedDomain (file:///w/src/sqlite/context.js:46:29)
     Module.createMailbox (file:///w/src/sqlite/mailboxes.js:42:9)
-    Postry.createMailbox (file:///w/src/index.js:145:50)
+    Postry.createMailbox (file:///w/src/index.js:142:50)
     assert.throws.statusCode (file:///w/audit/tests/engine.audit.mjs:18:28)
     getActual (node:assert:609:5)
     Function.throws (node:assert:757:24)
@@ -155,97 +155,97 @@ not ok 14 - POSTRY-004 another tenant cannot break delivery to an alias
 # Subtest: POSTRY-004 impact: the victim alias still accepts RCPT afterwards
 ok 15 - POSTRY-004 impact: the victim alias still accepts RCPT afterwards
   ---
-  duration_ms: 749.800122
+  duration_ms: 743.140957
   type: 'test'
   ...
 # Subtest: POSTRY-005 a tenant cannot send as a domain it has not proven
 ok 16 - POSTRY-005 a tenant cannot send as a domain it has not proven
   ---
-  duration_ms: 17.520891
+  duration_ms: 15.221945
   type: 'test'
   ...
 # Subtest: POSTRY-006 graceful close during delivery does not redeliver after restart
 ok 17 - POSTRY-006 graceful close during delivery does not redeliver after restart
   ---
-  duration_ms: 635.085002
+  duration_ms: 633.369238
   type: 'test'
   ...
 # Subtest: POSTRY-007 a delivery slower than its lease is not sent twice
 ok 18 - POSTRY-007 a delivery slower than its lease is not sent twice
   ---
-  duration_ms: 521.07167
+  duration_ms: 524.253157
   type: 'test'
   ...
 # Subtest: POSTRY-020 100 recipients and a long subject stay within 998-octet lines
 ok 19 - POSTRY-020 100 recipients and a long subject stay within 998-octet lines
   ---
-  duration_ms: 1.423146
+  duration_ms: 1.205245
   type: 'test'
   ...
 # Subtest: POSTRY-020 non-ASCII addresses are not encoded-word mangled
 ok 20 - POSTRY-020 non-ASCII addresses are not encoded-word mangled
   ---
-  duration_ms: 0.359051
+  duration_ms: 0.251888
   type: 'test'
   ...
 # Subtest: POSTRY-021 a DSN with a folded Content-Type is recognised
 ok 21 - POSTRY-021 a DSN with a folded Content-Type is recognised
   ---
-  duration_ms: 1.211459
+  duration_ms: 1.118723
   type: 'test'
   ...
 # Subtest: POSTRY-018 an SMTP peer cannot grow the client buffer without bound
 ok 22 - POSTRY-018 an SMTP peer cannot grow the client buffer without bound
   ---
-  duration_ms: 5.567151
+  duration_ms: 5.33104
   type: 'test'
   ...
 # Subtest: POSTRY-022 template rendering bounds its output
 ok 23 - POSTRY-022 template rendering bounds its output
   ---
-  duration_ms: 18.63199
+  duration_ms: 17.076506
   type: 'test'
   ...
 # Subtest: POSTRY-023 inbound RCPT per transaction is capped
 ok 24 - POSTRY-023 inbound RCPT per transaction is capped
   ---
-  duration_ms: 257.412812
+  duration_ms: 244.909755
   type: 'test'
   ...
 # Subtest: POSTRY-024 the worker drains a backlog faster than one job per poll interval
 ok 25 - POSTRY-024 the worker drains a backlog faster than one job per poll interval
   ---
-  duration_ms: 1034.436167
+  duration_ms: 1029.108557
   type: 'test'
   ...
 # Subtest: POSTRY-025 queue and listing queries use indexes
 ok 26 - POSTRY-025 queue and listing queries use indexes
   ---
-  duration_ms: 15.475117
+  duration_ms: 12.627472
   type: 'test'
   ...
 # Subtest: POSTRY-030 the documented README quick start runs
 ok 27 - POSTRY-030 the documented README quick start runs
   ---
-  duration_ms: 13.434927
+  duration_ms: 12.70757
   type: 'test'
   ...
 # Subtest: POSTRY-031 OpenAPI Event shape matches the response
 ok 28 - POSTRY-031 OpenAPI Event shape matches the response
   ---
-  duration_ms: 16.709764
+  duration_ms: 16.550756
   type: 'test'
   ...
 # Subtest: POSTRY-040 malformed percent-encoding is a 400, not a 500
 ok 29 - POSTRY-040 malformed percent-encoding is a 400, not a 500
   ---
-  duration_ms: 43.661053
+  duration_ms: 33.34872
   type: 'test'
   ...
 # Subtest: POSTRY-046 a temporary 451 is not turned into a permanent bounce within seconds
 ok 30 - POSTRY-046 a temporary 451 is not turned into a permanent bounce within seconds
   ---
-  duration_ms: 11031.759642
+  duration_ms: 11028.135094
   type: 'test'
   ...
 # (node:38) ExperimentalWarning: SQLite is an experimental feature and might change at any time
@@ -253,43 +253,43 @@ ok 30 - POSTRY-046 a temporary 451 is not turned into a permanent bounce within 
 # Subtest: POSTRY-004 PostgreSQL: another tenant cannot alias an existing mailbox address
 ok 31 - POSTRY-004 PostgreSQL: another tenant cannot alias an existing mailbox address
   ---
-  duration_ms: 266.031
+  duration_ms: 258.68185
   type: 'test'
   ...
 # Subtest: POSTRY-008 PostgreSQL pool survives a dropped idle connection
 ok 32 - POSTRY-008 PostgreSQL pool survives a dropped idle connection
   ---
-  duration_ms: 901.774121
+  duration_ms: 856.084077
   type: 'test'
   ...
 # Subtest: POSTRY-009 PostgreSQL API survives a malformed request target
 ok 33 - POSTRY-009 PostgreSQL API survives a malformed request target
   ---
-  duration_ms: 1147.351073
+  duration_ms: 1034.852634
   type: 'test'
   ...
 # Subtest: POSTRY-015 PostgreSQL inbound multi-recipient storage is atomic
 ok 34 - POSTRY-015 PostgreSQL inbound multi-recipient storage is atomic
   ---
-  duration_ms: 3029.318363
+  duration_ms: 3022.693784
   type: 'test'
   ...
 # Subtest: POSTRY-016 PostgreSQL: a 550 on every recipient ends as bounced without retries
 ok 35 - POSTRY-016 PostgreSQL: a 550 on every recipient ends as bounced without retries
   ---
-  duration_ms: 117.720501
+  duration_ms: 90.401534
   type: 'test'
   ...
 # Subtest: POSTRY-017 PostgreSQL: concurrent sendDraft sends once
 ok 36 - POSTRY-017 PostgreSQL: concurrent sendDraft sends once
   ---
-  duration_ms: 115.536784
+  duration_ms: 92.681154
   type: 'test'
   ...
 # Subtest: control: PostgreSQL cross-tenant reads are refused
 ok 37 - control: PostgreSQL cross-tenant reads are refused
   ---
-  duration_ms: 98.13983
+  duration_ms: 84.883946
   type: 'test'
   ...
 1..37
@@ -300,4 +300,4 @@ ok 37 - control: PostgreSQL cross-tenant reads are refused
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 41494.400221
+# duration_ms 41173.371094

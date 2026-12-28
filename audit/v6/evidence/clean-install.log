@@ -1,5 +1,5 @@
-tarball sha256 a58c1cb1c6ff53c68d11b63cc0aaada7b2090c2c8e49139130ab5451b2ee13a0
-added 32 packages in 3m
+tarball sha256 e3c06e019c42a23dcaac80077ea311fd4efabb5752c23b3e8abf9575e2330b1b
+added 32 packages in 2m
 v22.24.0
 ok - every export resolves from the installed package
 ok - README quickstart, verbatim
@@ -8,6 +8,6 @@ ok - CLI start, dashboard and packaged SDK example
 ok - SMTP receive into a mailbox
 ok - SMTP send to a local peer through the worker
 clean install: all checks passed
-added 35 packages in 3m
+added 35 packages in 34s
 TSC-OK
 exit 0

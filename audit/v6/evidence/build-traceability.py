@@ -9,7 +9,7 @@ def section(title, rows):
 
 section('§3 Modos y distribución', '''
 M01|Paquete npm `postry` embebible, sin servicios externos|V|evidence V5 clean-install
-M02|Monorepo con workspaces y paquetes optativos|N|paquete único (el prompt permite ajustarlo por ADR; falta el ADR)
+M02|Monorepo con workspaces y paquetes optativos|P|paquete único por decisión (ADR 0004); sin workspaces
 M03|API embedded sin listeners implícitos, close idempotente|V|test/postry.test.js; architecture.audit
 M04|Standalone: REST, receptor SMTP y worker por CLI|P|`postry start` solo captura local; no configura entrega
 M05|Docker opcional para standalone|N|no hay Dockerfile
@@ -23,7 +23,7 @@ M12|Modo native (MX directo y recepción pública)|P|existe vía `smtpTransport`
 M13|Modo connected (Gmail, Graph, SMTP/IMAP)|N|`Postry.create` rechaza otro modo
 M14|SMTP saliente por relé externo autenticado|V|v6 verification.audit
 M15|Modo hybrid con políticas de enrutamiento|N|transporte único por proceso
-M16|Configuración `mode/database/queue/storage` con esquema validado|N|opciones sueltas; sin drivers
+M16|Configuración `mode/database/queue/storage` con esquema validado|P|esquema validado (`config.audit.mjs`); solo modo local y drivers sqlite/local; PostgreSQL por `PostgresStore`
 M17|`.env.example` y precedencia documentada|N|no existe
 M18|SQLite por defecto, WAL, foreign keys, busy timeout, migraciones|V|sqlite-schema.js; upgrade-history
 M19|Cola persistente con leases, backpressure y recuperación|V|resilience.audit
@@ -34,11 +34,11 @@ M23|S3/R2/MinIO opcional|P|S3ObjectStore suelto, no conectado; solo fixture
 ''')
 section('§4 Arquitectura y datos', '''
 A01|Hexagonal/DDD: dominio independiente|P|rules/access puros; fachadas mezclan aplicación y SQL
-A02|TypeScript estricto|P|todo `src/` en strict salvo `client`, `domain-diagnostics`, `provider-adapters` y `s3-object-store`; filas de base de datos aún `any`; fachadas separadas (ADR 0003)
-A03|Repositorios/puertos para ambos motores|P|solo puerto MailStore de grano grueso
-A04|Contratos MailTransport, MailReceiver, MailboxSync, *Repository, JobQueue, BlobStorage, SecretStore, AuditSink|N|-
-A05|Framework HTTP (Hono) y esquemas (Zod) o equivalente|P|node:http y validación manual
-A06|ORM (Drizzle) o alternativa justificada por ADR|P|SQL directo; ADR 0001 no lo justifica
+A02|TypeScript estricto|P|todo `src/` en strict; las filas de base de datos siguen siendo `any`
+A03|Repositorios/puertos para ambos motores|V|puertos por responsabilidad y módulos por backend (ADR 0003), `parity.audit.mjs`
+A04|Contratos MailTransport, MailReceiver, MailboxSync, *Repository, JobQueue, BlobStorage, SecretStore, AuditSink|P|puertos de `MailStore` y `BlobStore`; faltan los de proveedores, secretos, sincronización y auditoría
+A05|Framework HTTP (Hono) y esquemas (Zod) o equivalente|V|equivalente justificado: `node:http` y validación central (ADR 0004)
+A06|ORM (Drizzle) o alternativa justificada por ADR|V|SQL directo justificado (ADR 0004)
 A07|Modelo: tenants, projects, API keys, dominios, mailboxes, alias, mensajes, destinatarios, hilos, outbox, eventos|V|DATA_SCHEMA; contract.audit
 A08|Modelo: users, memberships, roles/permissions|N|-
 A09|Modelo: identidades remitentes, folders/labels, attachments, inbound routes, provider connections, sync cursors, suppressions, quarantines, audit events, key versions|N|`quarantined` es solo un estado por DMARC

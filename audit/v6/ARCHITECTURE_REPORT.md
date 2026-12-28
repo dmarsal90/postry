@@ -42,4 +42,4 @@ No es una arquitectura hexagonal estricta: no hay capa de aplicación común por
 
 ## Deuda pendiente
 
-Lógica de negocio escrita dos veces (una por backend), filas de base de datos como `any`, migraciones de esquema monolíticas y cuatro módulos en JavaScript.
+Lógica de negocio escrita dos veces (una por backend), filas de base de datos como `any` y migraciones de esquema monolíticas.
