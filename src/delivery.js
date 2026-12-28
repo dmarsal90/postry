@@ -56,8 +56,34 @@ function addressRefused(error, recipient) {
     const atRcpt = error.atRcpt ?? (error.code === 'SMTP_RECIPIENT_REJECTED' ? error.rejected : undefined);
     return atRcpt?.some((item) => item.recipient === recipient) ?? false;
 }
+function encode({ transport, provider, message, reference }) {
+    // A provider signs with its own keys.
+    try {
+        return { raw: createMimeMessage(message, { messageId: reference, dkim: provider ? undefined : transport.dkim }) };
+    }
+    catch (error) {
+        return { failure: error.code ?? 'MIME_ENCODING_FAILED' };
+    }
+}
+const unsendable = (recipients, errorCode) => ({ accepted: [], rejected: recipients.map((recipient) => ({ recipient, code: 550, permanent: true })), uncertain: [], hardBounces: [], errorCode });
+// One request for all recipients, so they share its outcome. A refusal here says nothing about an address.
+async function deliverThroughProvider(provider, raw, { recipients, markSending, markAccepted }) {
+    const result = await provider(raw, () => markSending(recipients));
+    const outcome = { accepted: [], rejected: [], uncertain: [], hardBounces: [], errorCode: result.reason ?? null, retryAfterMs: result.retryAfterMs };
+    for (const recipient of recipients) {
+        if (result.kind === 'accepted') {
+            await markAccepted(recipient);
+            outcome.accepted.push(recipient);
+        }
+        else if (result.kind === 'uncertain')
+            outcome.uncertain.push(recipient);
+        else
+            outcome.rejected.push({ recipient, code: result.kind === 'rejected' ? 550 : 451, permanent: result.kind === 'rejected' });
+    }
+    return outcome;
+}
 // markSending runs just before the bytes leave; markAccepted as soon as a peer confirms.
-export async function attemptDelivery({ transport, message, messageId, reference, recipients, markSending, markAccepted }) {
+export async function attemptDelivery({ transport, provider, message, messageId, reference, recipients, markSending, markAccepted }) {
     const accepted = [];
     const rejected = [];
     const uncertain = [];
@@ -70,15 +96,12 @@ export async function attemptDelivery({ transport, message, messageId, reference
             hardBounces.push(recipient);
         reject(recipient, code, code >= 500);
     };
-    let raw;
-    try {
-        raw = createMimeMessage(message, { messageId: reference, dkim: transport.dkim });
-    }
-    catch (error) {
-        for (const recipient of recipients)
-            reject(recipient, null, true);
-        return { accepted, rejected, uncertain, hardBounces, errorCode: error.code ?? 'MIME_ENCODING_FAILED' };
-    }
+    const encoded = encode({ transport, provider, message, reference });
+    if ('failure' in encoded)
+        return unsendable(recipients, encoded.failure);
+    const { raw } = encoded;
+    if (provider)
+        return deliverThroughProvider(provider, raw, { recipients, markSending, markAccepted });
     const groups = transport.direct ? recipients.map((recipient) => [recipient]) : [recipients];
     for (const group of groups) {
         if (!group.length)

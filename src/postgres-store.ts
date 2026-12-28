@@ -24,7 +24,7 @@ import * as suppressionsOps from './postgres/suppressions.js';
 import * as templatesOps from './postgres/templates.js';
 import * as attachmentsOps from './postgres/attachments.js';
 import * as connectionOps from './connections.js';
-import { connectionRepository } from './postgres/connections.js';
+import { environment } from './postgres/connections.js';
 import { validateOAuthClients } from './oauth.js';
 import * as messagesOps from './postgres/messages.js';
 import * as deliveryOps from './postgres/delivery.js';
@@ -52,8 +52,10 @@ export class PostgresStore {
   blobs: BlobStore | null;
   oauthClients: OAuthClients;
   providerFetch: typeof fetch;
+  providerSending: boolean;
   constructor(options: PostgresStoreOptions = {}) {
-    assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore', 'oauth', 'providerFetch'], 'PostgresStore');
+    assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore', 'oauth', 'providerFetch', 'providerSending'], 'PostgresStore');
+    if (options.providerSending !== undefined && typeof options.providerSending !== 'boolean') throw new TypeError('providerSending must be a boolean');
     const { connectionString, pool, maxPendingJobs = 1000, maxAttempts = DEFAULT_MAX_ATTEMPTS, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = DEFAULT_RETRY_WINDOW_MS, limits, encryption, webhook = null } = options;
     if (!pool && (typeof connectionString !== 'string' || !connectionString)) throw new TypeError('connectionString or pool is required');
     assertInteger('maxPendingJobs', maxPendingJobs, 1, 100_000);
@@ -80,6 +82,7 @@ export class PostgresStore {
     this.blobs = options.attachmentStore ?? null;
     this.oauthClients = validateOAuthClients(options.oauth);
     this.providerFetch = options.providerFetch ?? fetch;
+    this.providerSending = options.providerSending === true;
     this.revalidatedAt = 0;
     this.webhook = validateWebhook(webhook);
   }
@@ -151,8 +154,4 @@ export class PostgresStore {
     this.pool.removeListener('error', this.onPoolError);
     if (this.ownsPool) await this.pool.end();
   }
-}
-
-function environment(store: PostgresStore) {
-  return { repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch } };
 }

@@ -1,302 +1,302 @@
 TAP version 13
-# (node:13) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (node:14) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
 # Subtest: domain modules depend on no storage, network or protocol adapter
 ok 1 - domain modules depend on no storage, network or protocol adapter
   ---
-  duration_ms: 3.081208
+  duration_ms: 3.130583
   type: 'test'
   ...
 # Subtest: HTTP and SMTP servers exist in exactly one adapter each
 ok 2 - HTTP and SMTP servers exist in exactly one adapter each
   ---
-  duration_ms: 6.010961
+  duration_ms: 5.127496
   type: 'test'
   ...
 # Subtest: Nodemailer is never imported by shipped code nor declared as a direct dependency
 ok 3 - Nodemailer is never imported by shipped code nor declared as a direct dependency
   ---
-  duration_ms: 2.843097
+  duration_ms: 4.224513
   type: 'test'
   ...
 # Subtest: both READMEs declare every unsupported function found by the first audit
 ok 4 - both READMEs declare every unsupported function found by the first audit
   ---
-  duration_ms: 0.72432
+  duration_ms: 0.729357
   type: 'test'
   ...
 # Subtest: public type declarations list exactly the methods that exist
 ok 5 - public type declarations list exactly the methods that exist
   ---
-  duration_ms: 278.312395
+  duration_ms: 325.346167
   type: 'test'
   ...
 # Subtest: every package export ships a type declaration
 ok 6 - every package export ships a type declaration
   ---
-  duration_ms: 1.620347
+  duration_ms: 0.78977
   type: 'test'
   ...
 # Subtest: the pnpm lockfile matches the declared dependencies
 ok 7 - the pnpm lockfile matches the declared dependencies
   ---
-  duration_ms: 1.268696
+  duration_ms: 0.952361
   type: 'test'
   ...
 # Subtest: npm test runs only the test files, not the type fixtures beside them
 ok 8 - npm test runs only the test files, not the type fixtures beside them
   ---
-  duration_ms: 0.422456
+  duration_ms: 0.27336
   type: 'test'
   ...
-# (node:21) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (node:22) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
 # Subtest: sqlite: drafts, templates, messages and mailboxes behave the same
 ok 9 - sqlite: drafts, templates, messages and mailboxes behave the same
   ---
-  duration_ms: 46.185079
+  duration_ms: 45.927813
   type: 'test'
   ...
 # Subtest: postgres: drafts, templates, messages and mailboxes behave the same
 ok 10 - postgres: drafts, templates, messages and mailboxes behave the same
   ---
-  duration_ms: 265.816759
+  duration_ms: 303.496496
   type: 'test'
   ...
 # Subtest: sqlite: malformed and foreign identifiers are 404 and never cross tenants
 ok 11 - sqlite: malformed and foreign identifiers are 404 and never cross tenants
   ---
-  duration_ms: 23.496188
+  duration_ms: 30.256949
   type: 'test'
   ...
 # Subtest: postgres: malformed and foreign identifiers are 404 and never cross tenants
 ok 12 - postgres: malformed and foreign identifiers are 404 and never cross tenants
   ---
-  duration_ms: 168.908739
+  duration_ms: 202.589039
   type: 'test'
   ...
 # Subtest: sqlite: pagination neither skips nor repeats rows that share a timestamp
 ok 13 - sqlite: pagination neither skips nor repeats rows that share a timestamp
   ---
-  duration_ms: 16.756745
+  duration_ms: 22.553902
   type: 'test'
   ...
 # Subtest: postgres: pagination neither skips nor repeats rows that share a timestamp
 ok 14 - postgres: pagination neither skips nor repeats rows that share a timestamp
   ---
-  duration_ms: 135.352373
+  duration_ms: 146.780097
   type: 'test'
   ...
 # Subtest: sqlite: a mailbox stays readable after mail that imitates a sealed value
 ok 15 - sqlite: a mailbox stays readable after mail that imitates a sealed value
   ---
-  duration_ms: 513.240945
+  duration_ms: 518.491885
   type: 'test'
   ...
 # Subtest: postgres: a mailbox stays readable after mail that imitates a sealed value
 ok 16 - postgres: a mailbox stays readable after mail that imitates a sealed value
   ---
-  duration_ms: 549.738921
+  duration_ms: 568.418003
   type: 'test'
   ...
 # Subtest: sqlite: concurrent SMTP deliveries never exceed the storage quota
 ok 17 - sqlite: concurrent SMTP deliveries never exceed the storage quota
   ---
-  duration_ms: 190.945005
+  duration_ms: 197.054734
   type: 'test'
   ...
 # Subtest: postgres: concurrent SMTP deliveries never exceed the storage quota
 ok 18 - postgres: concurrent SMTP deliveries never exceed the storage quota
   ---
-  duration_ms: 319.012512
+  duration_ms: 337.830414
   type: 'test'
   ...
 # Subtest: sqlite: the receiver enforces rate limits and DMARC reject
 ok 19 - sqlite: the receiver enforces rate limits and DMARC reject
   ---
-  duration_ms: 454.686623
+  duration_ms: 465.095298
   type: 'test'
   ...
 # Subtest: postgres: the receiver enforces rate limits and DMARC reject
 ok 20 - postgres: the receiver enforces rate limits and DMARC reject
   ---
-  duration_ms: 540.563729
+  duration_ms: 542.064269
   type: 'test'
   ...
 # Subtest: sqlite: delivery reports: delivered then failed gives partial_bounce
 ok 21 - sqlite: delivery reports: delivered then failed gives partial_bounce
   ---
-  duration_ms: 323.884977
+  duration_ms: 325.695019
   type: 'test'
   ...
 # Subtest: postgres: delivery reports: delivered then failed gives partial_bounce
 ok 22 - postgres: delivery reports: delivered then failed gives partial_bounce
   ---
-  duration_ms: 426.237815
+  duration_ms: 445.289701
   type: 'test'
   ...
 # Subtest: sqlite: delivery reports: delivered then delivered gives delivered_to_remote
 ok 23 - sqlite: delivery reports: delivered then delivered gives delivered_to_remote
   ---
-  duration_ms: 317.376909
+  duration_ms: 314.133581
   type: 'test'
   ...
 # Subtest: postgres: delivery reports: delivered then delivered gives delivered_to_remote
 ok 24 - postgres: delivery reports: delivered then delivered gives delivered_to_remote
   ---
-  duration_ms: 422.176963
+  duration_ms: 439.116054
   type: 'test'
   ...
 # Subtest: sqlite: delivery reports: failed then failed gives bounced
 ok 25 - sqlite: delivery reports: failed then failed gives bounced
   ---
-  duration_ms: 319.220267
+  duration_ms: 318.514835
   type: 'test'
   ...
 # Subtest: postgres: delivery reports: failed then failed gives bounced
 ok 26 - postgres: delivery reports: failed then failed gives bounced
   ---
-  duration_ms: 440.711979
+  duration_ms: 441.279971
   type: 'test'
   ...
 # Subtest: sqlite: a job whose lease keeps expiring fails once and says so
 ok 27 - sqlite: a job whose lease keeps expiring fails once and says so
   ---
-  duration_ms: 416.205598
+  duration_ms: 417.539751
   type: 'test'
   ...
 # Subtest: postgres: a job whose lease keeps expiring fails once and says so
 ok 28 - postgres: a job whose lease keeps expiring fails once and says so
   ---
-  duration_ms: 512.887202
+  duration_ms: 531.442752
   type: 'test'
   ...
 # Subtest: sqlite: the HTTP API answers identically
 ok 29 - sqlite: the HTTP API answers identically
   ---
-  duration_ms: 76.852947
+  duration_ms: 99.254123
   type: 'test'
   ...
 # Subtest: postgres: the HTTP API answers identically
 ok 30 - postgres: the HTTP API answers identically
   ---
-  duration_ms: 151.892473
+  duration_ms: 178.321142
   type: 'test'
   ...
 # Subtest: sqlite: bodies are never stored in clear when encryption is configured
 ok 31 - sqlite: bodies are never stored in clear when encryption is configured
   ---
-  duration_ms: 20.008626
+  duration_ms: 25.265583
   type: 'test'
   ...
 # Subtest: postgres: bodies are never stored in clear when encryption is configured
 ok 32 - postgres: bodies are never stored in clear when encryption is configured
   ---
-  duration_ms: 142.537629
+  duration_ms: 166.839028
   type: 'test'
   ...
 # Subtest: sqlite: key rotation survives a restart and ciphertext is bound to tenant, row and field
 ok 33 - sqlite: key rotation survives a restart and ciphertext is bound to tenant, row and field
   ---
-  duration_ms: 19.703419
+  duration_ms: 23.160134
   type: 'test'
   ...
 # Subtest: postgres: key rotation survives a restart and ciphertext is bound to tenant, row and field
 ok 34 - postgres: key rotation survives a restart and ciphertext is bound to tenant, row and field
   ---
-  duration_ms: 195.234705
+  duration_ms: 210.432887
   type: 'test'
   ...
 # Subtest: SPF honours IPv6 prefix lengths (RFC 7208 5.6)
 ok 35 - SPF honours IPv6 prefix lengths (RFC 7208 5.6)
   ---
-  duration_ms: 10.808232
+  duration_ms: 13.272856
   type: 'test'
   ...
 # Subtest: SPF accepts the dual-cidr-length syntax of a and mx
 ok 36 - SPF accepts the dual-cidr-length syntax of a and mx
   ---
-  duration_ms: 2.192404
+  duration_ms: 2.2943
   type: 'test'
   ...
 # Subtest: SPF reports permerror whichever mechanism exceeds the DNS lookup limit
 ok 37 - SPF reports permerror whichever mechanism exceeds the DNS lookup limit
   ---
-  duration_ms: 0.745258
+  duration_ms: 0.91744
   type: 'test'
   ...
 # Subtest: provider adapter kinds inherited from Object.prototype are unsupported
 ok 38 - provider adapter kinds inherited from Object.prototype are unsupported
   ---
-  duration_ms: 1.490167
+  duration_ms: 1.56145
   type: 'test'
   ...
-# (node:40) ExperimentalWarning: SQLite is an experimental feature and might change at any time
+# (node:41) ExperimentalWarning: SQLite is an experimental feature and might change at any time
 # (Use `node --trace-warnings ...` to show where the warning was created)
 # Subtest: sqlite: parallel workers deliver every queued message exactly once
 ok 39 - sqlite: parallel workers deliver every queued message exactly once
   ---
-  duration_ms: 173.184537
+  duration_ms: 200.673358
   type: 'test'
   ...
 # Subtest: postgres: parallel workers deliver every queued message exactly once
 ok 40 - postgres: parallel workers deliver every queued message exactly once
   ---
-  duration_ms: 487.311622
+  duration_ms: 530.15108
   type: 'test'
   ...
 # Subtest: sqlite: concurrent sends with one idempotency key create one message
 ok 41 - sqlite: concurrent sends with one idempotency key create one message
   ---
-  duration_ms: 17.696862
+  duration_ms: 23.653498
   type: 'test'
   ...
 # Subtest: postgres: concurrent sends with one idempotency key create one message
 ok 42 - postgres: concurrent sends with one idempotency key create one message
   ---
-  duration_ms: 141.799712
+  duration_ms: 181.898652
   type: 'test'
   ...
 # Subtest: sqlite: queued mail and drafts survive a restart
 ok 43 - sqlite: queued mail and drafts survive a restart
   ---
-  duration_ms: 20.502851
+  duration_ms: 24.820832
   type: 'test'
   ...
 # Subtest: postgres: schema 6 with microsecond timestamps upgrades in place, concurrently and repeatably
 ok 44 - postgres: schema 6 with microsecond timestamps upgrades in place, concurrently and repeatably
   ---
-  duration_ms: 207.664089
+  duration_ms: 233.737686
   type: 'test'
   ...
 # Subtest: fuzz: parsers return a verdict instead of throwing on 1500 random inputs each
 ok 45 - fuzz: parsers return a verdict instead of throwing on 1500 random inputs each
   ---
-  duration_ms: 99.70687
+  duration_ms: 85.615659
   type: 'test'
   ...
 # Subtest: fuzz: the HTTP API answers 4xx, never 5xx, to 400 hostile requests
 ok 46 - fuzz: the HTTP API answers 4xx, never 5xx, to 400 hostile requests
   ---
-  duration_ms: 830.254276
+  duration_ms: 816.346343
   type: 'test'
   ...
 # Subtest: fuzz: the SMTP receiver survives raw garbage and still accepts mail
 ok 47 - fuzz: the SMTP receiver survives raw garbage and still accepts mail
   ---
-  duration_ms: 727.264814
+  duration_ms: 725.243876
   type: 'test'
   ...
 # Subtest: postgres: an event stamped within the current millisecond is already due for its webhook
 ok 48 - postgres: an event stamped within the current millisecond is already due for its webhook
   ---
-  duration_ms: 60.878471
+  duration_ms: 58.672061
   type: 'test'
   ...
 # Subtest: sqlite: per-project counts and listings are answered through an index
 ok 49 - sqlite: per-project counts and listings are answered through an index
   ---
-  duration_ms: 13.413502
+  duration_ms: 14.85128
   type: 'test'
   ...
 1..49
@@ -307,4 +307,4 @@ ok 49 - sqlite: per-project counts and listings are answered through an index
 # cancelled 0
 # skipped 0
 # todo 0
-# duration_ms 11066.252633
+# duration_ms 11503.246704

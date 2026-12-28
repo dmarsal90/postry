@@ -20,9 +20,9 @@ M09|Cliente de buzón con token de usuario separado|N|solo API keys de proyecto
 M10|Dashboard opcional|P|buzones y cola de solo lectura
 M11|Modo local/sandbox|V|suite y clean-install
 M12|Modo native (MX directo y recepción pública)|P|existe vía `smtpTransport`/`allowPublicSmtp`; sin `mode`; sin infraestructura real
-M13|Modo connected (Gmail, Graph, SMTP/IMAP)|P|autorización de cuentas Google y Microsoft; sin envío ni recepción
+M13|Modo connected (Gmail, Graph, SMTP/IMAP)|P|autorización y envío por Gmail API y Graph; sin recepción, sin SMTP/IMAP por conexión
 M14|SMTP saliente por relé externo autenticado|V|v6 verification.audit
-M15|Modo hybrid con políticas de enrutamiento|N|transporte único por proceso
+M15|Modo hybrid con políticas de enrutamiento|P|enrutado por remitente entre cuenta conectada y SMTP/captura; sin políticas por dominio
 M16|Configuración `mode/database/queue/storage` con esquema validado|P|esquema validado (`config.audit.mjs`); solo modo local y drivers sqlite/local; PostgreSQL por `PostgresStore`
 M17|`.env.example` y precedencia documentada|N|no existe
 M18|SQLite por defecto, WAL, foreign keys, busy timeout, migraciones|V|sqlite-schema.js; upgrade-history
@@ -76,8 +76,8 @@ C29|Cuarentena con liberación auditada|P|se marca; sin API de liberación
 C30|Drafts|V|contract.audit
 ''')
 section('§5 Proveedores', '''
-P01|Gmail API con OAuth2/PKCE, historyId, watch|N|-
-P02|Microsoft Graph: sendMail, delta, subscriptions|N|-
+P01|Gmail API con OAuth2/PKCE, historyId, watch|P|OAuth2/PKCE y envío (`connections.audit.mjs`, simulador); sin historyId ni watch
+P02|Microsoft Graph: sendMail, delta, subscriptions|P|OAuth2/PKCE y `sendMail` MIME (simulador); sin delta ni suscripciones
 P03|SMTP genérico con TLS verificado y credenciales|P|relé global del proceso; no por tenant ni con XOAUTH2
 P04|IMAP cliente|N|-
 P05|Tokens cifrados, refresh y revocación|U|OAuth2 con PKCE, tokens cifrados, refresh y revocación (`connections.audit.mjs`, simulador); sin cuentas reales

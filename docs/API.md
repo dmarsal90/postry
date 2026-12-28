@@ -69,7 +69,7 @@ Precedencia: en la API solo cuentan las opciones del código, no se leen variabl
 
 ## Cuentas de proveedor (OAuth2)
 
-Primera parte del modo conectado: autorizar una cuenta de Google o Microsoft. **Todavía no se envía ni se lee correo con ella**, y solo se ha probado contra un proveedor simulado.
+Modo conectado: autorizar una cuenta de Google o Microsoft y enviar con ella. **Todavía no se lee ni sincroniza correo**, y solo se ha probado contra un proveedor simulado.
 
 Necesitas tu propia app OAuth y cifrado activado (los tokens nunca se guardan en claro):
 
@@ -82,6 +82,23 @@ await Postry.create({ encryption, oauth: { google: { clientId, clientSecret }, m
 3. `listConnections`, `verifyConnection({ id })` (renueva el token si hace falta) y `removeConnection({ id })`.
 
 Permisos pedidos: Google `gmail.send` y `gmail.metadata`; Microsoft `offline_access`, `User.Read` y `Mail.Send`. Si el proveedor rechaza el refresh token la conexión pasa a `revoked` y hay que autorizar de nuevo; un fallo temporal no la cambia. Al borrar, Google revoca el permiso completo de la app para esa cuenta (también para otros proyectos tuyos que la usen) y responde `revoked: true`; Microsoft no ofrece revocar un token, así que solo se borra en Postry y el permiso se retira desde la cuenta.
+
+### Envío por la cuenta conectada
+
+Conectar una cuenta no envía nada. Hay que activar además `providerSending: true`. Entonces, un mensaje cuyo `from` es la dirección de una cuenta activa del proyecto sale por Gmail API o Microsoft Graph, sin exigir verificación DNS del dominio; el resto sigue como antes (SMTP configurado o captura local). `getMessage` muestra la vía en `via`.
+
+La vía se fija al aceptar el mensaje y nunca cambia a SMTP:
+
+| Situación | Resultado |
+|---|---|
+| Aceptado por el proveedor | `accepted_by_smtp` (aceptado, no entregado) |
+| 429, límite de cuota, 401, 503 o proveedor no alcanzable | se reintenta, respetando `Retry-After` |
+| Otro 4xx | `bounced`, sin añadir a supresiones |
+| Otro 5xx o sin respuesta | `delivery_uncertain`: no se repite sin `resolveDelivery` |
+| Conexión borrada | `bounced` |
+| Conexión revocada o `providerSending` desactivado | queda en cola hasta agotar la ventana de reintentos |
+
+`bcc` se rechaza en esta vía: el proveedor toma los destinatarios de las cabeceras y no se ha verificado que oculte esa. El proveedor firma el mensaje (no se aplica tu DKIM) y aplica sus propios límites de tamaño: Gmail documenta la subida simple que se usa aquí hasta 5 MB, así que un mensaje mayor (adjuntos grandes) puede acabar en `bounced`.
 
 HTTP: `GET`/`POST /api/v1/connections`, `POST /api/v1/connections/complete`, `POST /api/v1/connections/{id}/verify`, `DELETE /api/v1/connections/{id}`. Iniciar, completar, comprobar y borrar exigen `manage`.
 

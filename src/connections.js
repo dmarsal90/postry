@@ -2,6 +2,7 @@
 // Tokens never leave this module unsealed and are never returned to callers.
 import { randomUUID } from 'node:crypto';
 import { accountAddress, authorization, exchangeCode, hashState, PROVIDERS, refreshTokens, revokeToken, validateRedirectUri } from './oauth.js';
+import { sendRaw } from './provider-send.js';
 import { httpError } from './rules.js';
 import { encryptionContext } from './vault.js';
 const PENDING_MS = 10 * 60 * 1000;
@@ -76,6 +77,25 @@ export async function accessToken(env, owner, id) {
         await env.repository.update(owner, row.id, row.secret, { status: 'revoked', secret: row.secret });
         throw httpError('connection must be authorized again', 409);
     }
+}
+// Sends through the account chosen when the message was accepted; never through any other path.
+export async function sendThroughConnection(env, owner, via, raw, beforeSend) {
+    // Turning providerSending off also holds what was queued while it was on.
+    if (!env.sending)
+        return { kind: 'deferred', reason: 'provider_sending_disabled' };
+    const row = (await env.repository.list(owner)).find((item) => item.provider === via.provider && item.account === via.account);
+    if (!row)
+        return { kind: 'rejected', reason: 'connection_removed' };
+    let token;
+    // Nothing has left yet, so any failure here can be retried; the user may also authorize again meanwhile.
+    try {
+        ({ token } = await accessToken(env, owner, row.id));
+    }
+    catch {
+        return { kind: 'deferred', reason: 'connection_unavailable' };
+    }
+    await beforeSend();
+    return sendRaw(env.oauth.fetch, via.provider, token, raw);
 }
 // Asks the provider who the connection belongs to, refreshing the token on the way.
 export async function verifyConnection(env, { apiKey, id }) {

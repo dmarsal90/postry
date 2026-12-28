@@ -167,7 +167,7 @@ both(test, 'templates keep their versions, sealed, and any of them can be previe
   assert.equal((await store.renderTemplate({ apiKey, name: 'welcome' })).subject, 'two');
   const prefix = backend === 'postgres' ? 'postry_' : '';
   const stored = await env.query(`SELECT text_body FROM ${prefix}template_versions`);
-  assert.ok(stored.length === 2 && stored.every((row) => !row.text_body.includes('hi')));
+  assert.ok(stored.length === 2 && stored.every((row) => !row.text_body.includes('{{who}}')));
   await assert.rejects(async () => store.renderTemplate({ apiKey, name: 'welcome', version: 9 }), /not found/);
   await assert.rejects(async () => store.renderTemplate({ apiKey, name: 'welcome', version: '1' }), /positive integer/);
   await assert.rejects(async () => store.listTemplateVersions({ apiKey: env.otherKey, name: 'welcome' }), /not found/);

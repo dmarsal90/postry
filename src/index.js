@@ -21,7 +21,7 @@ import * as suppressionsOps from './sqlite/suppressions.js';
 import * as templatesOps from './sqlite/templates.js';
 import * as attachmentsOps from './sqlite/attachments.js';
 import * as connectionOps from './connections.js';
-import { connectionRepository } from './sqlite/connections.js';
+import { environment } from './sqlite/connections.js';
 import { validateOAuthClients } from './oauth.js';
 import * as messagesOps from './sqlite/messages.js';
 import * as queueOps from './sqlite/queue.js';
@@ -46,7 +46,7 @@ export class Postry {
             catch { /* platform may not support POSIX modes */ }
         }
         return new Postry(rows, dataDir, databasePath, { maxPendingJobs: config.maxPendingJobs, smtpTransport: options.smtpTransport ?? null,
-            webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch });
+            webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch, providerSending: options.providerSending === true });
     }
     static async restore({ backupPath, dataDir, sha256, ...options } = {}) {
         if (typeof backupPath !== 'string' || !backupPath || typeof dataDir !== 'string' || !dataDir)
@@ -93,6 +93,7 @@ export class Postry {
     dsnSecret;
     oauthClients;
     providerFetch;
+    providerSending;
     maxPendingJobs;
     retryWindowMs;
     smtpTransport;
@@ -103,7 +104,7 @@ export class Postry {
     closed;
     listeners;
     workers;
-    constructor(db, dataDir, databasePath, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch }) {
+    constructor(db, dataDir, databasePath, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch, providerSending }) {
         this.limits = normalizeLimits(limits);
         this.vault = createVault(encryption);
         this.revalidatedAt = 0;
@@ -127,6 +128,7 @@ export class Postry {
         this.domainResolver = domainResolver;
         this.oauthClients = oauthClients;
         this.providerFetch = providerFetch;
+        this.providerSending = providerSending;
         this.closed = false;
         this.listeners = new Set();
         this.workers = new Set();
@@ -202,7 +204,4 @@ export class Postry {
         this.listeners.clear();
         this.db.close();
     }
-}
-function environment(store) {
-    return { repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch } };
 }

@@ -24,3 +24,4 @@ export function connectionRepository(store) {
         removeExpired: (owner, instant) => run("DELETE FROM provider_connections WHERE tenant_id=? AND project_id=? AND status IN ('pending','completing') AND expires_at<=?", at(owner, instant)),
     };
 }
+export const environment = (store) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending });

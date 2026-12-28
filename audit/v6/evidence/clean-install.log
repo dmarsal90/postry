@@ -1,5 +1,5 @@
-tarball sha256 992e81be453f15ec64c889170008b71eff4be8cee9fd434dc416b294b1e687b9
-added 32 packages in 4s
+tarball sha256 fbb827543eef9b7ce7271e4930cb4f90c375b96fa3440481336f3e445c173cef
+added 32 packages in 31s
 v22.24.0
 ok - every export resolves from the installed package
 ok - README quickstart, verbatim
@@ -8,6 +8,6 @@ ok - CLI start, dashboard and packaged SDK example
 ok - SMTP receive into a mailbox
 ok - SMTP send to a local peer through the worker
 clean install: all checks passed
-added 35 packages in 6s
+added 35 packages in 2m
 TSC-OK
 exit 0

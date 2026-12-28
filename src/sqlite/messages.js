@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { recipientsOf, suppressedError, dueAt, envelopeOf, withEnvelope, httpError, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
-import { now, json, page, assertOpen, requireVerifiedDomain, authenticate, requireOwner, openBodies, transaction, recordEvent } from './context.js';
+import { now, json, page, assertOpen, requireVerifiedDomain, authenticate, requireOwner, openBodies, transaction, recordEvent, senderRoute } from './context.js';
 import { storeAttachments } from './attachments.js';
 import { suppressedAmong } from './suppressions.js';
 export function getMessage(store, { apiKey, id }) {
@@ -48,6 +48,9 @@ export function queueMessage(store, owner, messageId, message, idempotencyKey, h
     const blocked = suppressedAmong(store, { tenantId: owner.tenant_id, projectId: owner.project_id }, recipientsOf(message));
     if (blocked.length)
         throw suppressedError(blocked);
+    const via = senderRoute(store, owner, message.from);
+    if (via && message.bcc?.length)
+        throw httpError('bcc is not supported through a connected account');
     const due = dueAt(message);
     const status = due ? 'scheduled' : 'queued';
     const pending = store.db.prepare("SELECT count(*) AS count FROM jobs WHERE tenant_id=? AND project_id=? AND status IN ('queued','processing')")
@@ -55,7 +58,7 @@ export function queueMessage(store, owner, messageId, message, idempotencyKey, h
     if (pending >= store.maxPendingJobs)
         throw httpError('local queue is full', 503);
     store.db.prepare(`INSERT INTO messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash,created_at,extra_json)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(messageId, owner.tenant_id, owner.project_id, message.from, json(message.to), message.subject, store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenant_id, owner.project_id)), store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenant_id, owner.project_id)), status, idempotencyKey, hash, createdAt, json(envelopeOf(message)));
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(messageId, owner.tenant_id, owner.project_id, message.from, json(message.to), message.subject, store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenant_id, owner.project_id)), store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenant_id, owner.project_id)), status, idempotencyKey, hash, createdAt, json({ ...envelopeOf(message), ...(via ? { via } : {}) }));
     if (message.attachments)
         storeAttachments(store, { tenantId: owner.tenant_id, projectId: owner.project_id }, messageId, message.attachments);
     store.db.prepare(`INSERT INTO jobs(id,tenant_id,project_id,message_id,status,created_at,available_at,attempts,completed_at)

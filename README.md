@@ -53,7 +53,8 @@ See [API.md](docs/API.md) (Spanish) for key scopes, project limits, deletion and
 | Attachments, cc/bcc, scheduling and cancellation, suppression list, replay, template versions ([API](docs/API.md)) | Implemented; not validated against public providers |
 | IMAP, authenticated submission, ARC, attachments in drafts | Not implemented |
 | Google / Microsoft account authorization (OAuth2 + PKCE, [API](docs/API.md)) | Implemented; tested against a simulator only |
-| Gmail / Microsoft Graph sending and sync, Redis | Not implemented (`provider-adapters` only checks method names) |
+| Sending through a connected account (Gmail API, Microsoft Graph; opt-in) | Implemented; tested against a simulator only |
+| Gmail / Microsoft Graph mailbox sync, Redis | Not implemented (`provider-adapters` only checks method names) |
 | S3/R2 | Standalone `S3ObjectStore`, not wired into the engine |
 | Anti-spam/anti-phishing, antivirus scanning of attachments, ARF complaint processing | Not implemented |
 

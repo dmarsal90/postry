@@ -2,7 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { recipientsOf, suppressedError, dueAt, envelopeOf, withEnvelope, httpError, pageCursor, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
-import { timestamp, openBodies, requireOwner, requireVerifiedDomain, transaction } from './context.js';
+import { timestamp, openBodies, requireOwner, requireVerifiedDomain, transaction, senderRoute } from './context.js';
 import { storeAttachments } from './attachments.js';
 import { suppressedAmong } from './suppressions.js';
 export async function send(store, input) {
@@ -49,6 +49,9 @@ export async function queueMessage(store, client, owner, messageId, message, has
     const blocked = await suppressedAmong(client, owner, recipientsOf(message));
     if (blocked.length)
         throw suppressedError(blocked);
+    const via = await senderRoute(store, owner, message.from, client);
+    if (via && message.bcc?.length)
+        throw httpError('bcc is not supported through a connected account');
     const due = dueAt(message);
     const status = due ? 'scheduled' : 'queued';
     // Locking the project row serializes the count with the insert that follows it.
@@ -60,7 +63,7 @@ export async function queueMessage(store, client, owner, messageId, message, has
     await client.query(`INSERT INTO postry_messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash,extra_json)
     VALUES($1,$2,$3,$4,$5::jsonb,$6,$7,$8,$12,$9,$10,$11::jsonb)`, [messageId, owner.tenantId, owner.projectId, message.from, JSON.stringify(message.to), message.subject,
         store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenantId, owner.projectId)),
-        store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenantId, owner.projectId)), message.idempotencyKey, hash, JSON.stringify(envelopeOf(message)), status]);
+        store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenantId, owner.projectId)), message.idempotencyKey, hash, JSON.stringify({ ...envelopeOf(message), ...(via ? { via } : {}) }), status]);
     if (message.attachments)
         await storeAttachments(store, client, owner, messageId, message.attachments);
     await client.query(`INSERT INTO postry_jobs(id,tenant_id,project_id,payload,status,created_at,available_at)

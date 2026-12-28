@@ -190,7 +190,7 @@ export function startWorker(store: Postry, { workerId = randomUUID(), pollInterv
       try {
         let processed = 0;
         while (!stopped && processed < 50) {
-          const result = store.smtpTransport ? await store.deliverNext({ workerId, leaseMs }) : store.processNext({ workerId, leaseMs });
+          const result = store.smtpTransport || store.providerSending ? await store.deliverNext({ workerId, leaseMs }) : store.processNext({ workerId, leaseMs });
           if (!result) break;
           processed += 1;
           await store.dispatchEvents();

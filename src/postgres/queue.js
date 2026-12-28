@@ -26,7 +26,7 @@ export function startWorker(store, { workerId = randomUUID(), pollIntervalMs = 2
                 const job = await store.claimMessage({ workerId, leaseMs });
                 if (!job)
                     break;
-                if (store.smtpTransport)
+                if (store.smtpTransport || store.providerSending)
                     await store.deliverClaimed(job);
                 else
                     await store.completeMessage({ tenantId: job.tenant_id, projectId: job.project_id, jobId: job.id, workerId: job.workerId });

@@ -17,6 +17,8 @@ export interface PostryOptions {
   domainResolver?: TxtResolver;
   oauth?: OAuthClients;
   providerFetch?: typeof fetch;
+  // Lets messages from a connected account leave through Gmail or Graph. Off by default.
+  providerSending?: boolean;
 }
 
 export declare class Postry {

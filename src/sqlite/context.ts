@@ -6,6 +6,7 @@ import { forbidden, limitReached } from '../access.js';
 import { domainOfAddress } from '../domain-verification.js';
 import { httpError, pageCursor } from '../rules.js';
 import { encryptionContext } from '../vault.js';
+import type { Route } from '../connections.js';
 import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, Scope, OAuthClients } from '../../types/common.js';
 import type { Postry } from '../index.js';
 
@@ -17,14 +18,14 @@ export interface KeyRow { tenant_id: string; project_id: string; scopes: string 
 export interface Settings {
   maxPendingJobs: number; smtpTransport: SmtpTransport | null; webhook: Webhook | null; allowPublicSmtp: boolean;
   domainResolver: TxtResolver; limits?: Limits; encryption?: Encryption | null;
-  oauthClients: OAuthClients; providerFetch: typeof fetch;
+  oauthClients: OAuthClients; providerFetch: typeof fetch; providerSending: boolean;
 }
 
 export interface EventInput { tenantId: string; projectId: string; messageId?: string | null; type: string; data: unknown }
 
 export interface Job {
   id: string; tenantId: string; projectId: string; messageId: string; attempts: number; workerId: string; leaseExpiresAt: string;
-  message: { from: string; to: string[]; subject: string; text: string; html: string };
+  message: { from: string; to: string[]; subject: string; text: string; html: string; via?: { provider: 'google' | 'microsoft'; account: string } };
 }
 
 export const now = () => new Date().toISOString();
@@ -61,7 +62,16 @@ export function recordEvent(store: Postry, { tenantId, projectId, messageId = nu
   return id;
 }
 
+// Only an explicit providerSending lets a connected account carry mail.
+export function senderRoute(store: Postry, { tenant_id: tenantId, project_id: projectId }: { tenant_id: string; project_id: string }, from: string): Route | undefined {
+  if (!store.providerSending) return undefined;
+  return store.db.prepare("SELECT provider,account FROM provider_connections WHERE tenant_id=? AND project_id=? AND account=? AND status='active' ORDER BY created_at,id LIMIT 1")
+    .get(tenantId, projectId, from.toLowerCase());
+}
+
 export function requireVerifiedDomain(store: Postry, owner: KeyRow, address: string, resource: string): void {
+  // The provider already proved who owns a connected account.
+  if (resource === 'sender' && senderRoute(store, owner, address)) return;
   const domain = domainOfAddress(address);
   if (!store.smtpTransport && owner.tenant_id === 'local' && domain.endsWith('.test')) return;
   const verified = store.db.prepare('SELECT 1 FROM verified_domains WHERE domain=? AND tenant_id=? AND project_id=? AND verified_at IS NOT NULL')

@@ -36,7 +36,17 @@ export function recordEvent(store, { tenantId, projectId, messageId = null, type
     VALUES(?,?,?,?,?,?,'queued',0,?,?)`).run(id, tenantId, projectId, messageId, type, JSON.stringify(payload), createdAt, createdAt);
     return id;
 }
+// Only an explicit providerSending lets a connected account carry mail.
+export function senderRoute(store, { tenant_id: tenantId, project_id: projectId }, from) {
+    if (!store.providerSending)
+        return undefined;
+    return store.db.prepare("SELECT provider,account FROM provider_connections WHERE tenant_id=? AND project_id=? AND account=? AND status='active' ORDER BY created_at,id LIMIT 1")
+        .get(tenantId, projectId, from.toLowerCase());
+}
 export function requireVerifiedDomain(store, owner, address, resource) {
+    // The provider already proved who owns a connected account.
+    if (resource === 'sender' && senderRoute(store, owner, address))
+        return;
     const domain = domainOfAddress(address);
     if (!store.smtpTransport && owner.tenant_id === 'local' && domain.endsWith('.test'))
         return;

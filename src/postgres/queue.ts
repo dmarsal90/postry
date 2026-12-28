@@ -29,7 +29,7 @@ export function startWorker(store: PostgresStore, { workerId = randomUUID(), pol
       for (let processed = 0; processed < 50 && !stopped; processed += 1) {
         const job = await store.claimMessage({ workerId, leaseMs });
         if (!job) break;
-        if (store.smtpTransport) await store.deliverClaimed(job);
+        if (store.smtpTransport || store.providerSending) await store.deliverClaimed(job);
         else await store.completeMessage({ tenantId: job.tenant_id, projectId: job.project_id, jobId: job.id, workerId: job.workerId });
       }
       if (!stopped) await store.dispatchEvents();

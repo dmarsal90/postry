@@ -195,7 +195,7 @@ export function startWorker(store, { workerId = randomUUID(), pollIntervalMs = 2
             try {
                 let processed = 0;
                 while (!stopped && processed < 50) {
-                    const result = store.smtpTransport ? await store.deliverNext({ workerId, leaseMs }) : store.processNext({ workerId, leaseMs });
+                    const result = store.smtpTransport || store.providerSending ? await store.deliverNext({ workerId, leaseMs }) : store.processNext({ workerId, leaseMs });
                     if (!result)
                         break;
                     processed += 1;

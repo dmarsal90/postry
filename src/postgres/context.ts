@@ -1,5 +1,6 @@
 // PostgreSQL: what every operation needs: authentication, ownership, quotas and transactions.
 import { createHash, randomUUID } from 'node:crypto';
+import type { Route } from '../connections.js';
 import type { PoolClient, Queryable } from 'pg';
 import { forbidden, limitReached } from '../access.js';
 import { domainOfAddress } from '../domain-verification.js';
@@ -78,7 +79,16 @@ export async function deleteOne(store: PostgresStore, apiKey: string | undefined
   return { deleted: true };
 }
 
+// Only an explicit providerSending lets a connected account carry mail.
+export async function senderRoute(store: PostgresStore, { tenantId, projectId }: Owner, from: string, client: Queryable = store.pool): Promise<Route | undefined> {
+  if (!store.providerSending) return undefined;
+  return (await client.query("SELECT provider,account FROM postry_provider_connections WHERE tenant_id=$1 AND project_id=$2 AND account=$3 AND status='active' ORDER BY created_at,id LIMIT 1",
+    [tenantId, projectId, from.toLowerCase()])).rows[0];
+}
+
 export async function requireVerifiedDomain(store: PostgresStore, owner: Owner, value: string, resource: string, client: Queryable = store.pool): Promise<void> {
+  // The provider already proved who owns a connected account.
+  if (resource === 'sender' && await senderRoute(store, owner, value, client)) return;
   const domain = domainOfAddress(value);
   const result = await client.query(`SELECT 1 FROM postry_verified_domains WHERE domain=$1 AND tenant_id=$2
     AND project_id=$3 AND verified_at IS NOT NULL`, [domain, owner.tenantId, owner.projectId]);
