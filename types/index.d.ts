@@ -6,7 +6,9 @@ export interface PostryOptions {
   mode?: 'local';
   dataDir?: string;
   databaseFile?: string;
-  queue?: { maxPendingJobs?: number };
+  database?: { driver?: 'sqlite' };
+  queue?: { driver?: 'sqlite'; maxPendingJobs?: number };
+  storage?: { driver?: 'local' };
   smtpTransport?: SmtpTransport | null;
   webhook?: Webhook | null;
   limits?: Limits;
