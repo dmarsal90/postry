@@ -1,8 +1,9 @@
 // PostgreSQL: submitting and reading outbound mail.
 import { randomUUID } from 'node:crypto';
-import { dueAt, envelopeOf, withEnvelope, httpError, pageCursor, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
+import { recipientsOf, suppressedError, dueAt, envelopeOf, withEnvelope, httpError, pageCursor, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import { timestamp, openBodies, requireOwner, requireVerifiedDomain, transaction } from './context.js';
+import { suppressedAmong } from './suppressions.js';
 export async function send(store, input) {
     const owner = await requireOwner(store, input?.apiKey, 'send');
     const message = { ...validateMessage(input), idempotencyKey: validateIdempotencyKey(input.idempotencyKey) };
@@ -44,6 +45,9 @@ export async function send(store, input) {
 }
 // Inside the caller's transaction: the quota check, the stored message, its job and the queued event.
 export async function queueMessage(store, client, owner, messageId, message, hash) {
+    const blocked = await suppressedAmong(client, owner, recipientsOf(message));
+    if (blocked.length)
+        throw suppressedError(blocked);
     const due = dueAt(message);
     const status = due ? 'scheduled' : 'queued';
     // Locking the project row serializes the count with the insert that follows it.
@@ -81,6 +85,28 @@ export async function cancel(store, { apiKey, id }) {
         const event = { id: randomUUID(), type: 'message.cancelled', createdAt: timestamp(), data: { messageId: String(id) } };
         await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)', [event.id, ...scope, event.type, JSON.stringify(event)]);
         return { id: String(id), status: 'cancelled' };
+    });
+}
+// Sends a failed message again, to the recipients that did not get it. An uncertain one goes through resolveDelivery.
+export async function replay(store, { apiKey, id }) {
+    const owner = await requireOwner(store, apiKey, 'send');
+    const scope = [owner.tenantId, owner.projectId, String(id)];
+    return transaction(store, async (client) => {
+        const message = await client.query('SELECT status FROM postry_messages WHERE tenant_id=$1 AND project_id=$2 AND id::text=$3 FOR UPDATE', scope);
+        if (!message.rowCount)
+            throw httpError('message not found', 404);
+        if (!['failed', 'bounced', 'partial_bounce'].includes(message.rows[0].status))
+            throw httpError('only a failed or bounced message can be replayed', 409);
+        const pending = await client.query(`SELECT count(*)::integer AS count FROM postry_jobs WHERE tenant_id=$1 AND project_id=$2 AND status IN ('queued','processing')`, [owner.tenantId, owner.projectId]);
+        if (pending.rows[0].count >= store.maxPendingJobs)
+            throw httpError('PostgreSQL queue is full', 503);
+        await client.query("UPDATE postry_delivery_recipients SET status='queued',updated_at=clock_timestamp() WHERE tenant_id=$1 AND project_id=$2 AND message_id::text=$3 AND status='bounced'", scope);
+        await client.query(`UPDATE postry_jobs SET status='queued',attempts=0,created_at=clock_timestamp(),available_at=clock_timestamp(),completed_at=NULL,last_error_code=NULL
+      WHERE tenant_id=$1 AND project_id=$2 AND payload->>'messageId'=$3`, scope);
+        await client.query("UPDATE postry_messages SET status='queued' WHERE tenant_id=$1 AND project_id=$2 AND id::text=$3", scope);
+        const event = { id: randomUUID(), type: 'message.replayed', createdAt: timestamp(), data: { messageId: String(id) } };
+        await client.query('INSERT INTO postry_events(id,tenant_id,project_id,message_id,event_type,payload) VALUES($1,$2,$3,$4,$5,$6::jsonb)', [event.id, ...scope, event.type, JSON.stringify(event)]);
+        return { id: String(id), status: 'queued' };
     });
 }
 export async function listMessages(store, { apiKey, limit = 50, before, beforeId } = {}) {

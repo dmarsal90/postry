@@ -20,6 +20,7 @@ import * as domainsOps from './sqlite/domains.js';
 import * as mailboxesOps from './sqlite/mailboxes.js';
 import * as contentOps from './sqlite/content.js';
 import * as maintenanceOps from './sqlite/maintenance.js';
+import * as suppressionsOps from './sqlite/suppressions.js';
 import * as messagesOps from './sqlite/messages.js';
 import * as queueOps from './sqlite/queue.js';
 import * as deliveryOps from './sqlite/delivery.js';
@@ -138,6 +139,10 @@ export class Postry {
   failJob(...args: Args<typeof queueOps.failJob>) { return queueOps.failJob(this, ...args); }
   processNext(...args: Args<typeof queueOps.processNext>) { return queueOps.processNext(this, ...args); }
   deliverNext(...args: Args<typeof deliveryOps.deliverNext>) { return deliveryOps.deliverNext(this, ...args); }
+  replay(...args: Args<typeof messagesOps.replay>) { return messagesOps.replay(this, ...args); }
+  addSuppression(...args: Args<typeof suppressionsOps.addSuppression>) { return suppressionsOps.addSuppression(this, ...args); }
+  listSuppressions(...args: Args<typeof suppressionsOps.listSuppressions>) { return suppressionsOps.listSuppressions(this, ...args); }
+  removeSuppression(...args: Args<typeof suppressionsOps.removeSuppression>) { return suppressionsOps.removeSuppression(this, ...args); }
   cancel(...args: Args<typeof messagesOps.cancel>) { return messagesOps.cancel(this, ...args); }
   resolveDelivery(...args: Args<typeof deliveryOps.resolveDelivery>) { return deliveryOps.resolveDelivery(this, ...args); }
   startWorker(...args: Args<typeof queueOps.startWorker>) { return queueOps.startWorker(this, ...args); }

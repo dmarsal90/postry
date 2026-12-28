@@ -140,6 +140,24 @@ export class PostryClient {
     return this.#request('/api/v1/purge', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ before }) });
   }
 
+  replayMessage(id) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/replay`, { method: 'POST' });
+  }
+
+  listSuppressions() {
+    return this.#request('/api/v1/suppressions');
+  }
+
+  addSuppression(address, reason) {
+    return this.#request('/api/v1/suppressions', {
+      method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address, reason }),
+    });
+  }
+
+  removeSuppression(address) {
+    return this.#request(`/api/v1/suppressions/${encodeURIComponent(address)}`, { method: 'DELETE' });
+  }
+
   cancelMessage(id) {
     return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
   }

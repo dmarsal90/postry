@@ -41,6 +41,12 @@ Los listados aceptan `before=<ISO>` y `beforeId=<id>` para paginar hacia atrás:
 
 `sendAt` (ISO 8601, hasta un año) deja el mensaje en `scheduled` hasta esa hora; una hora pasada se envía ya. `cancel({ apiKey, id })` o `POST /api/v1/messages/{id}/cancel` lo pasa a `cancelled` solo si ningún worker ha empezado a entregarlo (409 en caso contrario). `tags` (hasta 10) y `metadata` (hasta 20 claves de texto) se guardan y se devuelven, pero no viajan en el correo.
 
+## Supresiones y replay
+
+Cada proyecto tiene una lista de direcciones a las que no se envía: `addSuppression`/`listSuppressions`/`removeSuppression` o `/api/v1/suppressions`. Enviar a una dirección suprimida devuelve 422; si se suprime después de encolar, no se contacta. Se añaden solas cuando el servidor rechaza el destinatario en `RCPT` (550, 551, 553) o llega un DSN autenticado `5.1.x`. Las quejas (`complaint`) se registran a mano: no se procesan informes ARF.
+
+`replay({ apiKey, id })` o `POST /api/v1/messages/{id}/replay` vuelve a encolar un mensaje `failed`, `bounced` o `partial_bounce`, solo hacia quien no lo recibió, y deja el evento `message.replayed` (sin identificar aún al operador). Los inciertos se resuelven con `resolve`.
+
 ## Claves, permisos y límites
 
 - Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.

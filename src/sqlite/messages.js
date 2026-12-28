@@ -1,8 +1,9 @@
 // SQLite: submitting and reading outbound mail.
 import { randomUUID } from 'node:crypto';
-import { dueAt, envelopeOf, withEnvelope, httpError, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
+import { recipientsOf, suppressedError, dueAt, envelopeOf, withEnvelope, httpError, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import { now, json, page, assertOpen, requireVerifiedDomain, authenticate, requireOwner, openBodies, transaction, recordEvent } from './context.js';
+import { suppressedAmong } from './suppressions.js';
 export function getMessage(store, { apiKey, id }) {
     const owner = requireOwner(store, apiKey, 'read');
     const row = store.db.prepare('SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra,status,created_at AS createdAt FROM messages WHERE id=? AND tenant_id=? AND project_id=?')
@@ -43,6 +44,9 @@ export function send(store, input) {
 }
 // Inside the caller's transaction: the quota check, the stored message and its job.
 export function queueMessage(store, owner, messageId, message, idempotencyKey, hash, createdAt) {
+    const blocked = suppressedAmong(store, { tenantId: owner.tenant_id, projectId: owner.project_id }, recipientsOf(message));
+    if (blocked.length)
+        throw suppressedError(blocked);
     const due = dueAt(message);
     const status = due ? 'scheduled' : 'queued';
     const pending = store.db.prepare("SELECT count(*) AS count FROM jobs WHERE tenant_id=? AND project_id=? AND status IN ('queued','processing')")
@@ -73,6 +77,28 @@ export function cancel(store, { apiKey, id }) {
         store.db.prepare("UPDATE messages SET status='cancelled' WHERE tenant_id=? AND project_id=? AND id=?").run(...scope);
         recordEvent(store, { tenantId: owner.tenant_id, projectId: owner.project_id, messageId: String(id), type: 'message.cancelled', data: { messageId: String(id) } });
         return { id: String(id), status: 'cancelled' };
+    });
+}
+// Sends a failed message again, to the recipients that did not get it. An uncertain one goes through resolveDelivery.
+export function replay(store, { apiKey, id }) {
+    assertOpen(store);
+    const owner = requireOwner(store, apiKey, 'send');
+    const scope = [owner.tenant_id, owner.project_id, String(id)];
+    return transaction(store, () => {
+        const message = store.db.prepare('SELECT status FROM messages WHERE tenant_id=? AND project_id=? AND id=?').get(...scope);
+        if (!message)
+            throw httpError('message not found', 404);
+        if (!['failed', 'bounced', 'partial_bounce'].includes(message.status))
+            throw httpError('only a failed or bounced message can be replayed', 409);
+        const pending = store.db.prepare("SELECT count(*) AS count FROM jobs WHERE tenant_id=? AND project_id=? AND status IN ('queued','processing')").get(owner.tenant_id, owner.project_id).count;
+        if (pending >= store.maxPendingJobs)
+            throw httpError('local queue is full', 503);
+        store.db.prepare("UPDATE delivery_recipients SET status='queued',updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND status='bounced'").run(now(), ...scope);
+        store.db.prepare("UPDATE jobs SET status='queued',attempts=0,created_at=?,available_at=?,completed_at=NULL,last_error_code=NULL WHERE tenant_id=? AND project_id=? AND message_id=?")
+            .run(now(), now(), ...scope);
+        store.db.prepare("UPDATE messages SET status='queued' WHERE tenant_id=? AND project_id=? AND id=?").run(...scope);
+        recordEvent(store, { tenantId: owner.tenant_id, projectId: owner.project_id, messageId: String(id), type: 'message.replayed', data: { messageId: String(id) } });
+        return { id: String(id), status: 'queued' };
     });
 }
 export function listMessages(store, { apiKey, limit = 50, before, beforeId } = {}) {

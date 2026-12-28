@@ -3,6 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { attemptDelivery, deliveryRetryDelay, retriesExhausted, finalStatus, validateResolution, recipientCounts, statusAfterReport, messageReference, matchesReference, DSN_OUTCOMES } from '../delivery.js';
 import { recipientsOf, httpError } from '../rules.js';
 import { timestamp, requireOwner, recordEvent } from './context.js';
+import { suppress, suppressedAmong } from './suppressions.js';
 export async function deliverNext(store, options = {}) {
     if (!store.smtpTransport)
         throw new Error('smtpTransport must be configured to deliver PostgreSQL jobs');
@@ -42,6 +43,8 @@ export async function applyDsn(store, client, report, tenantId, projectId) {
     VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING`, [createHash('sha256').update(JSON.stringify([tenantId, projectId, report])).digest('hex'), ...scope, report.recipient, report.action]);
     if (!inserted.rowCount)
         return;
+    if (report.action === 'failed' && report.status?.startsWith('5.1.'))
+        await suppress(client, { tenantId, projectId }, report.recipient, 'hard_bounce');
     if (outcome.recipient) {
         await client.query(`UPDATE postry_delivery_recipients SET status=$5,response_code=$6,updated_at=clock_timestamp()
       WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND lower(recipient)=$4`, [...scope, report.recipient, outcome.recipient, report.responseCode]);
@@ -71,8 +74,15 @@ export async function deliverClaimedWithLease(store, job) {
         await event('delivery.uncertain', { reason: 'worker_interrupted' });
     const pending = await store.pool.query(`SELECT recipient FROM postry_delivery_recipients
     WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 AND status='queued' ORDER BY recipient`, scope);
+    // Suppressed after the message was submitted: never contacted.
+    const suppressed = new Set(await suppressedAmong(store.pool, { tenantId, projectId }, pending.rows.map((row) => row.recipient)));
+    for (const recipient of suppressed) {
+        await setRecipient(recipient, 'bounced', null, 0);
+        await event('delivery.suppressed', { recipient });
+    }
+    const recipients = pending.rows.map((row) => row.recipient).filter((recipient) => !suppressed.has(recipient));
     const outcome = await attemptDelivery({
-        transport: store.smtpTransport, message: job.message, messageId, reference: messageReference(await dsnKey(store), messageId), recipients: pending.rows.map((row) => row.recipient),
+        transport: store.smtpTransport, message: job.message, messageId, reference: messageReference(await dsnKey(store), messageId), recipients,
         markSending: async (list) => {
             if (job.leaseHeartbeatError?.())
                 throw Object.assign(new Error('SMTP delivery lease could not be renewed'), { code: 'LEASE_RENEWAL_FAILED' });
@@ -89,6 +99,8 @@ export async function deliverClaimedWithLease(store, job) {
         await setRecipient(recipient, 'delivery_uncertain');
         await event('delivery.uncertain', { recipient });
     }
+    for (const recipient of outcome.hardBounces)
+        await suppress(store.pool, { tenantId, projectId }, recipient, 'hard_bounce');
     return settleDelivery(store, job, scope, outcome);
 }
 export async function recipientRows(store, client, scope) {

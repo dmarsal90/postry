@@ -16,6 +16,7 @@ import * as contentOps from './postgres/content.js';
 import * as inboundOps from './postgres/inbound.js';
 import * as queueOps from './postgres/queue.js';
 import * as eventsOps from './postgres/events.js';
+import * as suppressionsOps from './postgres/suppressions.js';
 import * as messagesOps from './postgres/messages.js';
 import * as deliveryOps from './postgres/delivery.js';
 export class PostgresStore {
@@ -102,6 +103,10 @@ export class PostgresStore {
     claimMessage(...args) { return queueOps.claimMessage(this, ...args); }
     deliverNext(...args) { return deliveryOps.deliverNext(this, ...args); }
     deliverClaimed(...args) { return deliveryOps.deliverClaimed(this, ...args); }
+    replay(...args) { return messagesOps.replay(this, ...args); }
+    addSuppression(...args) { return suppressionsOps.addSuppression(this, ...args); }
+    listSuppressions(...args) { return suppressionsOps.listSuppressions(this, ...args); }
+    removeSuppression(...args) { return suppressionsOps.removeSuppression(this, ...args); }
     cancel(...args) { return messagesOps.cancel(this, ...args); }
     resolveDelivery(...args) { return deliveryOps.resolveDelivery(this, ...args); }
     completeMessage(...args) { return queueOps.completeMessage(this, ...args); }

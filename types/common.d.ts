@@ -52,6 +52,9 @@ export interface DraftInput extends Keyed, Envelope { id?: string; from: string;
 export interface SendDraftInput extends ById { idempotencyKey?: string }
 export interface TemplateInput extends Keyed { name: string; subject: string; text?: string; html?: string }
 export interface RenderInput extends Keyed { name: string; variables?: Record<string, unknown> }
+export interface SuppressionInput extends Keyed { address: string; reason?: 'manual' | 'complaint' }
+export interface SuppressionPaging extends Keyed { limit?: number; after?: string }
+export interface Suppression { address: string; reason: string; createdAt: string | Date }
 export interface ResolveInput extends ById { action: 'accepted' | 'bounced' | 'retry' }
 export interface SendResult { id: string; status: string; duplicate: boolean }
 
@@ -120,6 +123,7 @@ export interface ContentStore {
 export interface MessageStore {
   send(input: SendInput): Awaitable<SendResult>;
   cancel(input: ById): Awaitable<{ id: string; status: string }>;
+  replay(input: ById): Awaitable<{ id: string; status: string }>;
   getMessage(input: ById): Awaitable<Message>;
   listMessages(input: Paging): Awaitable<Message[]>;
   resolveDelivery(input: ResolveInput): Awaitable<{ id: string; status: string }>;
@@ -140,4 +144,9 @@ export interface StoreRuntime {
   startWorker(options?: WorkerOptions): Worker;
   close(): Promise<void>;
 }
-export interface MailStore extends AccountStore, DomainStore, MailboxStore, ContentStore, MessageStore, EventStore, MaintenanceStore, StoreRuntime {}
+export interface SuppressionStore {
+  addSuppression(input: SuppressionInput): Awaitable<{ address: string; reason: string }>;
+  listSuppressions(input: SuppressionPaging): Awaitable<Suppression[]>;
+  removeSuppression(input: Keyed & { address: string }): Awaitable<{ deleted: boolean }>;
+}
+export interface MailStore extends SuppressionStore, AccountStore, DomainStore, MailboxStore, ContentStore, MessageStore, EventStore, MaintenanceStore, StoreRuntime {}

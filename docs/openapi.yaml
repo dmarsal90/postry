@@ -67,6 +67,36 @@ paths:
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: No existe en el proyecto }
         '409': { description: Ya se está entregando o ha terminado }
+  /api/v1/messages/{messageId}/replay:
+    post:
+      summary: Vuelve a encolar un mensaje fallido o rebotado
+      parameters:
+        - { name: messageId, in: path, required: true, schema: { type: string } }
+      responses:
+        '202': { description: Encolado de nuevo }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No existe en el proyecto }
+        '409': { description: El mensaje no está fallido ni rebotado }
+  /api/v1/suppressions:
+    get:
+      summary: Lista las direcciones suprimidas del proyecto (paginación con limit y after)
+      responses:
+        '200': { description: Lista de direcciones }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      summary: Suprime una dirección (reason manual o complaint)
+      responses:
+        '201': { description: Dirección suprimida }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/suppressions/{address}:
+    delete:
+      summary: Quita una dirección de la lista
+      parameters:
+        - { name: address, in: path, required: true, schema: { type: string, format: email } }
+      responses:
+        '200': { description: Quitada }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No estaba en la lista }
   /api/v1/messages:
     get:
       summary: Lista mensajes salientes del proyecto autenticado

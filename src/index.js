@@ -16,6 +16,7 @@ import * as domainsOps from './sqlite/domains.js';
 import * as mailboxesOps from './sqlite/mailboxes.js';
 import * as contentOps from './sqlite/content.js';
 import * as maintenanceOps from './sqlite/maintenance.js';
+import * as suppressionsOps from './sqlite/suppressions.js';
 import * as messagesOps from './sqlite/messages.js';
 import * as queueOps from './sqlite/queue.js';
 import * as deliveryOps from './sqlite/delivery.js';
@@ -149,6 +150,10 @@ export class Postry {
     failJob(...args) { return queueOps.failJob(this, ...args); }
     processNext(...args) { return queueOps.processNext(this, ...args); }
     deliverNext(...args) { return deliveryOps.deliverNext(this, ...args); }
+    replay(...args) { return messagesOps.replay(this, ...args); }
+    addSuppression(...args) { return suppressionsOps.addSuppression(this, ...args); }
+    listSuppressions(...args) { return suppressionsOps.listSuppressions(this, ...args); }
+    removeSuppression(...args) { return suppressionsOps.removeSuppression(this, ...args); }
     cancel(...args) { return messagesOps.cancel(this, ...args); }
     resolveDelivery(...args) { return deliveryOps.resolveDelivery(this, ...args); }
     startWorker(...args) { return queueOps.startWorker(this, ...args); }

@@ -14,6 +14,12 @@ export function assertKnownOptions(options, known, label) {
     if (unknown !== undefined)
         throw new TypeError(`unknown ${label} option: ${unknown}`);
 }
+export function validateSuppressionReason(reason = 'manual') {
+    if (reason !== 'manual' && reason !== 'complaint')
+        throw httpError('reason must be manual or complaint');
+    return reason;
+}
+export const suppressedError = (addresses) => httpError(`recipient is suppressed: ${addresses[0]}`, 422);
 export function validateLimit(limit) {
     if (!Number.isInteger(limit) || limit < 1 || limit > 100)
         throw httpError('limit must be an integer from 1 to 100');

@@ -3,6 +3,7 @@ import { recipientsOf } from '../rules.js';
 import { createHash } from 'node:crypto';
 import { attemptDelivery, deliveryRetryDelay, retriesExhausted, finalStatus, validateResolution, recipientCounts, statusAfterReport, messageReference, matchesReference, DSN_OUTCOMES, DEFAULT_MAX_ATTEMPTS } from '../delivery.js';
 import { now, json, assertOpen, recordEvent, authenticate } from './context.js';
+import { suppress, suppressedAmong } from './suppressions.js';
 export async function deliverNext(store, options = {}) {
     assertOpen(store);
     if (!store.smtpTransport)
@@ -34,8 +35,15 @@ export async function deliverNext(store, options = {}) {
             .run(now(), ...scope);
         if (interrupted.changes)
             event('delivery.uncertain', { reason: 'worker_interrupted' });
-        const recipients = store.db.prepare("SELECT recipient FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND message_id=? AND status='queued' ORDER BY recipient")
+        const queued = store.db.prepare("SELECT recipient FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND message_id=? AND status='queued' ORDER BY recipient")
             .all(...scope).map((row) => row.recipient);
+        // Suppressed after the message was submitted: never contacted.
+        const suppressed = new Set(suppressedAmong(store, job, queued));
+        for (const recipient of suppressed) {
+            setRecipient(recipient, 'bounced', null, 0);
+            event('delivery.suppressed', { recipient });
+        }
+        const recipients = queued.filter((recipient) => !suppressed.has(recipient));
         const outcome = await attemptDelivery({
             transport: store.smtpTransport, message: job.message, messageId: job.messageId, reference: messageReference(store.dsnSecret, job.messageId), recipients,
             markSending: (list) => { for (const recipient of list)
@@ -50,6 +58,8 @@ export async function deliverNext(store, options = {}) {
             setRecipient(recipient, 'delivery_uncertain');
             event('delivery.uncertain', { recipient });
         }
+        for (const recipient of outcome.hardBounces)
+            suppress(store, job, recipient, 'hard_bounce');
         return settleDelivery(store, job, outcome);
     }
     finally {
@@ -146,6 +156,8 @@ export function applyDsn(store, report, tenantId, projectId) {
         .run(createHash('sha256').update(json([tenantId, projectId, report])).digest('hex'), ...scope, report.recipient, report.action, now());
     if (inserted.changes !== 1)
         return;
+    if (report.action === 'failed' && report.status?.startsWith('5.1.'))
+        suppress(store, { tenantId, projectId }, report.recipient, 'hard_bounce');
     if (outcome.recipient) {
         store.db.prepare('UPDATE delivery_recipients SET status=?,response_code=?,updated_at=? WHERE tenant_id=? AND project_id=? AND message_id=? AND lower(recipient)=?')
             .run(outcome.recipient, report.responseCode, now(), ...scope, report.recipient);

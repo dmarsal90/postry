@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer,type IncomingMessage,type Server,type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Listener,ListenOptions,MailStore } from '../types/common.js';
+import type { Listener,ListenOptions,MailStore,SuppressionInput } from '../types/common.js';
 import { httpError,MAX_MESSAGE_BYTES } from './rules.js';
 
 const DASHBOARD_FILES = new Map<string, [string, string]>([
@@ -43,6 +43,10 @@ const ROUTES: Route[] = [
   }, (result: { duplicate: boolean }) => (result.duplicate ? 200 : 202)],
   ['POST', /^messages\/([^/]+)\/cancel$/, (s, c) => s.cancel({ apiKey: c.apiKey, id: c.params[0] })],
   ['POST', /^messages\/([^/]+)\/resolve$/, async (s, c) => s.resolveDelivery({ apiKey: c.apiKey, id: c.params[0], action: (await c.body()).action }), 200, 1024],
+  ['POST', /^messages\/([^/]+)\/replay$/, (s, c) => s.replay({ apiKey: c.apiKey, id: c.params[0] }), 202],
+  ['GET', /^suppressions$/, (s, c) => listOf(s.listSuppressions({ apiKey: c.apiKey, limit: paging(c).limit, after: c.query.get('after') ?? undefined }))],
+  ['POST', /^suppressions$/, async (s, c) => { const { address, reason } = await c.body(); return s.addSuppression({ apiKey: c.apiKey, address, reason } as SuppressionInput); }, 201, 1024],
+  ['DELETE', /^suppressions\/([^/]+)$/, (s, c) => s.removeSuppression({ apiKey: c.apiKey, address: c.params[0] })],
   ['GET', /^drafts$/, (s, c) => listOf(s.listDrafts({ apiKey: c.apiKey, ...paging(c) }))],
   ['POST', /^drafts$/, async (s, c) => s.saveDraft({ ...await c.body(), apiKey: c.apiKey }), 201],
   ['POST', /^drafts\/([^/]+)\/send$/, (s, c) => s.sendDraft({ apiKey: c.apiKey, id: c.params[0], idempotencyKey: c.idempotencyKey }), 202],

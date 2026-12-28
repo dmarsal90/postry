@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging } from './common.js';
 
 export type * from './common.js';
 
@@ -51,6 +51,10 @@ export declare class Postry {
   send(input: SendInput): SendResult;
   getMessage(input: ById): Message;
   listMessages(input: Paging): Message[];
+  replay(input: ById): { id: string; status: string };
+  addSuppression(input: SuppressionInput): { address: string; reason: string };
+  listSuppressions(input: SuppressionPaging): Suppression[];
+  removeSuppression(input: Keyed & { address: string }): { deleted: boolean };
   cancel(input: ById): { id: string; status: string };
   resolveDelivery(input: ResolveInput): { id: string; status: string };
   listEvents(input: Paging): Array<{ id: string; type: string }>;

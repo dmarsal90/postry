@@ -18,6 +18,13 @@ export function assertKnownOptions(options: object, known: readonly string[], la
   if (unknown !== undefined) throw new TypeError(`unknown ${label} option: ${unknown}`);
 }
 
+export function validateSuppressionReason(reason: unknown = 'manual'): 'manual' | 'complaint' {
+  if (reason !== 'manual' && reason !== 'complaint') throw httpError('reason must be manual or complaint');
+  return reason;
+}
+
+export const suppressedError = (addresses: string[]) => httpError(`recipient is suppressed: ${addresses[0]}`, 422);
+
 export function validateLimit(limit: number): void {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw httpError('limit must be an integer from 1 to 100');
 }

@@ -20,6 +20,7 @@ import * as contentOps from './postgres/content.js';
 import * as inboundOps from './postgres/inbound.js';
 import * as queueOps from './postgres/queue.js';
 import * as eventsOps from './postgres/events.js';
+import * as suppressionsOps from './postgres/suppressions.js';
 import * as messagesOps from './postgres/messages.js';
 import * as deliveryOps from './postgres/delivery.js';
 
@@ -109,6 +110,10 @@ export class PostgresStore {
   claimMessage(...args: Args<typeof queueOps.claimMessage>) { return queueOps.claimMessage(this, ...args); }
   deliverNext(...args: Args<typeof deliveryOps.deliverNext>) { return deliveryOps.deliverNext(this, ...args); }
   deliverClaimed(...args: Args<typeof deliveryOps.deliverClaimed>) { return deliveryOps.deliverClaimed(this, ...args); }
+  replay(...args: Args<typeof messagesOps.replay>) { return messagesOps.replay(this, ...args); }
+  addSuppression(...args: Args<typeof suppressionsOps.addSuppression>) { return suppressionsOps.addSuppression(this, ...args); }
+  listSuppressions(...args: Args<typeof suppressionsOps.listSuppressions>) { return suppressionsOps.listSuppressions(this, ...args); }
+  removeSuppression(...args: Args<typeof suppressionsOps.removeSuppression>) { return suppressionsOps.removeSuppression(this, ...args); }
   cancel(...args: Args<typeof messagesOps.cancel>) { return messagesOps.cancel(this, ...args); }
   resolveDelivery(...args: Args<typeof deliveryOps.resolveDelivery>) { return deliveryOps.resolveDelivery(this, ...args); }
   completeMessage(...args: Args<typeof queueOps.completeMessage>) { return queueOps.completeMessage(this, ...args); }

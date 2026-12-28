@@ -103,3 +103,48 @@ both(test, 'a database from the previous schema is upgraded on restart and keeps
   assert.deepEqual((await store.getMessage({ apiKey, id: sent.id })).cc, ['cc@a.test']);
   assert.equal((await store.cancel({ apiKey, id: sent.id })).status, 'cancelled');
 });
+
+const relay = (port) => ({ host: '127.0.0.1', port, retryDelayMs: 0 });
+
+both(test, 'a refused recipient is suppressed for that project only, and an operator can lift it', async (t, start) => {
+  const smtp = await sink(t, { rcpt: '550 no such user' });
+  const env = await start({ smtpTransport: relay(smtp.port) });
+  const { store, key: apiKey } = env;
+  const sent = await store.send({ apiKey, ...base });
+  await env.worker();
+  assert.deepEqual((await store.listSuppressions({ apiKey })).map((entry) => [entry.address, entry.reason]), [['to@a.test', 'hard_bounce']]);
+  assert.deepEqual(await store.listSuppressions({ apiKey: env.otherKey }), []);
+  await assert.rejects(async () => store.send({ apiKey, ...base, to: ['TO@a.test'] }), /suppressed/);
+  assert.equal((await store.replay({ apiKey, id: sent.id })).status, 'queued');
+  await env.worker();
+  assert.equal((await store.getMessage({ apiKey, id: sent.id })).status, 'bounced');
+  await store.removeSuppression({ apiKey, address: 'to@a.test' });
+  await assert.rejects(async () => store.removeSuppression({ apiKey, address: 'to@a.test' }), /not found/);
+  await store.send({ apiKey, ...base });
+});
+
+both(test, 'a suppression added after submission stops delivery, and replay reaches only who missed it', async (t, start) => {
+  const smtp = await sink(t);
+  const env = await start({ smtpTransport: relay(smtp.port) });
+  const { store, key: apiKey } = env;
+  const sent = await store.send({ apiKey, ...base });
+  await store.addSuppression({ apiKey, address: 'to@a.test', reason: 'complaint' });
+  await env.worker();
+  assert.equal(smtp.received.length, 0);
+  assert.equal((await store.getMessage({ apiKey, id: sent.id })).status, 'bounced');
+  await store.removeSuppression({ apiKey, address: 'to@a.test' });
+  await assert.rejects(async () => store.replay({ apiKey: env.otherKey, id: sent.id }), /not found/);
+  await store.replay({ apiKey, id: sent.id });
+  await env.worker();
+  assert.equal(smtp.received.length, 1);
+  await assert.rejects(async () => store.replay({ apiKey, id: sent.id }), /only a failed/);
+  await assert.rejects(async () => store.addSuppression({ apiKey, address: 'x@a.test', reason: 'hard_bounce' }), /manual or complaint/);
+});
+
+both(test, 'a refusal of the content does not suppress anybody', async (t, start) => {
+  const smtp = await sink(t, { mail: '550 policy' });
+  const env = await start({ smtpTransport: relay(smtp.port) });
+  await env.store.send({ apiKey: env.key, ...base });
+  await env.worker();
+  assert.deepEqual(await env.store.listSuppressions({ apiKey: env.key }), []);
+});

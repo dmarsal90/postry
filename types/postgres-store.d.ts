@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging } from './common.js';
 
 export type * from './common.js';
 
@@ -52,6 +52,10 @@ export declare class PostgresStore {
   send(input: SendInput): Promise<SendResult>;
   getMessage(input: ById): Promise<Message>;
   listMessages(input: Paging): Promise<Message[]>;
+  replay(input: ById): Promise<{ id: string; status: string }>;
+  addSuppression(input: SuppressionInput): Promise<{ address: string; reason: string }>;
+  listSuppressions(input: SuppressionPaging): Promise<Suppression[]>;
+  removeSuppression(input: Keyed & { address: string }): Promise<{ deleted: boolean }>;
   cancel(input: ById): Promise<{ id: string; status: string }>;
   resolveDelivery(input: ResolveInput): Promise<{ id: string; status: string }>;
   listEvents(input: Paging): Promise<Array<{ id: string; type: string }>>;
