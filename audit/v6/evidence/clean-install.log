@@ -1,5 +1,5 @@
-tarball sha256 dacf86eb99b34c4167d12ce98716fd85b3d27f6465604f5ad18f4214beb9d0a2
-added 32 packages in 6s
+tarball sha256 c051840a14a03393c580738fa69a6ad5878efad40808f09b3d680b398e2a9696
+added 49 packages in 11s
 v22.24.0
 ok - every export resolves from the installed package
 ok - README quickstart, verbatim
@@ -8,6 +8,7 @@ ok - CLI start, dashboard and packaged SDK example
 ok - SMTP receive into a mailbox
 ok - SMTP send to a local peer through the worker
 clean install: all checks passed
-added 35 packages in 13s
+imapflow-OK
+added 52 packages in 21s
 TSC-OK
 exit 0

@@ -1,4 +1,4 @@
-import type { SmtpConnectionInput } from './common.js';
+import type { ImapConnectionInput, SmtpConnectionInput } from './common.js';
 export declare class PostryClient {
   constructor(options: { apiKey: string; baseUrl?: string; fetchImpl?: typeof fetch; timeoutMs?: number });
   send(message: Record<string, unknown>, options?: { idempotencyKey?: string }): Promise<any>;
@@ -25,6 +25,8 @@ export declare class PostryClient {
   listTemplateVersions(name: string): Promise<any>;
   startConnection(provider: 'google' | 'microsoft', redirectUri: string): Promise<any>;
   addSmtpConnection(connection: Omit<SmtpConnectionInput, 'apiKey'>): Promise<any>;
+  addImapConnection(connection: Omit<ImapConnectionInput, 'apiKey'>): Promise<any>;
+  syncConnection(id: string, limit?: number): Promise<any>;
   completeConnection(state: string, code: string): Promise<any>;
   listConnections(): Promise<any>;
   verifyConnection(id: string): Promise<any>;

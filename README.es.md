@@ -59,6 +59,7 @@ Los permisos de claves, límites, borrado y retención, cifrado en reposo, entre
 | Autorización de cuentas Google / Microsoft (OAuth2 + PKCE, [API.md](docs/API.md)) | Implementado; probado solo contra un simulador |
 | Envío por la cuenta conectada (Gmail API, Microsoft Graph; opcional) | Implementado; probado solo contra un simulador |
 | Envío por tu propio servidor SMTP (contraseña de aplicación u OAuth2, TLS verificado; opcional) | Implementado; probado solo contra un servidor local |
+| Recepción por IMAP con sincronización manual sin duplicados (opcional) | Implementado; probado con un simulador y con Dovecot local |
 | Sincronización de buzón Gmail / Microsoft Graph, Redis | No implementado (`provider-adapters` solo comprueba nombres de métodos) |
 | S3/R2 | `S3ObjectStore` independiente, no integrado en el motor |
 | Supresión automática a partir de quejas ARF, anti-spam/anti-phishing, análisis antivirus de adjuntos | No implementado |

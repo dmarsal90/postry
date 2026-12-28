@@ -10,7 +10,7 @@ import type { ClaimOptions, Keyed, Worker, WorkerOptions } from '../../types/com
 import type { Owner, ClaimedJob } from './context.js';
 import { timestamp, openBodies, requireOwner } from './context.js';
 import { loadAttachments } from './attachments.js';
-import { storedBytes } from './inbound.js';
+import { storedBytes } from './inbound-store.js';
 import type { PostgresStore } from '../postgres-store.js';
 
 export function startWorker(store: PostgresStore, { workerId = randomUUID(), pollIntervalMs = 250, leaseMs = 30_000, onError = () => {} }: WorkerOptions = {}): Worker {

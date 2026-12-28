@@ -170,7 +170,7 @@ export interface AttachmentStore {
   getAttachment(input: ById & { index: number }): Promise<AttachmentContent>;
 }
 export type ProviderName = 'google' | 'microsoft';
-export type ConnectionProvider = ProviderName | 'smtp';
+export type ConnectionProvider = ProviderName | 'smtp' | 'imap';
 // Operator settings for the SMTP servers that users connect.
 export interface SmtpConnectionOptions { allowPrivateHosts?: boolean; ca?: string | Buffer }
 export interface SmtpConnectionInput extends Keyed {
@@ -179,6 +179,9 @@ export interface SmtpConnectionInput extends Keyed {
 }
 // Your own OAuth app registrations; `tenant` applies to Microsoft only.
 export type OAuthClients = Partial<Record<ProviderName, { clientId: string; clientSecret?: string; tenant?: string }>>;
+export interface ImapConnectionInput extends SmtpConnectionInput { mailboxId: string; folder?: string }
+export interface SyncInput extends ById { limit?: number }
+export interface SyncResult { imported: number; duplicates: number; skipped: number; hasMore: boolean; stopped?: 'mailbox_full' }
 export interface Connection { id: string; provider: ConnectionProvider; account: string | null; status: string; scopes: string[]; createdAt: string }
 export interface StartConnectionInput extends Keyed { provider: ProviderName; redirectUri: string }
 export interface CompleteConnectionInput extends Keyed { state: string; code: string }
@@ -189,5 +192,7 @@ export interface ConnectionStore {
   verifyConnection(input: ById): Promise<Connection>;
   removeConnection(input: ById): Promise<{ deleted: boolean; revoked: boolean }>;
   addSmtpConnection(input: SmtpConnectionInput): Promise<Connection>;
+  addImapConnection(input: ImapConnectionInput): Promise<Connection>;
+  syncConnection(input: SyncInput): Promise<SyncResult>;
 }
 export interface MailStore extends ConnectionStore, AttachmentStore, SuppressionStore, AccountStore, DomainStore, MailboxStore, ContentStore, MessageStore, EventStore, MaintenanceStore, StoreRuntime {}

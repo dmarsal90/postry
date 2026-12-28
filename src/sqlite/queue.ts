@@ -9,7 +9,7 @@ import type { ClaimOptions, Keyed, Worker, WorkerOptions } from '../../types/com
 import type { Job } from './context.js';
 import { now, badRequest, assertOpen, recordEvent, authenticate } from './context.js';
 import { loadAttachments } from './attachments.js';
-import { insertInbound } from './inbound.js';
+import { insertInbound } from './inbound-store.js';
 import type { Postry } from '../index.js';
 
 // Leases that expired on the last attempt belong to jobs that keep killing their worker. Runs inside the caller's transaction.

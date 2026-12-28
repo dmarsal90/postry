@@ -55,6 +55,9 @@ export function migrateSqlite(db) {
     CREATE TABLE IF NOT EXISTS provider_connections (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, provider TEXT NOT NULL, account TEXT,
       status TEXT NOT NULL, scopes TEXT NOT NULL, secret TEXT NOT NULL, state_hash TEXT UNIQUE, expires_at TEXT, created_at TEXT NOT NULL,
       FOREIGN KEY (tenant_id, project_id) REFERENCES projects(tenant_id, id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS imported_messages (tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT NOT NULL, source_hash TEXT NOT NULL,
+      created_at TEXT NOT NULL, PRIMARY KEY (tenant_id, project_id, mailbox_id, source_hash),
+      FOREIGN KEY (tenant_id, project_id, mailbox_id) REFERENCES mailboxes(tenant_id, project_id, id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS suppressions (tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, address TEXT NOT NULL, reason TEXT NOT NULL,
       created_at TEXT NOT NULL, PRIMARY KEY (tenant_id, project_id, address),
       FOREIGN KEY (tenant_id, project_id) REFERENCES projects(tenant_id, id) ON DELETE CASCADE);

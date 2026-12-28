@@ -15,6 +15,8 @@ export const safeCode = (error, fallback) => {
     return /^[A-Z0-9_]{1,50}$/.test(code ?? '') ? code : fallback;
 };
 export const referencesOf = (value) => (Array.isArray(value) ? value : (String(value ?? '').match(/<[^<>]+>/g) ?? []));
+export const contentOf = (parsed) => ({ subject: parsed.subject ?? '', text: parsed.text ?? '', html: typeof parsed.html === 'string' ? parsed.html : '',
+    messageId: parsed.messageId ?? null, inReplyTo: parsed.inReplyTo ?? null, references: referencesOf(parsed.references) });
 export function assertSmtpOptions({ maxMessageBytes, maxMessagesPerMinutePerIp, key, cert }) {
     if (!Number.isInteger(maxMessageBytes) || maxMessageBytes < 1024 || maxMessageBytes > 10 * 1024 * 1024)
         throw httpError('maxMessageBytes must be from 1024 to 10485760');
@@ -79,8 +81,7 @@ async function receive(stream, session, { maxMessageBytes, maxMessagesPerMinuteP
         raw, authResults, envelopeFrom: sender,
         status: authResults.dmarc.policy === 'quarantine' && authResults.dmarc.result !== 'pass' ? 'quarantined' : 'accepted',
         recipients: [...new Set(session.envelope.rcptTo.map((item) => item.address.toLowerCase()))],
-        content: { subject: parsed.subject ?? '', text: parsed.text ?? '', html: typeof parsed.html === 'string' ? parsed.html : '',
-            messageId: parsed.messageId ?? null, inReplyTo: parsed.inReplyTo ?? null, references: referencesOf(parsed.references) },
+        content: contentOf(parsed),
         // Delivery reports arrive with the null sender.
         report: sender ? null : parseDeliveryStatusReport(raw.toString('utf8')),
     });

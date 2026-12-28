@@ -37,6 +37,9 @@ export const safeCode = (error: unknown, fallback: string): string => {
 };
 export const referencesOf = (value: unknown): string[] => (Array.isArray(value) ? value : (String(value ?? '').match(/<[^<>]+>/g) ?? []));
 
+export const contentOf = (parsed: ParsedMail): InboundContent => ({ subject: parsed.subject ?? '', text: parsed.text ?? '', html: typeof parsed.html === 'string' ? parsed.html : '',
+  messageId: parsed.messageId ?? null, inReplyTo: parsed.inReplyTo ?? null, references: referencesOf(parsed.references) });
+
 export function assertSmtpOptions({ maxMessageBytes, maxMessagesPerMinutePerIp, key, cert }: { maxMessageBytes: number; maxMessagesPerMinutePerIp: number; key?: string | Buffer; cert?: string | Buffer }): void {
   if (!Number.isInteger(maxMessageBytes) || maxMessageBytes < 1024 || maxMessageBytes > 10 * 1024 * 1024) throw httpError('maxMessageBytes must be from 1024 to 10485760');
   if (!Number.isInteger(maxMessagesPerMinutePerIp) || maxMessagesPerMinutePerIp < 1 || maxMessagesPerMinutePerIp > 10000) throw httpError('maxMessagesPerMinutePerIp is invalid');
@@ -89,8 +92,7 @@ async function receive(stream: SMTPServerDataStream, session: Session, { maxMess
     raw, authResults, envelopeFrom: sender,
     status: authResults.dmarc.policy === 'quarantine' && authResults.dmarc.result !== 'pass' ? 'quarantined' : 'accepted',
     recipients: [...new Set(session.envelope.rcptTo.map((item) => item.address.toLowerCase()))],
-    content: { subject: parsed.subject ?? '', text: parsed.text ?? '', html: typeof parsed.html === 'string' ? parsed.html : '',
-      messageId: parsed.messageId ?? null, inReplyTo: parsed.inReplyTo ?? null, references: referencesOf(parsed.references) },
+    content: contentOf(parsed),
     // Delivery reports arrive with the null sender.
     report: sender ? null : parseDeliveryStatusReport(raw.toString('utf8')),
   });

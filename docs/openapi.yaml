@@ -171,6 +171,49 @@ paths:
         '400': { description: Datos inválidos, sin cifrado o destino privado }
         '502': { description: El servidor no respondió o rechazó las credenciales }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/connections/imap:
+    post:
+      summary: Añade un buzón IMAP propio para copiar su correo a un buzón de Postry
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [address, host, mailboxId]
+              properties:
+                address: { type: string }
+                host: { type: string }
+                port: { type: integer, default: 993 }
+                secure: { type: string, enum: [tls, required-starttls] }
+                username: { type: string }
+                password: { type: string }
+                oauth2: { type: object, properties: { provider: { type: string, enum: [google, microsoft] }, refreshToken: { type: string } } }
+                folder: { type: string, default: INBOX }
+                mailboxId: { type: string }
+      responses:
+        '201': { description: Conexión activa }
+        '400': { description: Datos inválidos, sin cifrado o destino privado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: El buzón no existe }
+        '502': { description: El servidor no respondió o rechazó las credenciales }
+  /api/v1/connections/{id}/sync:
+    post:
+      summary: Copia el correo nuevo de una conexión IMAP
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, properties: { limit: { type: integer, minimum: 1, maximum: 200, default: 50 } } }
+      responses:
+        '200': { description: 'Recuento: imported, duplicates, skipped, hasMore y stopped' }
+        '400': { description: La conexión no es IMAP o el límite es inválido }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: La conexión o el buzón no existen }
+        '409': { description: Hay que autorizar la conexión de nuevo }
+        '502': { description: El servidor IMAP falló }
   /api/v1/connections/complete:
     post:
       summary: Entrega el code y el state recibidos en tu redirectUri

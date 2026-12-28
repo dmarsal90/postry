@@ -20,7 +20,7 @@ M09|Cliente de buzón con token de usuario separado|N|solo API keys de proyecto
 M10|Dashboard opcional|P|buzones y cola de solo lectura
 M11|Modo local/sandbox|V|suite y clean-install
 M12|Modo native (MX directo y recepción pública)|P|existe vía `smtpTransport`/`allowPublicSmtp`; sin `mode`; sin infraestructura real
-M13|Modo connected (Gmail, Graph, SMTP/IMAP)|P|autorización, envío por Gmail API y Graph y SMTP por conexión (simuladores); sin recepción ni IMAP
+M13|Modo connected (Gmail, Graph, SMTP/IMAP)|P|autorización, envío por Gmail API y Graph, SMTP por conexión y recepción IMAP (simuladores y Dovecot local); sin cuentas reales ni sincronización por API de Gmail o Graph
 M14|SMTP saliente por relé externo autenticado|V|v6 verification.audit
 M15|Modo hybrid con políticas de enrutamiento|P|enrutado por remitente entre cuenta conectada y SMTP/captura; sin políticas por dominio
 M16|Configuración `mode/database/queue/storage` con esquema validado|P|esquema validado (`config.audit.mjs`); solo modo local y drivers sqlite/local; PostgreSQL por `PostgresStore`
@@ -79,9 +79,9 @@ section('§5 Proveedores', '''
 P01|Gmail API con OAuth2/PKCE, historyId, watch|P|OAuth2/PKCE y envío (`connections.audit.mjs`, simulador); sin historyId ni watch
 P02|Microsoft Graph: sendMail, delta, subscriptions|P|OAuth2/PKCE y `sendMail` MIME (simulador); sin delta ni suscripciones
 P03|SMTP genérico con TLS verificado y credenciales|U|conexión SMTP por proyecto con TLS verificado, PLAIN o XOAUTH2 y bloqueo de destinos privados (`smtp-connections.audit.mjs`); sin servidores reales
-P04|IMAP cliente|N|-
+P04|IMAP cliente|U|TLS verificado, XOAUTH2, solo lectura, sincronización incremental deduplicada (`imap-connections.audit.mjs`, simulador; comprobación manual con Dovecot); sin proveedores reales
 P05|Tokens cifrados, refresh y revocación|U|OAuth2 con PKCE, tokens cifrados, refresh y revocación (`connections.audit.mjs`, simulador); sin cuentas reales
-P06|Dedupe, sync incremental, 401/403/429/Retry-After|N|-
+P06|Dedupe, sync incremental, 401/403/429/Retry-After|P|IMAP incremental y deduplicado; 401/403/429 y Retry-After en el envío por API; sin sincronización por API de Gmail o Graph
 P07|Contrato de forma de adaptadores|V|suite producto (solo nombres de métodos)
 ''')
 section('§5 API, SDK, webhooks y ejemplos', '''

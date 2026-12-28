@@ -126,6 +126,12 @@ export class PostryClient {
     startConnection(provider, redirectUri) {
         return this.#request('/api/v1/connections', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ provider, redirectUri }) });
     }
+    addImapConnection(connection) {
+        return this.#request('/api/v1/connections/imap', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(connection) });
+    }
+    syncConnection(id, limit) {
+        return this.#request(`/api/v1/connections/${encodeURIComponent(id)}/sync`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ limit }) });
+    }
     addSmtpConnection(connection) {
         return this.#request('/api/v1/connections/smtp', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(connection) });
     }
