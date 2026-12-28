@@ -21,9 +21,9 @@ export function validateSmtpOptions(input: unknown): SmtpConnectionOptions {
   return input as SmtpConnectionOptions;
 }
 
-const secret = (value: unknown, max: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= max && !/[\0\r\n]/.test(value);
+export const secret = (value: unknown, max: number): value is string => typeof value === 'string' && value.length > 0 && value.length <= max && !/[\0\r\n]/.test(value);
 
-function login(password: unknown, oauth2: any): SmtpLogin {
+export function login(password: unknown, oauth2: any): SmtpLogin {
   if ((password === undefined) === (oauth2 === undefined)) throw httpError('exactly one of password or oauth2 is required');
   if (password !== undefined) {
     if (!secret(password, 1024)) throw httpError('password is invalid');
@@ -44,12 +44,17 @@ export function validateSmtpConnection(input: any, { allowPrivateHosts }: SmtpCo
   return { address, settings: { host, port, secure, username }, login: login(input.password, input.oauth2) };
 }
 
-// Resolves the host now and connects to the checked address, so that DNS cannot change in between.
-export async function smtpTransportFor({ host, port, secure }: SmtpSettings, auth: SmtpAuth, { allowPrivateHosts, ca }: SmtpConnectionOptions): Promise<SmtpTransport> {
+// Resolves the host now and hands back the checked address, so that DNS cannot change in between.
+export async function pinnedHost(host: string, { allowPrivateHosts }: SmtpConnectionOptions, protocol: 'SMTP' | 'IMAP'): Promise<{ address: string; servername?: string }> {
   const addresses = isIP(host) ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true, verbatim: true });
   if (!addresses.length || (!allowPrivateHosts && addresses.some(({ address }) => blockedAddress(address)))) {
-    throw Object.assign(new Error('private or non-public SMTP address is blocked'), { code: 'SMTP_PRIVATE_HOST_BLOCKED' });
+    throw Object.assign(new Error(`private or non-public ${protocol} address is blocked`), { code: `${protocol}_PRIVATE_HOST_BLOCKED` });
   }
-  const pinned = (addresses.find(({ family }) => family === 4) ?? addresses[0]!).address;
-  return { host: pinned, port, secure, auth, rejectUnauthorized: true, ...(isIP(host) ? {} : { servername: host }), ...(ca ? { ca } : {}) };
+  const { address } = addresses.find(({ family }) => family === 4) ?? addresses[0]!;
+  return { address, ...(isIP(host) ? {} : { servername: host }) };
+}
+
+export async function smtpTransportFor({ host, port, secure }: SmtpSettings, auth: SmtpAuth, options: SmtpConnectionOptions): Promise<SmtpTransport> {
+  const { address, ...name } = await pinnedHost(host, options, 'SMTP');
+  return { host: address, port, secure, auth, rejectUnauthorized: true, ...name, ...(options.ca ? { ca: options.ca } : {}) };
 }

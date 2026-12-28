@@ -65,7 +65,7 @@ export function recordEvent(store: Postry, { tenantId, projectId, messageId = nu
 // Only an explicit providerSending lets a connected account carry mail.
 export function senderRoute(store: Postry, { tenant_id: tenantId, project_id: projectId }: { tenant_id: string; project_id: string }, from: string): Route | undefined {
   if (!store.providerSending) return undefined;
-  return store.db.prepare("SELECT provider,account FROM provider_connections WHERE tenant_id=? AND project_id=? AND account=? AND status='active' ORDER BY created_at,id LIMIT 1")
+  return store.db.prepare("SELECT provider,account FROM provider_connections WHERE tenant_id=? AND project_id=? AND account=? AND status='active' AND provider<>'imap' ORDER BY created_at,id LIMIT 1")
     .get(tenantId, projectId, from.toLowerCase());
 }
 

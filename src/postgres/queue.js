@@ -6,7 +6,7 @@ import { withEnvelope, recipientsOf, httpError } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import { timestamp, openBodies, requireOwner } from './context.js';
 import { loadAttachments } from './attachments.js';
-import { storedBytes } from './inbound.js';
+import { storedBytes } from './inbound-store.js';
 export function startWorker(store, { workerId = randomUUID(), pollIntervalMs = 250, leaseMs = 30_000, onError = () => { } } = {}) {
     if (!Number.isInteger(pollIntervalMs) || pollIntervalMs < 10 || pollIntervalMs > 60_000)
         throw httpError('pollIntervalMs is invalid');

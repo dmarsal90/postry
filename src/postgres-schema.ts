@@ -123,6 +123,9 @@ export async function applyPostgresSchema(pool: Pool): Promise<void> {
     CREATE TABLE IF NOT EXISTS postry_provider_connections (id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, provider TEXT NOT NULL, account TEXT,
       status TEXT NOT NULL, scopes TEXT NOT NULL, secret TEXT NOT NULL, state_hash CHAR(64) UNIQUE, expires_at TIMESTAMPTZ(3), created_at TIMESTAMPTZ(3) NOT NULL DEFAULT clock_timestamp(),
       FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_imported_messages (tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT NOT NULL, source_hash CHAR(64) NOT NULL,
+      created_at TIMESTAMPTZ(3) NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY(tenant_id,project_id,mailbox_id,source_hash),
+      FOREIGN KEY(tenant_id,project_id,mailbox_id) REFERENCES postry_mailboxes(tenant_id,project_id,id) ON DELETE CASCADE);
     CREATE TABLE IF NOT EXISTS postry_suppressions (tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, address TEXT NOT NULL, reason TEXT NOT NULL,
       created_at TIMESTAMPTZ(3) NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY(tenant_id,project_id,address),
       FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);

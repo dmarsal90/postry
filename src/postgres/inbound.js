@@ -1,9 +1,8 @@
-// PostgreSQL: the SMTP receiver and inbound storage.
-import { randomUUID } from 'node:crypto';
 import { assertSmtpOptions, startInboundSmtp } from '../inbound-smtp.js';
 import { httpError, MAX_MESSAGE_BYTES } from '../rules.js';
 import { encryptionContext } from '../vault.js';
-import { timestamp, transaction } from './context.js';
+import { transaction } from './context.js';
+import { insertInbound, storedBytes } from './inbound-store.js';
 import { applyDsn } from './delivery.js';
 export async function storeInbound(store, { _client = null, ...input }) {
     if (typeof input.tenantId !== 'string' || !input.tenantId || typeof input.projectId !== 'string' || !input.projectId)
@@ -11,23 +10,6 @@ export async function storeInbound(store, { _client = null, ...input }) {
     if (!Buffer.isBuffer(input.rawMime))
         throw httpError('rawMime must be a Buffer');
     return _client ? insertInbound(store, _client, input) : transaction(store, (client) => insertInbound(store, client, input));
-}
-export async function insertInbound(store, client, { tenantId, projectId, mailboxId, envelopeFrom = null, subject = '', text = '', html = '', rawMime, status = 'accepted', authResults = {}, messageId = null, inReplyTo = null, references = [], recipient }) {
-    const id = randomUUID();
-    const eventId = randomUUID();
-    const inserted = await client.query(`INSERT INTO postry_inbound_messages(id,tenant_id,project_id,mailbox_id,envelope_from,subject,text_body,html_body,
-    raw_mime,status,auth_results,message_id_header,in_reply_to,references_json)
-    SELECT $1,$2,$3,id,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13::jsonb FROM postry_mailboxes
-    WHERE id=$14 AND tenant_id=$2 AND project_id=$3 RETURNING id`, [id, tenantId, projectId, envelopeFrom, subject,
-        store.vault.seal(text, encryptionContext('inbound_messages', id, 'text_body', tenantId, projectId)),
-        store.vault.seal(html, encryptionContext('inbound_messages', id, 'html_body', tenantId, projectId)),
-        store.vault.sealBytes(rawMime, encryptionContext('inbound_messages', id, 'raw_mime', tenantId, projectId)), status, JSON.stringify(authResults), messageId, inReplyTo,
-        JSON.stringify(references), mailboxId]);
-    if (!inserted.rowCount)
-        throw httpError('mailbox not found', 404);
-    const payload = { id: eventId, type: 'inbound.received', createdAt: timestamp(), data: { mailboxId, status, ...(recipient ? { recipient, authResults } : {}) } };
-    await client.query('INSERT INTO postry_events(id,tenant_id,project_id,event_type,payload) VALUES($1,$2,$3,$4,$5::jsonb)', [eventId, tenantId, projectId, 'inbound.received', JSON.stringify(payload)]);
-    return { id, mailboxId, status };
 }
 export async function listenSmtp(store, { host = '127.0.0.1', port = 0, maxMessageBytes = MAX_MESSAGE_BYTES, maxMessagesPerMinutePerIp = 100, maxConnectionsPerIp = 25, key, cert, requireTls = false, domainAuth = {}, onError } = {}) {
     if (!['127.0.0.1', '::1', 'localhost'].includes(host))
@@ -77,9 +59,4 @@ export async function receive(store, { raw, content, envelopeFrom, recipients, s
             await applyDsn(store, client, report, tenantId, projectId);
         }
     });
-}
-export async function storedBytes(store, client, tenantId, projectId) {
-    const { rows: [{ used }] } = await client.query(`SELECT coalesce(sum(octet_length(raw_mime)),0)::bigint AS used FROM postry_inbound_messages
-    WHERE tenant_id=$1 AND project_id=$2`, [tenantId, projectId]);
-    return Number(used);
 }

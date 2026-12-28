@@ -132,6 +132,8 @@ export class PostgresStore {
     verifyConnection(input) { return connectionOps.verifyConnection(environment(this), input); }
     removeConnection(input) { return connectionOps.removeConnection(environment(this), input); }
     addSmtpConnection(input) { return connectionOps.addSmtpConnection(environment(this), input); }
+    addImapConnection(input) { return connectionOps.addImapConnection(environment(this), input); }
+    syncConnection(input) { return connectionOps.syncConnection(environment(this), input); }
     listAttachments(...args) { return attachmentsOps.listAttachments(this, ...args); }
     getAttachment(...args) { return attachmentsOps.getAttachment(this, ...args); }
     cancel(...args) { return messagesOps.cancel(this, ...args); }

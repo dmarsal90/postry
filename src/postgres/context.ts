@@ -82,7 +82,7 @@ export async function deleteOne(store: PostgresStore, apiKey: string | undefined
 // Only an explicit providerSending lets a connected account carry mail.
 export async function senderRoute(store: PostgresStore, { tenantId, projectId }: Owner, from: string, client: Queryable = store.pool): Promise<Route | undefined> {
   if (!store.providerSending) return undefined;
-  return (await client.query("SELECT provider,account FROM postry_provider_connections WHERE tenant_id=$1 AND project_id=$2 AND account=$3 AND status='active' ORDER BY created_at,id LIMIT 1",
+  return (await client.query("SELECT provider,account FROM postry_provider_connections WHERE tenant_id=$1 AND project_id=$2 AND account=$3 AND status='active' AND provider<>'imap' ORDER BY created_at,id LIMIT 1",
     [tenantId, projectId, from.toLowerCase()])).rows[0];
 }
 

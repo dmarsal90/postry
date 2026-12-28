@@ -169,6 +169,8 @@ export class Postry {
   verifyConnection(input: Parameters<typeof connectionOps.verifyConnection>[1]) { return connectionOps.verifyConnection(environment(this), input); }
   removeConnection(input: Parameters<typeof connectionOps.removeConnection>[1]) { return connectionOps.removeConnection(environment(this), input); }
   addSmtpConnection(input: Parameters<typeof connectionOps.addSmtpConnection>[1]) { return connectionOps.addSmtpConnection(environment(this), input); }
+  addImapConnection(input: Parameters<typeof connectionOps.addImapConnection>[1]) { return connectionOps.addImapConnection(environment(this), input); }
+  syncConnection(input: Parameters<typeof connectionOps.syncConnection>[1]) { return connectionOps.syncConnection(environment(this), input); }
   listAttachments(...args: Args<typeof attachmentsOps.listAttachments>) { return attachmentsOps.listAttachments(this, ...args); }
   getAttachment(...args: Args<typeof attachmentsOps.getAttachment>) { return attachmentsOps.getAttachment(this, ...args); }
   cancel(...args: Args<typeof messagesOps.cancel>) { return messagesOps.cancel(this, ...args); }

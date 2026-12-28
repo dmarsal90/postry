@@ -4,6 +4,7 @@
 
 - Autorización de cuentas Google y Microsoft con OAuth2 y PKCE: tokens cifrados, renovación y revocación, por proyecto. Todavía sin sincronización.
 - Envío opcional (`providerSending`) por Gmail API o Microsoft Graph para mensajes cuyo remitente es una cuenta conectada.
+- Recepción por IMAP (dependencia opcional `imapflow`): conexión de solo lectura, sincronización incremental manual y deduplicación; PostgreSQL pasa al esquema 11.
 - Conexiones SMTP propias con contraseña de aplicación u OAuth2 (XOAUTH2), TLS verificado y bloqueo de destinos privados.
 - Configuración `mode`/`database`/`queue`/`storage` validada antes de crear nada; `restore` valida antes de copiar. `dataDir` o `databaseFile` vacíos ahora son un error.
 - Todo `src/` en TypeScript estricto.

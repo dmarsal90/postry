@@ -55,6 +55,7 @@ See [API.md](docs/API.md) (Spanish) for key scopes, project limits, deletion and
 | Google / Microsoft account authorization (OAuth2 + PKCE, [API](docs/API.md)) | Implemented; tested against a simulator only |
 | Sending through a connected account (Gmail API, Microsoft Graph; opt-in) | Implemented; tested against a simulator only |
 | Sending through your own SMTP server (app password or OAuth2, verified TLS; opt-in) | Implemented; tested against a local server only |
+| IMAP receiving with manual, deduplicated sync (opt-in) | Implemented; tested against a simulator and a local Dovecot |
 | Gmail / Microsoft Graph mailbox sync, Redis | Not implemented (`provider-adapters` only checks method names) |
 | S3/R2 | Standalone `S3ObjectStore`, not wired into the engine |
 | Anti-spam/anti-phishing, antivirus scanning of attachments, ARF complaint processing | Not implemented |

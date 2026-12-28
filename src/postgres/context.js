@@ -67,7 +67,7 @@ export async function deleteOne(store, apiKey, scope, sql, value, resource) {
 export async function senderRoute(store, { tenantId, projectId }, from, client = store.pool) {
     if (!store.providerSending)
         return undefined;
-    return (await client.query("SELECT provider,account FROM postry_provider_connections WHERE tenant_id=$1 AND project_id=$2 AND account=$3 AND status='active' ORDER BY created_at,id LIMIT 1", [tenantId, projectId, from.toLowerCase()])).rows[0];
+    return (await client.query("SELECT provider,account FROM postry_provider_connections WHERE tenant_id=$1 AND project_id=$2 AND account=$3 AND status='active' AND provider<>'imap' ORDER BY created_at,id LIMIT 1", [tenantId, projectId, from.toLowerCase()])).rows[0];
 }
 export async function requireVerifiedDomain(store, owner, value, resource, client = store.pool) {
     // Mail for a connected account leaves only through that account's server, which decides what it may send as; Postry never signs it.

@@ -69,7 +69,7 @@ Precedencia: en la API solo cuentan las opciones del código, no se leen variabl
 
 ## Cuentas de proveedor (OAuth2)
 
-Modo conectado: autorizar una cuenta de Google o Microsoft y enviar con ella. **Todavía no se lee ni sincroniza correo**, y solo se ha probado contra un proveedor simulado.
+Modo conectado: autorizar una cuenta de Google o Microsoft y enviar con ella. Para leer correo está la [conexión IMAP](#recepción-por-imap); con Gmail API y Graph solo se envía, y esa parte solo se ha probado contra un proveedor simulado.
 
 Necesitas tu propia app OAuth y cifrado activado (los tokens nunca se guardan en claro):
 
@@ -111,6 +111,24 @@ La vía se fija al aceptar el mensaje y nunca cambia a SMTP:
 
 HTTP: `POST /api/v1/connections/smtp`, además de `GET`/`POST /api/v1/connections`, `POST /api/v1/connections/complete`, `POST /api/v1/connections/{id}/verify`, `DELETE /api/v1/connections/{id}`. Iniciar, completar, comprobar y borrar exigen `manage`.
 
+
+## Recepción por IMAP
+
+Copia en un buzón de Postry el correo nuevo de una carpeta IMAP. El servidor solo se lee (`EXAMINE` y `BODY.PEEK`): no se marca, mueve ni borra nada. Necesita cifrado activado y la dependencia opcional `imapflow`.
+
+```js
+const connection = await mail.addImapConnection({ apiKey, address: 'persona@example.com', host: 'imap.example.com',
+  password: process.env.IMAP_APP_PASSWORD, mailboxId, folder: 'INBOX' });
+await mail.syncConnection({ apiKey, id: connection.id, limit: 50 }); // { imported, duplicates, skipped, hasMore }
+```
+
+- Puertos 993 (TLS, predeterminado) y 143 (STARTTLS obligatorio). El certificado se verifica siempre y los destinos privados se bloquean. Las opciones de operador `smtpConnections` (`allowPrivateHosts`, `ca`) se aplican también a IMAP.
+- En lugar de `password` admite `oauth2: { provider, refreshToken }` con tu propia app OAuth; a Microsoft se le pide `IMAP.AccessAsUser.All`, y el token de Google necesita `https://mail.google.com/`.
+- La sincronización es manual: Postry no la programa. Cada llamada trae hasta `limit` mensajes (1–200), de más antiguo a más nuevo, empezando por **todo lo que ya haya en la carpeta**; repite mientras `hasMore` sea `true`.
+- Un mensaje idéntico byte a byte no se guarda dos veces en el mismo buzón, aunque cambie `UIDVALIDITY`, se vuelva a crear la conexión o lo borres en Postry.
+- `skipped` cuenta los mensajes de más de 10 MiB o ilegibles; quedan solo en el servidor. Con la cuota llena responde `stopped: 'mailbox_full'` y continúa desde ahí la próxima vez.
+- El correo importado llega con `authResults: { source: 'imap' }`: Postry no comprueba SPF, DKIM ni DMARC ni aplica informes de entrega (DSN) de estos mensajes.
+- Una conexión por cuenta: volver a añadirla sustituye la carpeta y el buzón. Una conexión IMAP no envía correo.
 ## Claves, permisos y límites
 
 - Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.

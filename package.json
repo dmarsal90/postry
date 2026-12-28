@@ -85,5 +85,8 @@
     "mailauth": "8.2.3",
     "typescript": "5.9.3"
   },
-  "types": "./types/index.d.ts"
+  "types": "./types/index.d.ts",
+  "optionalDependencies": {
+    "imapflow": "2.15.2"
+  }
 }

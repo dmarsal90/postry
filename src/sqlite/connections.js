@@ -1,4 +1,6 @@
-import { now, requireOwner, transaction } from './context.js';
+import { httpError } from '../rules.js';
+import { now, recordEvent, requireOwner, transaction } from './context.js';
+import { insertInbound } from './inbound-store.js';
 const COLUMNS = 'id,provider,account,status,scopes,secret,created_at AS createdAt';
 const at = ({ tenantId, projectId }, ...rest) => [tenantId, projectId, ...rest];
 export function connectionRepository(store) {
@@ -22,6 +24,31 @@ export function connectionRepository(store) {
         update: (owner, id, previous, { status, secret }) => run('UPDATE provider_connections SET status=?,secret=? WHERE tenant_id=? AND project_id=? AND id=? AND secret=?', [status, secret, ...at(owner, id, previous)]),
         remove: (owner, id) => run('DELETE FROM provider_connections WHERE tenant_id=? AND project_id=? AND id=?', at(owner, id)),
         removeExpired: (owner, instant) => run("DELETE FROM provider_connections WHERE tenant_id=? AND project_id=? AND status IN ('pending','completing') AND expires_at<=?", at(owner, instant)),
+        hasMailbox: (owner, mailboxId) => Boolean(store.db.prepare('SELECT 1 FROM mailboxes WHERE tenant_id=? AND project_id=? AND id=?').get(...at(owner, mailboxId))),
+        importMessage: (owner, message) => importMessage(store, owner, message),
     };
+}
+const FULL = Symbol('mailbox full');
+// The mark and the message are written together, so a crash leaves neither.
+function importMessage(store, owner, { mailboxId, sourceHash, raw, content, envelopeFrom }) {
+    try {
+        return transaction(store, () => {
+            if (!store.db.prepare('SELECT 1 FROM mailboxes WHERE tenant_id=? AND project_id=? AND id=?').get(...at(owner, mailboxId)))
+                throw httpError('mailbox not found', 404);
+            const { changes } = store.db.prepare('INSERT OR IGNORE INTO imported_messages(tenant_id,project_id,mailbox_id,source_hash,created_at) VALUES(?,?,?,?,?)').run(...at(owner, mailboxId, sourceHash, now()));
+            if (!changes)
+                return 'duplicate';
+            const authResults = { source: 'imap' };
+            if (!insertInbound(store, owner, mailboxId, { raw, content, envelopeFrom, status: 'accepted', authResults }))
+                throw FULL;
+            recordEvent(store, { ...owner, type: 'inbound.received', data: { mailboxId, status: 'accepted', authResults } });
+            return 'imported';
+        });
+    }
+    catch (error) {
+        if (error === FULL)
+            return 'full';
+        throw error;
+    }
 }
 export const environment = (store) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending, smtp: store.smtpConnections });

@@ -127,8 +127,10 @@ export async function exchangeCode(context: OAuthContext, provider: ProviderName
 export const refreshTokens = (context: OAuthContext, provider: ProviderName, refreshToken: string) => token(context, provider, { grant_type: 'refresh_token', refresh_token: refreshToken });
 
 // For SMTP the user brings their own refresh token. Microsoft issues one access token per resource, so the scope is named.
-export const refreshSmtpTokens = (context: OAuthContext, provider: ProviderName, refreshToken: string) => token(context, provider,
-  { grant_type: 'refresh_token', refresh_token: refreshToken, ...(provider === 'microsoft' ? { scope: 'https://outlook.office.com/SMTP.Send offline_access' } : {}) });
+const MAIL_SCOPES = { smtp: 'https://outlook.office.com/SMTP.Send', imap: 'https://outlook.office.com/IMAP.AccessAsUser.All' };
+// Microsoft issues a token for one mail protocol at a time; Google keeps the scopes of the refresh token.
+export const refreshMailTokens = (context: OAuthContext, provider: ProviderName, refreshToken: string, protocol: 'smtp' | 'imap') => token(context, provider,
+  { grant_type: 'refresh_token', refresh_token: refreshToken, ...(provider === 'microsoft' ? { scope: `${MAIL_SCOPES[protocol]} offline_access` } : {}) });
 
 export async function accountAddress(context: OAuthContext, provider: ProviderName, accessToken: string): Promise<string> {
   const { profileUrl, account } = PROVIDERS[provider];
