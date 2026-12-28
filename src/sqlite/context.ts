@@ -6,7 +6,7 @@ import { forbidden, limitReached } from '../access.js';
 import { domainOfAddress } from '../domain-verification.js';
 import { httpError, pageCursor } from '../rules.js';
 import { encryptionContext } from '../vault.js';
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, Scope } from '../../types/common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, Scope, OAuthClients } from '../../types/common.js';
 import type { Postry } from '../index.js';
 
 // The driver does not know the shape of a row; each query does.
@@ -17,6 +17,7 @@ export interface KeyRow { tenant_id: string; project_id: string; scopes: string 
 export interface Settings {
   maxPendingJobs: number; smtpTransport: SmtpTransport | null; webhook: Webhook | null; allowPublicSmtp: boolean;
   domainResolver: TxtResolver; limits?: Limits; encryption?: Encryption | null;
+  oauthClients: OAuthClients; providerFetch: typeof fetch;
 }
 
 export interface EventInput { tenantId: string; projectId: string; messageId?: string | null; type: string; data: unknown }

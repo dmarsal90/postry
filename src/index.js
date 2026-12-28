@@ -20,6 +20,9 @@ import * as maintenanceOps from './sqlite/maintenance.js';
 import * as suppressionsOps from './sqlite/suppressions.js';
 import * as templatesOps from './sqlite/templates.js';
 import * as attachmentsOps from './sqlite/attachments.js';
+import * as connectionOps from './connections.js';
+import { connectionRepository } from './sqlite/connections.js';
+import { validateOAuthClients } from './oauth.js';
 import * as messagesOps from './sqlite/messages.js';
 import * as queueOps from './sqlite/queue.js';
 import * as deliveryOps from './sqlite/delivery.js';
@@ -28,6 +31,7 @@ import * as inboundOps from './sqlite/inbound.js';
 export class Postry {
     static async create(options = {}) {
         const config = validateConfig(options);
+        const oauthClients = validateOAuthClients(options.oauth);
         const dataDir = resolve(config.dataDir);
         mkdirSync(dataDir, { recursive: true, mode: 0o700 });
         const databasePath = resolve(dataDir, config.databaseFile);
@@ -42,7 +46,7 @@ export class Postry {
             catch { /* platform may not support POSIX modes */ }
         }
         return new Postry(rows, dataDir, databasePath, { maxPendingJobs: config.maxPendingJobs, smtpTransport: options.smtpTransport ?? null,
-            webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt } });
+            webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch });
     }
     static async restore({ backupPath, dataDir, sha256, ...options } = {}) {
         if (typeof backupPath !== 'string' || !backupPath || typeof dataDir !== 'string' || !dataDir)
@@ -87,6 +91,8 @@ export class Postry {
     vault;
     revalidatedAt;
     dsnSecret;
+    oauthClients;
+    providerFetch;
     maxPendingJobs;
     retryWindowMs;
     smtpTransport;
@@ -97,7 +103,7 @@ export class Postry {
     closed;
     listeners;
     workers;
-    constructor(db, dataDir, databasePath, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption }) {
+    constructor(db, dataDir, databasePath, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch }) {
         this.limits = normalizeLimits(limits);
         this.vault = createVault(encryption);
         this.revalidatedAt = 0;
@@ -119,6 +125,8 @@ export class Postry {
         this.dispatchingEvents = false;
         this.allowPublicSmtp = allowPublicSmtp;
         this.domainResolver = domainResolver;
+        this.oauthClients = oauthClients;
+        this.providerFetch = providerFetch;
         this.closed = false;
         this.listeners = new Set();
         this.workers = new Set();
@@ -160,6 +168,11 @@ export class Postry {
     addSuppression(...args) { return suppressionsOps.addSuppression(this, ...args); }
     listSuppressions(...args) { return suppressionsOps.listSuppressions(this, ...args); }
     removeSuppression(...args) { return suppressionsOps.removeSuppression(this, ...args); }
+    startConnection(input) { return connectionOps.startConnection(environment(this), input); }
+    completeConnection(input) { return connectionOps.completeConnection(environment(this), input); }
+    listConnections(input) { return connectionOps.listConnections(environment(this), input); }
+    verifyConnection(input) { return connectionOps.verifyConnection(environment(this), input); }
+    removeConnection(input) { return connectionOps.removeConnection(environment(this), input); }
     listAttachments(...args) { return attachmentsOps.listAttachments(this, ...args); }
     getAttachment(...args) { return attachmentsOps.getAttachment(this, ...args); }
     cancel(...args) { return messagesOps.cancel(this, ...args); }
@@ -189,4 +202,7 @@ export class Postry {
         this.listeners.clear();
         this.db.close();
     }
+}
+function environment(store) {
+    return { repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch } };
 }

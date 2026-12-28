@@ -22,6 +22,11 @@ export declare class PostryClient {
   addSuppression(address: string, reason?: 'manual' | 'complaint'): Promise<any>;
   removeSuppression(address: string): Promise<any>;
   listTemplateVersions(name: string): Promise<any>;
+  startConnection(provider: 'google' | 'microsoft', redirectUri: string): Promise<any>;
+  completeConnection(state: string, code: string): Promise<any>;
+  listConnections(): Promise<any>;
+  verifyConnection(id: string): Promise<any>;
+  removeConnection(id: string): Promise<any>;
   listAttachments(id: string): Promise<any>;
   getAttachment(id: string, index: number): Promise<any>;
   cancelMessage(id: string): Promise<any>;

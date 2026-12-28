@@ -6,7 +6,7 @@ import { SEALED_COLUMNS, encryptionContext } from '../vault.js';
 import { requireOwner, transaction } from './context.js';
 import { reencryptAttachments } from './attachments.js';
 // Raised whenever migrate() changes the schema.
-const SCHEMA_VERSION = 9;
+const SCHEMA_VERSION = 10;
 export async function migrate(store) {
     const lock = await store.pool.connect();
     try {

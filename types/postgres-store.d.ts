@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients } from './common.js';
 
 export type * from './common.js';
 
@@ -10,6 +10,8 @@ export interface PostgresStoreOptions {
   maxAttempts?: number;
   smtpTransport?: SmtpTransport | null;
   domainResolver?: TxtResolver;
+  oauth?: OAuthClients;
+  providerFetch?: typeof fetch;
   retryWindowMs?: number;
   limits?: Limits;
   encryption?: Encryption | null;
@@ -58,6 +60,11 @@ export declare class PostgresStore {
   addSuppression(input: SuppressionInput): Promise<{ address: string; reason: string }>;
   listSuppressions(input: SuppressionPaging): Promise<Suppression[]>;
   removeSuppression(input: Keyed & { address: string }): Promise<{ deleted: boolean }>;
+  startConnection(input: StartConnectionInput): Promise<{ id: string; authorizationUrl: string; expiresAt: string }>;
+  completeConnection(input: CompleteConnectionInput): Promise<Connection>;
+  listConnections(input: Keyed): Promise<Connection[]>;
+  verifyConnection(input: ById): Promise<Connection>;
+  removeConnection(input: ById): Promise<{ deleted: boolean; revoked: boolean }>;
   listAttachments(input: ById): Promise<AttachmentInfo[]>;
   getAttachment(input: ById & { index: number }): Promise<AttachmentContent>;
   cancel(input: ById): Promise<{ id: string; status: string }>;
