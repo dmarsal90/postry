@@ -39,7 +39,8 @@ test('POSTRY-029 a lost reply after DATA is not blindly resent', async (t) => {
 test('POSTRY-029 an accepted recipient is persisted before the next one is attempted', async (t) => {
   let replies = 0;
   const smtp = await sink(t, { delayMs: () => (replies++ === 0 ? 0 : 2000) });
-  const transport = { direct: true, port: smtp.port, timeoutMs: 8000, mxResolver: async () => [{ exchange: '127.0.0.1', priority: 1 }] };
+  // Corrected: the sink is on loopback, which direct delivery only reaches when allowed.
+  const transport = { direct: true, allowPrivateMx: true, port: smtp.port, timeoutMs: 8000, mxResolver: async () => [{ exchange: '127.0.0.1', priority: 1 }] };
   const { mail, key } = await fixture(t, { smtpTransport: transport });
   mail.send(message(key.secret, { to: ['r@a-first.test', 'r@b-second.test'] }));
   const running = mail.deliverNext();

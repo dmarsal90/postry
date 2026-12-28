@@ -24,6 +24,8 @@ Fase D, entrega 2 (envío opcional por Gmail API y Microsoft Graph según el rem
 
 Fase D, entrega 3 (servidor SMTP propio por conexión con contraseña de aplicación u OAuth2, TLS verificado y bloqueo de destinos privados; sin cambio de esquema). Gate: `npm run check` (0 errores, 136 avisos), `npm test`, `npm run pack:check`; Node 22 y 24 con PostgreSQL 17.12: producto 43/43, V1 34/37, V2 49/51 (los mismos 5 fallos históricos, explicados en `audit/v5/REGRESSION_REPORT.md`), V3 163/163, V5 49/49, V6 100/100; instalación limpia y tipos de consumidor en Node 22; mutaciones: 51 detectadas, 1 superviviente conocida. Probado solo contra un servidor SMTP local con certificado propio; ningún servidor real.
 
+Corrección de los 5 fallos históricos, en las pruebas y sin cambios de producto: POSTRY-013, POSTRY-014 y V2-005 firmaban `DKIM-Signature` con CRLF final (contra RFC 6376 3.7); POSTRY-004 esperaba 409 donde se responde 403 a propósito (V2-020); POSTRY-029 entregaba a loopback sin `allowPrivateMx`. Node 22 y 24 con PostgreSQL 17.12: V1 37/37, V2 51/51. El CI ejecuta ahora también V1 y V2; el comando completo del CI da 400/400 en ambas versiones. Los informes de V5 y anteriores describen el estado previo y no se han reescrito.
+
 Gate en este punto (Node 22 y 24 con PostgreSQL 17.12): producto 43/0, V1 34/3, V2 49/2, V3 163/0, V5 49/0, V6 14/0; `npm run check` correcto; instalación limpia del tarball correcta. Los 5 fallos son los históricos.
 
 Mutaciones tras convertir el transporte: 47 de V5 detectadas, 1 superviviente equivalente (`smtp-uncertain-to-next-mx`); las 4 que ya no encajan con el JavaScript generado se repiten en `audit/v6/evidence/mutate-generated.mjs`, todas detectadas.

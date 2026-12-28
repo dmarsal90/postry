@@ -62,7 +62,7 @@ test('V2-005 DKIM verifies a valid simple/simple signature', async () => {
 test('V2-005 DKIM accepts whitespace around the colons of h=', async () => {
   const body = 'x\r\n';
   const value = `v=1; a=rsa-sha256; c=relaxed/relaxed; d=a.test; s=s; h=from : subject; bh=${sha(body)}; b=`;
-  const signature = rsa(`from:x@a.test\r\nsubject:s\r\ndkim-signature:${value}\r\n`);
+  const signature = rsa(`from:x@a.test\r\nsubject:s\r\ndkim-signature:${value}`); // no trailing CRLF (RFC 6376 3.7)
   const result = await verifyDkim(`DKIM-Signature: ${value}${signature}\r\nFrom: x@a.test\r\nSubject: s\r\n\r\n${body}`, resolver);
   assert.equal(result.status, 'pass', JSON.stringify(result));
 });
