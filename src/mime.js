@@ -50,7 +50,14 @@ export function createMimeMessage(message, { messageId = randomUUID(), date = ne
     const headers = [
         foldedHeader('From', from),
         foldedHeader('To', recipients.join(', ')),
+        ...(message.cc?.length ? [foldedHeader('Cc', message.cc.map(addressValue).join(', '))] : []),
+        ...(message.replyTo ? [foldedHeader('Reply-To', addressValue(message.replyTo))] : []),
         foldedHeader('Subject', subject),
+        ...Object.entries(message.headers ?? {}).map(([name, value]) => {
+            if (!/^[A-Za-z0-9-]+$/.test(name) || /[\r\n\0]/.test(value))
+                throw new TypeError('MIME header contains a control character');
+            return foldedHeader(name, value);
+        }),
         `Date: ${date.toUTCString()}`,
         `Message-ID: <${messageId}@postry.local>`,
         `X-Postry-Message-ID: ${messageId}`,

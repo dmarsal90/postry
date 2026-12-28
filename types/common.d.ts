@@ -42,20 +42,22 @@ export interface ById extends Keyed { id: string }
 export interface Paging extends Keyed { limit?: number; before?: string; beforeId?: string }
 export interface MailboxPaging extends Paging { mailboxId: string }
 
-export interface SendInput extends Keyed { from: string; to: string[]; subject: string; text?: string; html?: string; idempotencyKey?: string | null }
-export interface DraftInput extends Keyed { id?: string; from: string; to?: string[]; subject?: string; text?: string; html?: string }
+// Optional parts of a message. bcc is delivered to but never written into the headers.
+export interface Envelope { cc?: string[]; bcc?: string[]; replyTo?: string; headers?: Record<string, string> }
+export interface SendInput extends Keyed, Envelope { from: string; to: string[]; subject: string; text?: string; html?: string; idempotencyKey?: string | null }
+export interface DraftInput extends Keyed, Envelope { id?: string; from: string; to?: string[]; subject?: string; text?: string; html?: string }
 export interface SendDraftInput extends ById { idempotencyKey?: string }
 export interface TemplateInput extends Keyed { name: string; subject: string; text?: string; html?: string }
 export interface RenderInput extends Keyed { name: string; variables?: Record<string, unknown> }
 export interface ResolveInput extends ById { action: 'accepted' | 'bounced' | 'retry' }
 export interface SendResult { id: string; status: string; duplicate: boolean }
 
-export interface Message { id: string; from: string; to: string[]; subject: string; text?: string; html?: string; status: string; createdAt: string | Date }
+export interface Message extends Envelope { id: string; from: string; to: string[]; subject: string; text?: string; html?: string; status: string; createdAt: string | Date }
 export interface InboundMessage {
   id: string; from: string | null; subject: string; text: string; html: string; status: string;
   messageId: string | null; inReplyTo: string | null; references: string[]; authResults: Record<string, unknown>; createdAt: string | Date;
 }
-export interface Draft { id: string; from: string; to: string[]; subject: string; text: string; html: string }
+export interface Draft extends Envelope { id: string; from: string; to: string[]; subject: string; text: string; html: string }
 export interface Template { id: string; name: string; subject: string; text: string; html: string }
 export interface Thread { id: string; subject: string; messages: InboundMessage[] }
 export interface Mailbox { id: string; tenantId: string; projectId: string; address: string }

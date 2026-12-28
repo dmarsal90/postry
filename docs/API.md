@@ -33,6 +33,10 @@ Solo se escucha en loopback y no usa TLS local. La clave se envía como `Authori
 
 Los listados aceptan `before=<ISO>` y `beforeId=<id>` para paginar hacia atrás: usa el `createdAt` (en drafts, `updatedAt`) y el `id` del último elemento. Sin `beforeId`, los elementos con la misma marca de tiempo se omiten.
 
+## Destinatarios y cabeceras
+
+`send` y los drafts aceptan `cc`, `bcc`, `replyTo` y `headers`. `bcc` se entrega pero nunca se escribe en el mensaje. `to` necesita al menos una dirección y `to`+`cc`+`bcc` suman como máximo 100. En `headers` solo se admiten `X-*` (salvo `X-Postry-*`), `List-Id`, `List-Unsubscribe`, `List-Unsubscribe-Post`, `In-Reply-To` y `References`, en ASCII imprimible.
+
 ## Claves, permisos y límites
 
 - Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.

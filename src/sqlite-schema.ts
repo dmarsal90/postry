@@ -138,6 +138,13 @@ export function migrateSqlite(db: DatabaseSync): void {
       COMMIT;`);
   }
   if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=12').get()) markStoredLookalikes(db);
+  if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=13').get()) {
+    db.exec(`BEGIN IMMEDIATE;
+      ALTER TABLE messages ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}';
+      ALTER TABLE drafts ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}';
+      INSERT INTO schema_migrations(version,applied_at) VALUES (13,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      COMMIT;`);
+  }
 }
 
 function markStoredLookalikes(db: DatabaseSync): void {

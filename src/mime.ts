@@ -38,7 +38,8 @@ function foldedHeader(name: string, value: string): string {
 
 const encodeBody = (value: string) => Buffer.from(value, 'utf8').toString('base64').replace(/.{1,76}/g, '$&\r\n').replace(/\r\n$/, '');
 
-export interface MimeInput { from: string; to: string[]; subject: string; text?: string; html?: string }
+// bcc is accepted so that a whole message can be passed in; it is deliberately never written.
+export interface MimeInput { from: string; to: string[]; subject: string; text?: string; html?: string; cc?: string[]; bcc?: string[]; replyTo?: string; headers?: Record<string, string> }
 
 export function createMimeMessage(message: MimeInput, { messageId = randomUUID(), date = new Date(), dkim }: { messageId?: string; date?: Date; dkim?: DkimSigner } = {}): string {
   const from = addressValue(message.from);
@@ -51,7 +52,13 @@ export function createMimeMessage(message: MimeInput, { messageId = randomUUID()
   const headers = [
     foldedHeader('From', from),
     foldedHeader('To', recipients.join(', ')),
+    ...(message.cc?.length ? [foldedHeader('Cc', message.cc.map(addressValue).join(', '))] : []),
+    ...(message.replyTo ? [foldedHeader('Reply-To', addressValue(message.replyTo))] : []),
     foldedHeader('Subject', subject),
+    ...Object.entries(message.headers ?? {}).map(([name, value]) => {
+      if (!/^[A-Za-z0-9-]+$/.test(name) || /[\r\n\0]/.test(value)) throw new TypeError('MIME header contains a control character');
+      return foldedHeader(name, value);
+    }),
     `Date: ${date.toUTCString()}`,
     `Message-ID: <${messageId}@postry.local>`,
     `X-Postry-Message-ID: ${messageId}`,

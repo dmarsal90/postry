@@ -1,7 +1,7 @@
 // PostgreSQL: SMTP delivery, its outcome and delivery reports.
 import { createHash, randomUUID } from 'node:crypto';
 import { attemptDelivery, deliveryRetryDelay, retriesExhausted, finalStatus, validateResolution, recipientCounts, statusAfterReport, messageReference, matchesReference, DSN_OUTCOMES } from '../delivery.js';
-import { httpError } from '../rules.js';
+import { recipientsOf, httpError } from '../rules.js';
 import { timestamp, requireOwner, recordEvent } from './context.js';
 export async function deliverNext(store, options = {}) {
     if (!store.smtpTransport)
@@ -55,7 +55,7 @@ export async function applyDsn(store, client, report, tenantId, projectId) {
 }
 export async function deliverClaimedWithLease(store, job) {
     const { tenant_id: tenantId, project_id: projectId, messageId } = { ...job, messageId: job.payload.messageId };
-    for (const recipient of job.message.to) {
+    for (const recipient of recipientsOf(job.message)) {
         await store.pool.query(`INSERT INTO postry_delivery_recipients(tenant_id,project_id,message_id,recipient,status)
       VALUES($1,$2,$3,$4,'queued') ON CONFLICT(tenant_id,project_id,message_id,recipient) DO NOTHING`, [tenantId, projectId, messageId, recipient]);
     }

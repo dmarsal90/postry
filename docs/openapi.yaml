@@ -482,6 +482,14 @@ components:
         text: { type: string, maxLength: 1048576 }
         html: { type: string, maxLength: 1048576 }
         idempotencyKey: { type: string, minLength: 1, maxLength: 200 }
+        cc: { type: array, items: { type: string, format: email } }
+        bcc: { type: array, items: { type: string, format: email }, description: 'to, cc y bcc suman como máximo 100 direcciones; bcc nunca aparece en las cabeceras' }
+        replyTo: { type: string, format: email }
+        headers:
+          type: object
+          maxProperties: 20
+          description: 'Solo X-* (salvo X-Postry-*), List-Id, List-Unsubscribe, List-Unsubscribe-Post, In-Reply-To y References; ASCII imprimible'
+          additionalProperties: { type: string, maxLength: 900 }
     QueuedMessage:
       type: object
       required: [id, status, duplicate]

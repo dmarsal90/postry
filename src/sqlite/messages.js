@@ -1,15 +1,15 @@
 // SQLite: submitting and reading outbound mail.
 import { randomUUID } from 'node:crypto';
-import { httpError, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
+import { envelopeOf, withEnvelope, httpError, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import { now, json, page, assertOpen, requireVerifiedDomain, authenticate, requireOwner, openBodies } from './context.js';
 export function getMessage(store, { apiKey, id }) {
     const owner = requireOwner(store, apiKey, 'read');
-    const row = store.db.prepare('SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,status,created_at AS createdAt FROM messages WHERE id=? AND tenant_id=? AND project_id=?')
+    const row = store.db.prepare('SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra,status,created_at AS createdAt FROM messages WHERE id=? AND tenant_id=? AND project_id=?')
         .get(String(id), owner.tenant_id, owner.project_id);
     if (!row)
         throw httpError('message not found', 404);
-    return { ...openBodies(store, row, 'messages', row.id, owner.tenant_id, owner.project_id), to: JSON.parse(row.to) };
+    return withEnvelope({ ...openBodies(store, row, 'messages', row.id, owner.tenant_id, owner.project_id), to: JSON.parse(row.to) });
 }
 export function send(store, input) {
     assertOpen(store);
@@ -46,8 +46,8 @@ export function queueMessage(store, owner, messageId, message, idempotencyKey, h
         .get(owner.tenant_id, owner.project_id).count;
     if (pending >= store.maxPendingJobs)
         throw httpError('local queue is full', 503);
-    store.db.prepare(`INSERT INTO messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash,created_at)
-    VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`).run(messageId, owner.tenant_id, owner.project_id, message.from, json(message.to), message.subject, store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenant_id, owner.project_id)), store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenant_id, owner.project_id)), 'queued', idempotencyKey, hash, createdAt);
+    store.db.prepare(`INSERT INTO messages(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,status,idempotency_key,payload_hash,created_at,extra_json)
+    VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(messageId, owner.tenant_id, owner.project_id, message.from, json(message.to), message.subject, store.vault.seal(message.text, encryptionContext('messages', messageId, 'text_body', owner.tenant_id, owner.project_id)), store.vault.seal(message.html, encryptionContext('messages', messageId, 'html_body', owner.tenant_id, owner.project_id)), 'queued', idempotencyKey, hash, createdAt, json(envelopeOf(message)));
     store.db.prepare(`INSERT INTO jobs(id,tenant_id,project_id,message_id,status,created_at,available_at,attempts,completed_at)
     VALUES(?,?,?,?,?,?,?,?,?)`).run(randomUUID(), owner.tenant_id, owner.project_id, messageId, 'queued', createdAt, createdAt, 0, null);
 }
@@ -58,6 +58,6 @@ export function listMessages(store, { apiKey, limit = 50, before, beforeId } = {
     if (!owner)
         throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
     validateLimit(limit);
-    return store.db.prepare(`SELECT id,from_address AS "from",to_json AS "to",subject,status,created_at AS createdAt FROM messages WHERE tenant_id=? AND project_id=? ${cursor.sql} ${cursor.order} LIMIT ?`)
-        .all(owner.tenant_id, owner.project_id, ...cursor.args, limit).map((row) => ({ ...row, to: JSON.parse(row.to) }));
+    return store.db.prepare(`SELECT id,from_address AS "from",to_json AS "to",extra_json AS extra,subject,status,created_at AS createdAt FROM messages WHERE tenant_id=? AND project_id=? ${cursor.sql} ${cursor.order} LIMIT ?`)
+        .all(owner.tenant_id, owner.project_id, ...cursor.args, limit).map((row) => withEnvelope({ ...row, to: JSON.parse(row.to) }));
 }

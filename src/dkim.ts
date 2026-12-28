@@ -106,7 +106,7 @@ function tagsOf(value: string): Tags | null {
   return result;
 }
 
-export function createDkimSigner({ domain, selector, privateKey, headers = ['from', 'to', 'subject', 'date', 'message-id', 'mime-version', 'content-type', 'content-transfer-encoding'], canonicalization = 'relaxed/relaxed' }: DkimSignerOptions) {
+export function createDkimSigner({ domain, selector, privateKey, headers = ['from', 'to', 'subject', 'date', 'message-id', 'mime-version', 'content-type', 'content-transfer-encoding', 'cc', 'reply-to', 'list-unsubscribe', 'list-unsubscribe-post'], canonicalization = 'relaxed/relaxed' }: DkimSignerOptions) {
   if (typeof domain !== 'string' || !/^[a-z0-9.-]+$/i.test(domain) || typeof selector !== 'string' || !/^[a-z0-9_-]+$/i.test(selector)) throw new TypeError('DKIM domain or selector is invalid');
   if (!privateKey) throw new TypeError('DKIM privateKey is required');
   const [headerMode, bodyMode] = canonicalization.split('/');

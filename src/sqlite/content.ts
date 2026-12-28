@@ -1,6 +1,6 @@
 // SQLite: drafts and templates.
 import { randomUUID } from 'node:crypto';
-import { assertVariables, httpError, payloadHash, renderTemplate as applyTemplate, validateDraft, validateIdempotencyKey, validateLimit, validateMessage, validateTemplate } from '../rules.js';
+import { envelopeOf, withEnvelope, assertVariables, httpError, payloadHash, renderTemplate as applyTemplate, validateDraft, validateIdempotencyKey, validateLimit, validateMessage, validateTemplate } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import { queueMessage } from './messages.js';
 import type { ById, DraftInput, Keyed, Paging, RenderInput, SendDraftInput, TemplateInput } from '../../types/common.js';
@@ -19,28 +19,29 @@ export function deleteTemplate(store: Postry, { apiKey, name }: Partial<Keyed & 
 export function saveDraft(store: Postry, input: DraftInput) {
   assertOpen(store);
   const owner = requireOwner(store, input?.apiKey, 'send');
-  const { from, to, subject, text, html } = validateDraft(input ?? {});
+  const draft = validateDraft(input ?? {});
+  const { from, to, subject, text, html } = draft;
   const id = input.id ?? randomUUID();
   const seal = (value: string, column: string) => store.vault.seal(value, encryptionContext('drafts', id, column, owner.tenant_id, owner.project_id));
   const existing = store.db.prepare('SELECT id FROM drafts WHERE id=? AND tenant_id=? AND project_id=?').get(id, owner.tenant_id, owner.project_id);
   if (!existing && input.id) throw httpError('draft not found', 404);
   const timestamp = now();
   if (existing) {
-    store.db.prepare('UPDATE drafts SET from_address=?,to_json=?,subject=?,text_body=?,html_body=?,updated_at=? WHERE id=? AND tenant_id=? AND project_id=?')
-      .run(from, json(to), subject, seal(text, 'text_body'), seal(html, 'html_body'), timestamp, id, owner.tenant_id, owner.project_id);
+    store.db.prepare('UPDATE drafts SET from_address=?,to_json=?,subject=?,text_body=?,html_body=?,extra_json=?,updated_at=? WHERE id=? AND tenant_id=? AND project_id=?')
+      .run(from, json(to), subject, seal(text, 'text_body'), seal(html, 'html_body'), json(envelopeOf(draft)), timestamp, id, owner.tenant_id, owner.project_id);
   } else {
     assertRoom(store, 'drafts', 'drafts', owner);
-    store.db.prepare('INSERT INTO drafts(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)')
-      .run(id, owner.tenant_id, owner.project_id, from, json(to), subject, seal(text, 'text_body'), seal(html, 'html_body'), timestamp, timestamp);
+    store.db.prepare('INSERT INTO drafts(id,tenant_id,project_id,from_address,to_json,subject,text_body,html_body,extra_json,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?,?)')
+      .run(id, owner.tenant_id, owner.project_id, from, json(to), subject, seal(text, 'text_body'), seal(html, 'html_body'), json(envelopeOf(draft)), timestamp, timestamp);
   }
   return readDraft(store, owner, id);
 }
 
 export function readDraft(store: Postry, owner: KeyRow, id: string): any {
-  const row = store.db.prepare('SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,created_at AS createdAt,updated_at AS updatedAt FROM drafts WHERE id=? AND tenant_id=? AND project_id=?')
+  const row = store.db.prepare('SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra,created_at AS createdAt,updated_at AS updatedAt FROM drafts WHERE id=? AND tenant_id=? AND project_id=?')
     .get(id, owner.tenant_id, owner.project_id);
   if (!row) throw httpError('draft not found', 404);
-  return { ...openBodies(store, row, 'drafts', row.id, owner.tenant_id, owner.project_id), to: JSON.parse(row.to) };
+  return withEnvelope({ ...openBodies(store, row, 'drafts', row.id, owner.tenant_id, owner.project_id), to: JSON.parse(row.to) });
 }
 
 export function listDrafts(store: Postry, { apiKey, limit = 50, before, beforeId }: Paging = {}) {
@@ -48,8 +49,8 @@ export function listDrafts(store: Postry, { apiKey, limit = 50, before, beforeId
   const owner = authenticate(store, apiKey, 'read');
   if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
   validateLimit(limit);
-  return store.db.prepare(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,created_at AS createdAt,updated_at AS updatedAt FROM drafts WHERE tenant_id=? AND project_id=? ${cursor.sql} ${cursor.order} LIMIT ?`)
-    .all(owner.tenant_id, owner.project_id, ...cursor.args, limit).map((row) => ({ ...openBodies(store, row, 'drafts', row.id, owner.tenant_id, owner.project_id), to: JSON.parse(row.to) }));
+  return store.db.prepare(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra,created_at AS createdAt,updated_at AS updatedAt FROM drafts WHERE tenant_id=? AND project_id=? ${cursor.sql} ${cursor.order} LIMIT ?`)
+    .all(owner.tenant_id, owner.project_id, ...cursor.args, limit).map((row) => withEnvelope({ ...openBodies(store, row, 'drafts', row.id, owner.tenant_id, owner.project_id), to: JSON.parse(row.to) }));
 }
 
 export function getDraft(store: Postry, { apiKey, id }: ById) {
@@ -70,13 +71,13 @@ export function sendDraft(store: Postry, { apiKey, id, idempotencyKey }: SendDra
       store.db.exec('COMMIT');
       return { id: prior.id, status: prior.status, duplicate: true };
     }
-    const draft = store.db.prepare(`SELECT from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html
+    const draft = store.db.prepare(`SELECT from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra
       FROM drafts WHERE id=? AND tenant_id=? AND project_id=?`).get(id, owner.tenant_id, owner.project_id);
     if (!draft) throw Object.assign(new Error('draft not found'), { statusCode: 404 });
     Object.assign(draft, openBodies(store, draft, 'drafts', id, owner.tenant_id, owner.project_id));
     draft.to = JSON.parse(draft.to);
     if (!draft.to.length || (!draft.text && !draft.html)) throw badRequest('draft requires recipients and a message body before sending');
-    const message = validateMessage(draft);
+    const message = validateMessage(withEnvelope(draft));
     requireVerifiedDomain(store, owner, message.from, 'sender');
     const hash = payloadHash(message);
     if (idempotencyKey) {

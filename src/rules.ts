@@ -1,6 +1,7 @@
 // Domain rules shared by both backends. Pure: no storage, no network.
 import { createHash } from 'node:crypto';
 import { normalizeInstant } from './access.js';
+import type { Envelope } from '../types/common.js';
 
 export const MAX_MESSAGE_BYTES = 1024 * 1024;
 
@@ -33,9 +34,48 @@ const assertSize = (value: unknown, label: string) => {
 };
 
 // Caller-supplied fields before validation.
-interface Unchecked { from?: unknown; to?: unknown; name?: unknown; subject?: unknown; text?: unknown; html?: unknown }
-export interface MessageContent { from: string; to: string[]; subject: string; text: string; html: string }
+interface Unchecked { from?: unknown; to?: unknown; name?: unknown; subject?: unknown; text?: unknown; html?: unknown; cc?: unknown; bcc?: unknown; replyTo?: unknown; headers?: unknown }
+export interface MessageContent extends Envelope { from: string; to: string[]; subject: string; text: string; html: string }
 export interface ThreadSource { subject: string; from?: string | null; references?: string[]; inReplyTo?: string | null; messageId?: string | null }
+
+// Anything else (From, Content-Type, DKIM-Signature, X-Postry-*...) is set by Postry and cannot be overridden.
+const ALLOWED_HEADER = /^(?:x-(?!postry-)[a-z0-9-]{1,60}|list-id|list-unsubscribe|list-unsubscribe-post|in-reply-to|references)$/i;
+
+// The stored and hashed form: fixed key order, and nothing at all for the parts that were not used.
+export function envelopeOf({ cc, bcc, replyTo, headers }: Envelope): Envelope {
+  return { ...(cc?.length ? { cc } : {}), ...(bcc?.length ? { bcc } : {}), ...(replyTo ? { replyTo } : {}),
+    ...(headers && Object.keys(headers).length ? { headers } : {}) };
+}
+
+export const recipientsOf = ({ to, cc = [], bcc = [] }: { to: string[]; cc?: string[]; bcc?: string[] }): string[] => [...new Set([...to, ...cc, ...bcc])];
+
+// Turns a stored row back into a message: `extra` is the JSON column that holds the envelope.
+export function withEnvelope<T extends { extra?: unknown }>({ extra, ...row }: T): any {
+  return { ...row, ...(typeof extra === 'string' ? JSON.parse(extra) : extra as object) };
+}
+
+function validateHeaders(headers: unknown): Record<string, string> | undefined {
+  if (headers === undefined || headers === null) return undefined;
+  if (typeof headers !== 'object' || Array.isArray(headers)) throw httpError('headers must be an object');
+  const entries = Object.entries(headers as Record<string, unknown>).sort(([a], [b]) => a.localeCompare(b));
+  if (entries.length > 20 || new Set(entries.map(([name]) => name.toLowerCase())).size !== entries.length) throw httpError('headers allow 20 distinct names');
+  for (const [name, value] of entries) {
+    if (!ALLOWED_HEADER.test(name)) throw httpError(`header ${name.slice(0, 80)} is not allowed`);
+    if (typeof value !== 'string' || !/^[\x20-\x7e]{1,900}$/.test(value)) throw httpError(`header ${name} must be printable ASCII of at most 900 characters`);
+  }
+  return Object.fromEntries(entries) as Record<string, string>;
+}
+
+function validateEnvelope({ cc, bcc, replyTo, headers }: Unchecked, to: unknown[]): Envelope {
+  for (const [field, list] of [['cc', cc], ['bcc', bcc]] as const) {
+    if (list === undefined || list === null) continue;
+    if (!Array.isArray(list)) throw httpError(`${field} must be an array of addresses`);
+    list.forEach((recipient: unknown) => validateAddress(recipient, `${field}[]`));
+  }
+  if (to.length + ((cc as string[] | undefined)?.length ?? 0) + ((bcc as string[] | undefined)?.length ?? 0) > 100) throw httpError('to, cc and bcc allow 100 addresses in total');
+  if (replyTo !== undefined && replyTo !== null) validateAddress(replyTo, 'replyTo');
+  return envelopeOf({ cc, bcc, replyTo, headers: validateHeaders(headers) } as Envelope);
+}
 
 export function validateMessage(input: any): MessageContent {
   if (!input || typeof input !== 'object' || Array.isArray(input)) throw httpError('message must be an object');
@@ -49,20 +89,23 @@ export function validateMessage(input: any): MessageContent {
   const html = input.html ?? '';
   if (typeof text !== 'string' || typeof html !== 'string') throw httpError('text and html must be strings');
   if (!text && !html) throw httpError('text or html is required');
-  const message = { from, to, subject, text, html };
+  const message = { from, to, subject, text, html, ...validateEnvelope(input, to) };
   assertSize(message, 'message');
   return message;
 }
 
-export const payloadHash = ({ from, to, subject, text, html }: MessageContent) =>
-  createHash('sha256').update(JSON.stringify({ from, to, subject, text, html })).digest('hex');
+export const payloadHash = (message: MessageContent) => {
+  const { from, to, subject, text, html } = message;
+  return createHash('sha256').update(JSON.stringify({ from, to, subject, text, html, ...envelopeOf(message) })).digest('hex');
+};
 
-export function validateDraft({ from, to = [], subject = '', text = '', html = '' }: Unchecked): MessageContent {
+export function validateDraft(input: Unchecked): MessageContent {
+  const { from, to = [], subject = '', text = '', html = '' } = input;
   const sender = validateAddress(from, 'from');
   if (!Array.isArray(to) || to.length > 100) throw httpError('to must be an array of at most 100 addresses');
   to.forEach((recipient: unknown) => validateAddress(recipient, 'to[]'));
   if (!isHeader(subject) || typeof text !== 'string' || typeof html !== 'string') throw httpError('draft fields are invalid');
-  const draft = { from: sender, to, subject, text, html };
+  const draft = { from: sender, to, subject, text, html, ...validateEnvelope(input, to) };
   assertSize(draft, 'draft');
   return draft;
 }
