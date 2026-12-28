@@ -15,7 +15,7 @@ test('POSTRY-004 another tenant cannot break delivery to an alias', async (t) =>
   const box = mail.createMailbox({ tenantId: tenant.id, projectId: project.id, address: 'box@a.test', apiKey: key.secret });
   mail.createAlias({ apiKey: key.secret, mailboxId: box.id, address: 'sales@a.test' });
   const other = account(mail, 'b');
-  assert.throws(() => mail.createMailbox({ apiKey: other.key.secret, address: 'sales@a.test' }), { statusCode: 409 });
+  assert.throws(() => mail.createMailbox({ apiKey: other.key.secret, address: 'sales@a.test' }), { statusCode: 403 }); // uniform answer: a 409 would reveal the address exists (V2-020)
 });
 
 test('POSTRY-004 impact: the victim alias still accepts RCPT afterwards', async (t) => {

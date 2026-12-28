@@ -36,6 +36,7 @@ test('POSTRY-011 SPF matches IPv4-mapped client addresses against ip4', async ()
 const keys = generateKeyPairSync('rsa', { modulusLength: 2048, publicKeyEncoding: { format: 'der', type: 'spki' }, privateKeyEncoding: { format: 'pem', type: 'pkcs8' } });
 const record = dns({ 's._domainkey.x.test': `v=DKIM1; k=rsa; p=${keys.publicKey.toString('base64')}` });
 
+// Corrected: RFC 6376 3.7 signs DKIM-Signature without its trailing CRLF.
 function sign(headers, body, h) {
   const bh = createHash('sha256').update(body).digest('base64');
   const value = `v=1; a=rsa-sha256; c=relaxed/relaxed; d=x.test; s=s; h=${h}; bh=${bh}; b=`;
@@ -44,7 +45,7 @@ function sign(headers, body, h) {
     const found = headers.find((header) => header.toLowerCase().startsWith(`${name}:`) && !used.includes(header));
     if (found) used.push(found);
   }
-  const data = used.map((line) => `${line.slice(0, line.indexOf(':')).toLowerCase()}:${line.slice(line.indexOf(':') + 1).trim()}\r\n`).join('') + `dkim-signature:${value}\r\n`;
+  const data = used.map((line) => `${line.slice(0, line.indexOf(':')).toLowerCase()}:${line.slice(line.indexOf(':') + 1).trim()}\r\n`).join('') + `dkim-signature:${value}`;
   const b = createSign('RSA-SHA256').update(data).sign(keys.privateKey, 'base64');
   return `DKIM-Signature: ${value}${b}\r\n${headers.join('\r\n')}\r\n\r\n${body}`;
 }
@@ -65,7 +66,7 @@ test('POSTRY-014 DKIM verifies 8-bit non-UTF-8 bodies on the original bytes', as
   const body = Buffer.from('caf\xe9\r\n', 'latin1');
   const bh = createHash('sha256').update(body).digest('base64');
   const value = `v=1; a=rsa-sha256; c=relaxed/relaxed; d=x.test; s=s; h=from; bh=${bh}; b=`;
-  const b = createSign('RSA-SHA256').update(`from:a@x.test\r\ndkim-signature:${value}\r\n`).sign(keys.privateKey, 'base64');
+  const b = createSign('RSA-SHA256').update(`from:a@x.test\r\ndkim-signature:${value}`).sign(keys.privateKey, 'base64');
   const message = Buffer.concat([Buffer.from(`DKIM-Signature: ${value}${b}\r\nFrom: a@x.test\r\n\r\n`), body]);
   const { mail, tenant, project, key } = await fixture(t);
   const box = mail.createMailbox({ tenantId: tenant.id, projectId: project.id, address: 'in@local.test', apiKey: key.secret });
