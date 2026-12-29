@@ -19,6 +19,11 @@ const paging = ({ query }) => ({
     before: query.get('before') ?? undefined,
     beforeId: query.get('beforeId') ?? undefined,
 });
+const filters = ({ query }) => {
+    const unread = query.get('unread');
+    return { ...Object.fromEntries(['folder', 'label', 'from', 'subject', 'since', 'until'].flatMap((name) => (query.has(name) ? [[name, query.get(name)]] : []))),
+        ...(unread === null ? {} : { unread: unread === 'true' ? true : unread === 'false' ? false : unread }) };
+};
 const listOf = async (data) => ({ data: await data });
 // [method, path, handler, success status, body limit]
 const ROUTES = [
@@ -27,7 +32,12 @@ const ROUTES = [
     ['POST', /^domains\/([^/]+)\/verify$/, (s, c) => s.verifyDomain({ apiKey: c.apiKey, domain: c.params[0] })],
     ['GET', /^mailboxes$/, (s, c) => listOf(s.listMailboxes({ apiKey: c.apiKey, ...paging(c) }))],
     ['POST', /^mailboxes$/, async (s, c) => s.createMailbox({ apiKey: c.apiKey, address: (await c.body()).address }), 201, 8192],
-    ['GET', /^mailboxes\/([^/]+)\/messages$/, (s, c) => listOf(s.listMailboxMessages({ apiKey: c.apiKey, mailboxId: c.params[0], ...paging(c) }))],
+    ['GET', /^mailboxes\/([^/]+)\/messages$/, (s, c) => listOf(s.listMailboxMessages({ apiKey: c.apiKey, mailboxId: c.params[0], ...paging(c), ...filters(c) }))],
+    ['GET', /^mailboxes\/([^/]+)\/folders$/, (s, c) => listOf(s.listFolders({ apiKey: c.apiKey, mailboxId: c.params[0] }))],
+    ['GET', /^inbound\/([^/]+)$/, (s, c) => s.getInboundMessage({ apiKey: c.apiKey, id: c.params[0] })],
+    ['PATCH', /^inbound\/([^/]+)$/, async (s, c) => { const { read, folder, labels } = await c.body(); return s.updateInboundMessage({ apiKey: c.apiKey, id: c.params[0], read, folder, labels }); }, 200, 8192],
+    ['POST', /^inbound\/([^/]+)\/reply$/, async (s, c) => { const { from, text, html, replyAll, idempotencyKey } = await c.body(); return s.replyToMessage({ apiKey: c.apiKey, id: c.params[0], from, text, html, replyAll, idempotencyKey: (c.idempotencyKey ?? idempotencyKey) }); }, 202, SEND_LIMIT],
+    ['POST', /^inbound\/([^/]+)\/forward$/, async (s, c) => { const { from, to, text, idempotencyKey } = await c.body(); return s.forwardMessage({ apiKey: c.apiKey, id: c.params[0], from, to, text, idempotencyKey: (c.idempotencyKey ?? idempotencyKey) }); }, 202, SEND_LIMIT],
     ['GET', /^mailboxes\/([^/]+)\/threads$/, (s, c) => listOf(s.listThreads({ apiKey: c.apiKey, mailboxId: c.params[0], limit: paging(c).limit }))],
     ['POST', /^mailboxes\/([^/]+)\/aliases$/, async (s, c) => s.createAlias({ apiKey: c.apiKey, mailboxId: c.params[0], address: (await c.body()).address }), 201],
     ['GET', /^messages$/, (s, c) => listOf(s.listMessages({ apiKey: c.apiKey, ...paging(c) }))],

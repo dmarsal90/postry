@@ -25,6 +25,7 @@ import * as suppressionsOps from './sqlite/suppressions.js';
 import * as templatesOps from './sqlite/templates.js';
 import * as attachmentsOps from './sqlite/attachments.js';
 import * as connectionOps from './connections.js';
+import * as readingOps from './sqlite/reading.js';
 import { audit } from './audit.js';
 import * as auditOps from './sqlite/audit.js';
 import { environment } from './sqlite/connections.js';
@@ -49,6 +50,8 @@ export class Postry {
     const db = new DatabaseSync(databasePath, { enableForeignKeyConstraints: true });
     const rows = db as unknown as Sqlite;
     migrateSqlite(db);
+    // SQLite's own lower() only folds ASCII; search must treat every alphabet alike.
+    db.function('casefold', { deterministic: true }, (value) => (typeof value === 'string' ? value.toLowerCase() : null));
     for (const file of [databasePath, `${databasePath}-wal`, `${databasePath}-shm`]) {
       try { if (existsSync(file)) chmodSync(file, 0o600); } catch { /* platform may not support POSIX modes */ }
     }
@@ -183,7 +186,12 @@ export class Postry {
   listAuditEvents(...args: Args<typeof auditOps.listAuditEvents>) { return auditOps.listAuditEvents(this, ...args); }
   listEvents(...args: Args<typeof eventsOps.listEvents>) { return eventsOps.listEvents(this, ...args); }
   dispatchEvents(...args: Args<typeof eventsOps.dispatchEvents>) { return eventsOps.dispatchEvents(this, ...args); }
-  listMailboxMessages(...args: Args<typeof mailboxesOps.listMailboxMessages>) { return mailboxesOps.listMailboxMessages(this, ...args); }
+  listMailboxMessages(...args: Args<typeof readingOps.listMailboxMessages>) { return readingOps.listMailboxMessages(this, ...args); }
+  getInboundMessage(...args: Args<typeof readingOps.getInboundMessage>) { return readingOps.getInboundMessage(this, ...args); }
+  updateInboundMessage(...args: Args<typeof readingOps.updateInboundMessage>) { return readingOps.updateInboundMessage(this, ...args); }
+  listFolders(...args: Args<typeof readingOps.listFolders>) { return readingOps.listFolders(this, ...args); }
+  replyToMessage(...args: Args<typeof readingOps.replyToMessage>) { return readingOps.replyToMessage(this, ...args); }
+  forwardMessage(...args: Args<typeof readingOps.forwardMessage>) { return readingOps.forwardMessage(this, ...args); }
   listThreads(...args: Args<typeof mailboxesOps.listThreads>) { return mailboxesOps.listThreads(this, ...args); }
   listMessages(...args: Args<typeof messagesOps.listMessages>) { return messagesOps.listMessages(this, ...args); }
   listen({ host = '127.0.0.1', port = 0, maxAuthFailuresPerMinute }: HttpListenOptions = {}) {

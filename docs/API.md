@@ -142,9 +142,21 @@ await mail.syncConnection({ apiKey, id: connection.id, limit: 50 }); // { import
 
 La API HTTP responde 429 a una dirección tras 30 fallos de autenticación en un minuto (`listen({ maxAuthFailuresPerMinute })`, 0 lo desactiva). El contador es de cada proceso. Detrás de un proxy inverso todos los clientes comparten dirección: limita en el proxy.
 
+## Buzones: leer, organizar y responder
+
+Cada mensaje recibido tiene `read`, `folder` (`inbox` al llegar), `labels` y `headerFrom` (la cabecera From; `from` es el remitente del sobre).
+
+- `listMailboxMessages({ apiKey, mailboxId, folder, label, unread, from, subject, since, until, limit, before, beforeId })`: `from` y `subject` buscan texto sin distinguir mayúsculas; `from` mira la cabecera From. No se busca en el cuerpo, que puede estar cifrado.
+- `getInboundMessage`, `listFolders({ apiKey, mailboxId })` (total y no leídos por carpeta) y `updateInboundMessage({ apiKey, id, read, folder, labels })` (permiso `manage`; `labels` sustituye la lista).
+- `replyToMessage({ apiKey, id, text, html, replyAll, from })` y `forwardMessage({ apiKey, id, to, text, from })` (permisos `read` y `send`) pasan por `send`: exigen dominio verificado y respetan restricciones de la clave, supresiones e idempotencia. Sin `from` se usa la dirección del buzón. El reenvío lleva el texto original citado y los adjuntos, no el HTML; en PostgreSQL necesita `attachmentStore` si hay adjuntos. Un mensaje en cuarentena no se responde ni se reenvía.
+
+Las carpetas y etiquetas son texto libre de Postry y no se sincronizan con el servidor IMAP de origen. Los mensajes recibidos antes de esta versión quedan en `inbox` sin leer y su búsqueda por remitente usa el del sobre.
+
+HTTP: `GET /api/v1/mailboxes/{id}/folders`, `GET` y `PATCH /api/v1/inbound/{id}`, `POST /api/v1/inbound/{id}/reply` y `/forward`.
+
 ## Auditoría
 
-`listAuditEvents({ apiKey, limit, before, beforeId })` (permiso `manage`; `GET /api/v1/audit-events`) devuelve quién (`keyId`, `null` si lo hizo el operador desde la librería), qué (`action`, el nombre del método), sobre qué (`target`, un identificador o dirección) y el resultado: `ok`, `denied` (401 o 403) o `failed`. Se registran los envíos, los cambios de configuración y las lecturas de contenido (`getMessage`, `getAttachment`, `listMailboxMessages`); nunca cuerpos ni secretos.
+`listAuditEvents({ apiKey, limit, before, beforeId })` (permiso `manage`; `GET /api/v1/audit-events`) devuelve quién (`keyId`, `null` si lo hizo el operador desde la librería), qué (`action`, el nombre del método), sobre qué (`target`, un identificador o dirección) y el resultado: `ok`, `denied` (401 o 403) o `failed`. Se registran los envíos, los cambios de configuración y las lecturas de contenido (`getMessage`, `getAttachment`, `listMailboxMessages`, `getInboundMessage`); nunca cuerpos ni secretos.
 
 No se registran los intentos con claves inválidas, `reencrypt`, `backup` ni el resto de lecturas. `purge` no borra la auditoría y no hay retención automática. Si la escritura del registro falla, la acción se mantiene y se emite el aviso de proceso `POSTRY_AUDIT_WRITE_FAILED`: no es un registro inmutable ni a prueba de manipulación.
 

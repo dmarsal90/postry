@@ -16,7 +16,7 @@ export interface EventInput extends Owner { messageId?: string | null; type: str
 
 export interface InboundInput extends Owner {
   mailboxId: string; envelopeFrom?: string | null; subject?: string; text?: string; html?: string; rawMime: Buffer; status?: string;
-  authResults?: unknown; messageId?: string | null; inReplyTo?: string | null; references?: string[]; recipient?: string;
+  sender?: string | null; authResults?: unknown; messageId?: string | null; inReplyTo?: string | null; references?: string[]; recipient?: string;
 }
 
 export type ClaimedJob = QueueJob & { attempts: number; workerId: string; leaseMs: number; message: any };

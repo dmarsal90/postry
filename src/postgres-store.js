@@ -20,6 +20,7 @@ import * as suppressionsOps from './postgres/suppressions.js';
 import * as templatesOps from './postgres/templates.js';
 import * as attachmentsOps from './postgres/attachments.js';
 import * as connectionOps from './connections.js';
+import * as readingOps from './postgres/reading.js';
 import { audit } from './audit.js';
 import * as auditOps from './postgres/audit.js';
 import { environment } from './postgres/connections.js';
@@ -116,7 +117,12 @@ export class PostgresStore {
     storeInbound(...args) { return inboundOps.storeInbound(this, ...args); }
     listenSmtp(...args) { return inboundOps.listenSmtp(this, ...args); }
     startWorker(...args) { return queueOps.startWorker(this, ...args); }
-    listMailboxMessages(...args) { return mailboxesOps.listMailboxMessages(this, ...args); }
+    listMailboxMessages(...args) { return readingOps.listMailboxMessages(this, ...args); }
+    getInboundMessage(...args) { return readingOps.getInboundMessage(this, ...args); }
+    updateInboundMessage(...args) { return readingOps.updateInboundMessage(this, ...args); }
+    listFolders(...args) { return readingOps.listFolders(this, ...args); }
+    replyToMessage(...args) { return readingOps.replyToMessage(this, ...args); }
+    forwardMessage(...args) { return readingOps.forwardMessage(this, ...args); }
     listThreads(...args) { return mailboxesOps.listThreads(this, ...args); }
     listAuditEvents(...args) { return auditOps.listAuditEvents(this, ...args); }
     listEvents(...args) { return eventsOps.listEvents(this, ...args); }

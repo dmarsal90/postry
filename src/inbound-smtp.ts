@@ -14,7 +14,7 @@ import { httpError } from './rules.js';
 
 const LOOPBACK_PEERS = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 export interface AuthResults { spf: SpfResult | { result: string }; dkim: DkimResult[]; dmarc: DmarcResult }
-export interface InboundContent { subject: string; text: string; html: string; messageId: string | null; inReplyTo: string | null; references: string[] }
+export interface InboundContent { sender?: string | null; subject: string; text: string; html: string; messageId: string | null; inReplyTo: string | null; references: string[] }
 export interface InboundDelivery {
   raw: Buffer; authResults: AuthResults; envelopeFrom: string | null; status: string; recipients: string[];
   content: InboundContent; report: DeliveryStatusReport | null;
@@ -37,7 +37,7 @@ export const safeCode = (error: unknown, fallback: string): string => {
 };
 export const referencesOf = (value: unknown): string[] => (Array.isArray(value) ? value : (String(value ?? '').match(/<[^<>]+>/g) ?? []));
 
-export const contentOf = (parsed: ParsedMail): InboundContent => ({ subject: parsed.subject ?? '', text: parsed.text ?? '', html: typeof parsed.html === 'string' ? parsed.html : '',
+export const contentOf = (parsed: ParsedMail): InboundContent => ({ sender: parsed.from?.value[0]?.address ?? null, subject: parsed.subject ?? '', text: parsed.text ?? '', html: typeof parsed.html === 'string' ? parsed.html : '',
   messageId: parsed.messageId ?? null, inReplyTo: parsed.inReplyTo ?? null, references: referencesOf(parsed.references) });
 
 export function assertSmtpOptions({ maxMessageBytes, maxMessagesPerMinutePerIp, key, cert }: { maxMessageBytes: number; maxMessagesPerMinutePerIp: number; key?: string | Buffer; cert?: string | Buffer }): void {

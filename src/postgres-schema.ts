@@ -91,6 +91,10 @@ export async function applyPostgresSchema(pool: Pool): Promise<void> {
       auth_results JSONB NOT NULL DEFAULT '{}'::jsonb, message_id_header TEXT, in_reply_to TEXT, references_json JSONB NOT NULL DEFAULT '[]'::jsonb,
       created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
       FOREIGN KEY(tenant_id,project_id,mailbox_id) REFERENCES postry_mailboxes(tenant_id,project_id,id) ON DELETE CASCADE);
+    ALTER TABLE postry_inbound_messages ADD COLUMN IF NOT EXISTS from_address TEXT;
+    ALTER TABLE postry_inbound_messages ADD COLUMN IF NOT EXISTS seen_at TIMESTAMPTZ(3);
+    ALTER TABLE postry_inbound_messages ADD COLUMN IF NOT EXISTS folder TEXT NOT NULL DEFAULT 'inbox';
+    ALTER TABLE postry_inbound_messages ADD COLUMN IF NOT EXISTS labels JSONB NOT NULL DEFAULT '[]';
     CREATE INDEX IF NOT EXISTS postry_inbound_scope_created ON postry_inbound_messages(tenant_id,project_id,mailbox_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS postry_events (
       id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id UUID,

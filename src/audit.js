@@ -7,6 +7,7 @@ const keyId = (input) => input?.keyId;
 export const AUDITED = {
     send: made, sendDraft: id, replay: id, cancel: id, resolveDelivery: id, deleteDraft: id,
     getMessage: id, getAttachment: id, listMailboxMessages: (input) => input?.mailboxId,
+    getInboundMessage: id, updateInboundMessage: id, replyToMessage: (input) => input?.id, forwardMessage: (input) => input?.id,
     addSuppression: address, removeSuppression: address,
     createDomain: domain, verifyDomain: domain, deleteDomain: domain,
     createMailbox: made, deleteMailbox: id, createAlias: made, deleteAlias: id,
