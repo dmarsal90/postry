@@ -30,6 +30,8 @@ Fase D, entrega 4 (recepción por IMAP con sincronización incremental manual y 
 
 Fase E, entrega 1 (auditoría por proyecto, claves restringidas por remitente e IP, límite de fallos de autenticación; SQLite esquema 14, PostgreSQL 12). Gate: `npm run check` (0 errores, 144 avisos), `npm test`, `npm run pack:check`; Node 22 y 24 con PostgreSQL 17.12: producto 43/43 y el comando del CI 419/419; instalación limpia y tipos de consumidor en Node 22; mutaciones: 51 ejecutadas, 1 superviviente conocida. Sin límite por cuenta, retención de auditoría ni registro a prueba de manipulación.
 
+Fase E, entrega 2 (leído, carpetas, etiquetas, búsqueda, responder y reenviar; SQLite esquema 15, PostgreSQL 13). Gate: `npm run check` (0 errores, 146 avisos), `npm run pack:check`; Node 22 y 24 con PostgreSQL 17.12: producto 43/43 y el comando del CI 428/428; instalación limpia y tipos de consumidor en Node 22; mutaciones: 51 ejecutadas, 1 superviviente conocida. Se actualizó en `test/postry.test.js` la lista esperada de columnas. No se busca en el cuerpo y las carpetas no se sincronizan con IMAP.
+
 Gate en este punto (Node 22 y 24 con PostgreSQL 17.12): producto 43/0, V1 34/3, V2 49/2, V3 163/0, V5 49/0, V6 14/0; `npm run check` correcto; instalación limpia del tarball correcta. Los 5 fallos son los históricos.
 
 Mutaciones tras convertir el transporte: 47 de V5 detectadas, 1 superviviente equivalente (`smtp-uncertain-to-next-mx`); las 4 que ya no encajan con el JavaScript generado se repiten en `audit/v6/evidence/mutate-generated.mjs`, todas detectadas.

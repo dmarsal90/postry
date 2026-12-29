@@ -6,10 +6,10 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 
 | Estado | Requisitos |
 |---|---|
-| IMPLEMENTED_VERIFIED | 46 |
+| IMPLEMENTED_VERIFIED | 47 |
 | IMPLEMENTED_NOT_VERIFIED | 5 |
 | PARTIAL | 38 |
-| NOT_IMPLEMENTED | 21 |
+| NOT_IMPLEMENTED | 20 |
 | Total | 110 |
 
 ## §3 Modos y distribución
@@ -84,7 +84,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | C24 | Submission autenticado 587/465 | NOT_IMPLEMENTED | AUTH deshabilitado en el receptor |
 | C25 | Gestión de postmaster/abuse | NOT_IMPLEMENTED | - |
 | C26 | Bandeja: MIME original, hilos, paginación | IMPLEMENTED_VERIFIED | contract.audit |
-| C27 | Leído, folders/labels, búsqueda, respuesta/reenvío | NOT_IMPLEMENTED | - |
+| C27 | Leído, folders/labels, búsqueda, respuesta/reenvío | IMPLEMENTED_VERIFIED | `listMailboxMessages` con filtros, `updateInboundMessage`, `replyToMessage`, `forwardMessage` (`mailbox-reading.audit.mjs`) |
 | C28 | Catch-all opt-in | NOT_IMPLEMENTED | - |
 | C29 | Cuarentena con liberación auditada | PARTIAL | se marca; sin API de liberación |
 | C30 | Drafts | IMPLEMENTED_VERIFIED | contract.audit |

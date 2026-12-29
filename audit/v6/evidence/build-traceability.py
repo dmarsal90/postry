@@ -70,7 +70,7 @@ C23|Receptor sin relay, 250 tras persistir, límites|V|suite y v3 audit
 C24|Submission autenticado 587/465|N|AUTH deshabilitado en el receptor
 C25|Gestión de postmaster/abuse|N|-
 C26|Bandeja: MIME original, hilos, paginación|V|contract.audit
-C27|Leído, folders/labels, búsqueda, respuesta/reenvío|N|-
+C27|Leído, folders/labels, búsqueda, respuesta/reenvío|V|`listMailboxMessages` con filtros, `updateInboundMessage`, `replyToMessage`, `forwardMessage` (`mailbox-reading.audit.mjs`)
 C28|Catch-all opt-in|N|-
 C29|Cuarentena con liberación auditada|P|se marca; sin API de liberación
 C30|Drafts|V|contract.audit

@@ -1,5 +1,5 @@
-tarball sha256 51c449323422a43cf02b6a04b9c1c9b81fd1bc3ec64bf180d762629446935439
-added 49 packages in 7s
+tarball sha256 2f787a4e7326e9d997142a84639cc3b4737c598bf1f7efe79108c150adc563d5
+added 49 packages in 4m
 v22.24.0
 ok - every export resolves from the installed package
 ok - README quickstart, verbatim
@@ -8,6 +8,6 @@ ok - CLI start, dashboard and packaged SDK example
 ok - SMTP receive into a mailbox
 ok - SMTP send to a local peer through the worker
 clean install: all checks passed
-added 52 packages in 9s
+added 52 packages in 3m
 TSC-OK
 exit 0
