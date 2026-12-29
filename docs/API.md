@@ -205,6 +205,12 @@ Si el servidor de destino rechaza el correo de confirmación y lo devuelve enter
 
 No se registran los intentos con claves inválidas, `reencrypt`, `backup` ni el resto de lecturas. `purge` no borra la auditoría y no hay retención automática. Si la escritura del registro falla, la acción se mantiene y se emite el aviso de proceso `POSTRY_AUDIT_WRITE_FAILED`: no es un registro inmutable ni a prueba de manipulación.
 
+## MTA-STS en la entrega directa
+
+Con `smtpTransport.direct: true`, antes de entregar se consulta la política MTA-STS (RFC 8461) del dominio del destinatario: registro TXT `_mta-sts.<dominio>` y `https://mta-sts.<dominio>/.well-known/mta-sts.txt`, con certificado verificado, sin redirecciones, máximo 64 KiB y solo hacia direcciones públicas. Con `mode: enforce` se entrega únicamente a los MX que la política permite, con STARTTLS y certificado válido para el nombre del MX. Si no hay ninguno, el mensaje queda en cola con `SMTP_MTA_STS_MX_MISMATCH` (o el error de TLS) y solo rebota al agotar los reintentos. `testing` y `none` no cambian la entrega.
+
+La política se guarda en la base de datos hasta `max_age`, se refresca a diario o cuando cambia su `id`, y un fallo al consultarla no borra la guardada. Se desactiva con `smtpTransport.mtaSts: false`. No se aplica a relés (`host`), a `mxHost` ni a conexiones SMTP propias. No hay DANE ni informes TLSRPT.
+
 ## Estados de entrega
 
 `delivery_uncertain` significa que la conexión se perdió después de `DATA`: el destinatario puede haber recibido el mensaje, así que Postry no lo reenvía solo. Decide con `resolveDelivery` / la ruta `resolve`.

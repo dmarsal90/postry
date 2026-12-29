@@ -8,8 +8,8 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 |---|---|
 | IMPLEMENTED_VERIFIED | 57 |
 | IMPLEMENTED_NOT_VERIFIED | 5 |
-| PARTIAL | 36 |
-| NOT_IMPLEMENTED | 12 |
+| PARTIAL | 37 |
+| NOT_IMPLEMENTED | 11 |
 | Total | 110 |
 
 ## §3 Modos y distribución
@@ -69,7 +69,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | C09 | Plantillas versionadas y preview | IMPLEMENTED_VERIFIED | versiones y previsualización, `messaging.audit.mjs` |
 | C10 | MX múltiple, 4xx/5xx, null MX, timeouts, límites | IMPLEMENTED_VERIFIED | v3 transport.audit |
 | C11 | STARTTLS y TLS obligatorio configurable | IMPLEMENTED_VERIFIED | test/postry.test.js |
-| C12 | MTA-STS / DANE | NOT_IMPLEMENTED | - |
+| C12 | MTA-STS / DANE | PARTIAL | MTA-STS en entrega directa (`mta-sts.audit.mjs`), sin probar contra dominios reales; sin DANE ni TLSRPT |
 | C13 | DKIM, SPF, DMARC, alineación | IMPLEMENTED_VERIFIED | dkim/domain-auth audits + mailauth |
 | C14 | Rotación de claves DKIM por selector | PARTIAL | selector configurable; sin gestión |
 | C15 | ARC | NOT_IMPLEMENTED | - |
