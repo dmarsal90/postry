@@ -1,4 +1,4 @@
-import type { ForwardInput, ImapConnectionInput, InboundChanges, InboundFilters, ReplyInput, RoutingInput, RuleInput, SmtpConnectionInput } from '../types/common.js';
+import type { CreateKeyInput, ForwardInput, ImapConnectionInput, InboundChanges, InboundFilters, ReplyInput, RoutingInput, RuleInput, SmtpConnectionInput } from '../types/common.js';
 interface Page { limit?: number; before?: string; beforeId?: string }
 interface ClientOptions { apiKey?: string; baseUrl?: string; fetchImpl?: typeof fetch; timeoutMs?: number }
 type Message = Record<string, unknown>;
@@ -56,6 +56,34 @@ export class PostryClient {
 
   listDomains() {
     return this.#request('/api/v1/domains');
+  }
+
+  getMessage(id: string) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}`);
+  }
+
+  listMessageEvents(id: string, { limit = 50, before, beforeId }: Page = {}) {
+    return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/events?${page(limit, before, beforeId)}`);
+  }
+
+  listDeliveries({ limit = 50, before, beforeId, status }: Page & { status?: string } = {}) {
+    return this.#request(`/api/v1/deliveries?${page(limit, before, beforeId)}${status ? `&status=${encodeURIComponent(status)}` : ''}`);
+  }
+
+  listKeys({ limit = 50, before, beforeId }: Page = {}) {
+    return this.#request(`/api/v1/keys?${page(limit, before, beforeId)}`);
+  }
+
+  createKey(input: Omit<CreateKeyInput, 'apiKey'>) {
+    return this.#request('/api/v1/keys', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
+  }
+
+  rotateKey(id: string) {
+    return this.#request(`/api/v1/keys/${encodeURIComponent(id)}/rotate`, { method: 'POST' });
+  }
+
+  revokeKey(id: string) {
+    return this.#delete('keys', id);
   }
 
   listMessages({ limit = 50, before, beforeId }: Page = {}) {

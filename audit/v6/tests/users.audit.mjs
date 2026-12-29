@@ -73,6 +73,7 @@ both(test, 'every other operation refuses a member', async (t, start, backend) =
     'getMessage', 'listMessages', 'cancel', 'replay', 'resolveDelivery', 'listEvents', 'saveTemplate', 'listTemplates', 'getTemplate', 'deleteTemplate', 'listTemplateVersions', 'renderTemplate',
     'addSuppression', 'listSuppressions', 'removeSuppression', 'createRule', 'listRules', 'deleteRule', 'setDomainRouting', 'listDomainRouting', 'releaseMessage', 'listAuditEvents',
     'createForwarding', 'confirmForwarding', 'listForwardings', 'deleteForwarding',
+    'listKeys', 'issueKey', 'rotateKey', 'revokeKey', 'listDeliveries', 'metrics',
     'listConnections', 'startConnection', 'completeConnection', 'addSmtpConnection', 'addImapConnection', 'syncConnection', 'verifyConnection', 'removeConnection', 'purge', 'diagnoseDomain'];
   const present = keyed.filter((method) => source.includes(method));
   assert.ok(present.length > 30, `only ${present.length} operations were found`);
@@ -84,7 +85,7 @@ both(test, 'every other operation refuses a member', async (t, start, backend) =
   assert.deepEqual(other, []);
   const server = await store.listen({ maxAuthFailuresPerMinute: 0 });
   const spec = readFileSync(new URL('../../../docs/openapi.yaml', import.meta.url), 'utf8');
-  const open = /^\/api\/v1\/(health|sessions|mailboxes$|mailboxes\/[^/]+\/(messages|folders|threads)$|inbound\/[^/]+(\/(reply|forward))?$|messages\/[^/]+\/attachments)/;
+  const open = /^\/api\/v1\/(health|ready|sessions|mailboxes$|mailboxes\/[^/]+\/(messages|folders|threads)$|inbound\/[^/]+(\/(reply|forward))?$|messages\/[^/]+\/attachments)/;
   let path = '';
   let checked = 0;
   for (const line of spec.split('\n')) {

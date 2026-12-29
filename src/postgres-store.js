@@ -21,6 +21,7 @@ import * as suppressionsOps from './postgres/suppressions.js';
 import * as templatesOps from './postgres/templates.js';
 import * as attachmentsOps from './postgres/attachments.js';
 import * as connectionOps from './connections.js';
+import * as operationsOps from './postgres/operations.js';
 import * as userOps from './postgres/users.js';
 import * as routingOps from './postgres/routing.js';
 import * as forwardingOps from './postgres/forwarding.js';
@@ -45,6 +46,7 @@ export class PostgresStore {
     listeners;
     workers;
     smtpTransport;
+    closing;
     domainResolver;
     limits;
     vault;
@@ -161,6 +163,13 @@ export class PostgresStore {
     forwardMessage(...args) { return readingOps.forwardMessage(this, ...args); }
     listThreads(...args) { return mailboxesOps.listThreads(this, ...args); }
     listAuditEvents(...args) { return auditOps.listAuditEvents(this, ...args); }
+    listKeys(...args) { return operationsOps.listKeys(this, ...args); }
+    issueKey(...args) { return operationsOps.issueKey(this, ...args); }
+    rotateKey(...args) { return operationsOps.rotateKey(this, ...args); }
+    revokeKey(...args) { return operationsOps.revokeKey(this, ...args); }
+    listDeliveries(...args) { return operationsOps.listDeliveries(this, ...args); }
+    metrics(...args) { return operationsOps.metrics(this, ...args); }
+    ready(...args) { return operationsOps.ready(this, ...args); }
     listEvents(...args) { return eventsOps.listEvents(this, ...args); }
     send(...args) { return messagesOps.send(this, ...args); }
     listMessages(...args) { return messagesOps.listMessages(this, ...args); }
@@ -198,11 +207,15 @@ export class PostgresStore {
         return listenServer(server, { host, port }, this.listeners);
     }
     listen(options) { return this.listenApi(options); }
-    async close() {
-        await Promise.all([...this.workers].map((worker) => worker.close()));
-        await Promise.all([...this.listeners].map((close) => close()));
-        this.pool.removeListener('error', this.onPoolError);
-        if (this.ownsPool)
-            await this.pool.end();
+    close() {
+        // A pool can only be ended once; a second close waits for the first.
+        this.closing ??= (async () => {
+            await Promise.all([...this.workers].map((worker) => worker.close()));
+            await Promise.all([...this.listeners].map((close) => close()));
+            this.pool.removeListener('error', this.onPoolError);
+            if (this.ownsPool)
+                await this.pool.end();
+        })();
+        return this.closing;
     }
 }

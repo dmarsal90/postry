@@ -6,10 +6,10 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 
 | Estado | Requisitos |
 |---|---|
-| IMPLEMENTED_VERIFIED | 57 |
+| IMPLEMENTED_VERIFIED | 59 |
 | IMPLEMENTED_NOT_VERIFIED | 5 |
-| PARTIAL | 37 |
-| NOT_IMPLEMENTED | 11 |
+| PARTIAL | 36 |
+| NOT_IMPLEMENTED | 10 |
 | Total | 110 |
 
 ## §3 Modos y distribución
@@ -78,7 +78,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | C18 | Estados queued, processing, accepted_by_remote, deferred, bounced, failed, delivery_uncertain | IMPLEMENTED_VERIFIED | delivery.audit |
 | C19 | Estados scheduled y cancelled; cancelación | IMPLEMENTED_VERIFIED | `scheduled`, `cancelled` y `cancel`, `messaging.audit.mjs` |
 | C20 | Reintentos con backoff, jitter, ventana máxima | IMPLEMENTED_VERIFIED | delivery.js; delivery.audit |
-| C21 | DLQ y replay auditado | PARTIAL | `replay` con evento; no registra quién lo pidió |
+| C21 | DLQ y replay auditado | IMPLEMENTED_VERIFIED | estados fallidos, `replay` y registro de quién lo pidió en la auditoría (`operations.audit.mjs`) |
 | C22 | Cuotas por proyecto, tamaño, destinatarios y tasa | PARTIAL | sin cuota por cuenta/dominio ni concurrencia saliente |
 | C23 | Receptor sin relay, 250 tras persistir, límites | IMPLEMENTED_VERIFIED | suite y v3 audit |
 | C24 | Submission autenticado 587/465 | IMPLEMENTED_VERIFIED | `listenSubmission`: AUTH solo sobre TLS y remitente limitado (`submission.audit.mjs`) |
@@ -108,7 +108,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | I01 | REST /api/v1 con errores estructurados, request ID, cursor | IMPLEMENTED_VERIFIED | v3 gaps.audit; V6 verification.audit |
 | I02 | OpenAPI 3.1 generado/validado | PARTIAL | escrito a mano; se prueba que cada operación existe |
 | I03 | /domains, /mailboxes, /aliases, /messages, /drafts, /threads, /templates, /events, /health | IMPLEMENTED_VERIFIED | v3 gaps.audit |
-| I04 | /messages/:id, /messages/:id/events, /providers, /webhooks, /deliveries, /keys, /audit, /ready, /metrics | NOT_IMPLEMENTED | getMessage no tiene ruta |
+| I04 | /messages/:id, /messages/:id/events, /providers, /webhooks, /deliveries, /keys, /audit, /ready, /metrics | PARTIAL | rutas de mensajes, proveedores, entregas, claves, auditoría, ready y metrics (`operations.audit.mjs`); falta `/webhooks` |
 | I05 | Webhooks HMAC con timestamp, event ID, anti-replay, reintentos | IMPLEMENTED_VERIFIED | webhook.js; v3 audit |
 | I06 | Webhooks HTTPS externos, rotación de secreto, DLQ, bloqueo SSRF, varios destinos | PARTIAL | un destino loopback por proceso |
 | I07 | Ejemplo Node embebido / SDK | IMPLEMENTED_VERIFIED | clean-install |
@@ -135,7 +135,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | G13 | Auditoría de uso y administración | IMPLEMENTED_VERIFIED | `listAuditEvents`: acciones, lecturas de contenido y rechazos (`audit-limits.audit.mjs`) |
 | G14 | Exportación, borrado y retención por tenant | PARTIAL | purge manual; sin exportación |
 | G15 | Backups consistentes y cifrados, restore drill, RPO/RTO | PARTIAL | backup SQLite con checksum; sin cifrado ni RPO |
-| G16 | Health/readiness, shutdown ordenado, límites | PARTIAL | sin readiness |
+| G16 | Health/readiness, shutdown ordenado, límites | IMPLEMENTED_VERIFIED | `/health`, `/ready`, cierre ordenado y límites (`operations.audit.mjs`) |
 | G17 | Lockfile, licencias, npm audit, SBOM, secretos, SAST | IMPLEMENTED_VERIFIED | V5 evidence |
 | G18 | CodeQL y CI con permisos mínimos | IMPLEMENTED_NOT_VERIFIED | configurado; no ejecutado sobre el candidato |
 | G19 | Provenance/firma de artefactos | NOT_IMPLEMENTED | - |

@@ -24,7 +24,7 @@ flowchart TB
 | Protocolos | `domain-auth.js`, `dkim.js`, `dsn.js`, `mime.js`, `smtp-transport.js`, `mta-sts.js`, `imap.js`, `webhook.js` | Sin acceso a base de datos |
 | Adaptadores de entrada | `http-api.js`, `inbound-smtp.js` | Uno de cada, compartidos por ambos backends |
 | Ficheros | `attachments.js` (almacén local y lectura MIME), `s3-object-store.js` | Cumplen el puerto `BlobStore` |
-| Almacenamiento | `index.js` + `sqlite/` + `sqlite-schema.js`; `postgres-store.js` + `postgres/` + `postgres-schema.js` + `postgres-queue.js` | SQL propio de cada motor; sin ciclos ni cruces entre backends |
+| Almacenamiento | `index.js` + `sqlite/` (incluye `operations.js`: claves, entregas, métricas) + `sqlite-schema.js`; `postgres-store.js` + `postgres/` + `postgres-schema.js` + `postgres-queue.js` | SQL propio de cada motor; sin ciclos ni cruces entre backends |
 
 `audit/v5/tests/architecture.audit.mjs` y `audit/v6/tests/architecture.audit.mjs` comprueban estas reglas y que las declaraciones de `types/` coincidan con los métodos reales. `npm run check` exige sintaxis, `typecheck` (con consumidor TypeScript estricto en `test/types/`), ESLint Security con complejidad ciclomática máxima 20 y el inventario de licencias. El código es TypeScript estricto con el `.js` generado junto a cada `.ts` (ADR 0002).
 

@@ -1,0 +1,56 @@
+// SQLite: what an operator asks for over the API: keys, deliveries, metrics and readiness.
+import { normalizeRestrictions } from '../access.js';
+import { httpError, validateLimit } from '../rules.js';
+import { assertOpen, now, page, requireOwner } from './context.js';
+import * as accountsOps from './accounts.js';
+// A key that can mint keys must not be narrower than what it mints, nor outlive its own expiry through them.
+function keyAdmin(store, apiKey) {
+    const owner = requireOwner(store, apiKey, 'manage');
+    requireOwner(store, apiKey, 'read');
+    requireOwner(store, apiKey, 'send');
+    const expires = store.db.prepare('SELECT expires_at FROM api_keys WHERE id=?').get(owner.id)?.expires_at;
+    if (expires || owner.restrictions_json !== '{}')
+        throw httpError('managing keys needs an unrestricted key without expiry', 403);
+    return { tenantId: owner.tenant_id, projectId: owner.project_id };
+}
+export function listKeys(store, { apiKey, limit = 50, before, beforeId } = {}) {
+    assertOpen(store);
+    const cursor = page(before, beforeId, 'created_at');
+    const owner = requireOwner(store, apiKey, 'manage');
+    validateLimit(limit);
+    return store.db.prepare(`SELECT id,name,scopes,restrictions_json,created_at AS createdAt,expires_at AS expiresAt,revoked_at AS revokedAt FROM api_keys
+    WHERE tenant_id=? AND project_id=? ${cursor.sql} ${cursor.order} LIMIT ?`).all(owner.tenant_id, owner.project_id, ...cursor.args, limit)
+        .map(({ scopes, restrictions_json: restrictions, ...row }) => ({ ...row, scopes: scopes.split(','), ...normalizeRestrictions(JSON.parse(restrictions)) }));
+}
+export function issueKey(store, { apiKey, name, scopes, expiresAt, allowedSenders, allowedIps }) {
+    return accountsOps.createApiKey(store, { ...keyAdmin(store, apiKey), name, scopes, expiresAt, allowedSenders, allowedIps });
+}
+export function rotateKey(store, { apiKey, id }) {
+    return accountsOps.rotateApiKey(store, { ...keyAdmin(store, apiKey), keyId: String(id) });
+}
+export function revokeKey(store, { apiKey, id }) {
+    if (!accountsOps.revokeApiKey(store, { ...keyAdmin(store, apiKey), keyId: String(id) }))
+        throw httpError('API key not found', 404);
+    return { revoked: true };
+}
+export function listDeliveries(store, { apiKey, limit = 50, before, beforeId, status } = {}) {
+    assertOpen(store);
+    const cursor = page(before, beforeId, 'updatedAt');
+    const owner = requireOwner(store, apiKey, 'read');
+    validateLimit(limit);
+    return store.db.prepare(`SELECT * FROM (SELECT message_id||':'||recipient AS id,message_id AS messageId,recipient,status,response_code AS responseCode,updated_at AS updatedAt
+    FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND (? IS NULL OR status=?)) WHERE 1 ${cursor.sql} ${cursor.order} LIMIT ?`)
+        .all(owner.tenant_id, owner.project_id, status ?? null, status ?? null, ...cursor.args, limit);
+}
+export function metrics(store, { apiKey } = {}) {
+    assertOpen(store);
+    const owner = requireOwner(store, apiKey, 'read');
+    const count = (table) => Object.fromEntries(store.db.prepare(`SELECT status,count(*) AS count FROM ${table} WHERE tenant_id=? AND project_id=? GROUP BY status`)
+        .all(owner.tenant_id, owner.project_id).map((row) => [row.status, row.count]));
+    return { queue: count('jobs'), deliveries: count('delivery_recipients'), webhooks: count('delivery_events') };
+}
+export function ready(store) {
+    assertOpen(store);
+    store.db.prepare('SELECT 1 FROM schema_migrations WHERE applied_at<=? LIMIT 1').get(now());
+    return { ready: true };
+}

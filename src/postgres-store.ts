@@ -25,6 +25,7 @@ import * as suppressionsOps from './postgres/suppressions.js';
 import * as templatesOps from './postgres/templates.js';
 import * as attachmentsOps from './postgres/attachments.js';
 import * as connectionOps from './connections.js';
+import * as operationsOps from './postgres/operations.js';
 import * as userOps from './postgres/users.js';
 import * as routingOps from './postgres/routing.js';
 import * as forwardingOps from './postgres/forwarding.js';
@@ -53,6 +54,7 @@ export class PostgresStore {
   listeners: Set<Closer>;
   workers: Set<Worker>;
   smtpTransport: SmtpTransport | null;
+  closing?: Promise<void>;
   domainResolver: TxtResolver;
   limits: Required<Limits>;
   vault: ReturnType<typeof createVault>;
@@ -167,6 +169,13 @@ export class PostgresStore {
   forwardMessage(...args: Args<typeof readingOps.forwardMessage>) { return readingOps.forwardMessage(this, ...args); }
   listThreads(...args: Args<typeof mailboxesOps.listThreads>) { return mailboxesOps.listThreads(this, ...args); }
   listAuditEvents(...args: Args<typeof auditOps.listAuditEvents>) { return auditOps.listAuditEvents(this, ...args); }
+  listKeys(...args: Args<typeof operationsOps.listKeys>) { return operationsOps.listKeys(this, ...args); }
+  issueKey(...args: Args<typeof operationsOps.issueKey>) { return operationsOps.issueKey(this, ...args); }
+  rotateKey(...args: Args<typeof operationsOps.rotateKey>) { return operationsOps.rotateKey(this, ...args); }
+  revokeKey(...args: Args<typeof operationsOps.revokeKey>) { return operationsOps.revokeKey(this, ...args); }
+  listDeliveries(...args: Args<typeof operationsOps.listDeliveries>) { return operationsOps.listDeliveries(this, ...args); }
+  metrics(...args: Args<typeof operationsOps.metrics>) { return operationsOps.metrics(this, ...args); }
+  ready(...args: Args<typeof operationsOps.ready>) { return operationsOps.ready(this, ...args); }
   listEvents(...args: Args<typeof eventsOps.listEvents>) { return eventsOps.listEvents(this, ...args); }
   send(...args: Args<typeof messagesOps.send>) { return messagesOps.send(this, ...args); }
   listMessages(...args: Args<typeof messagesOps.listMessages>) { return messagesOps.listMessages(this, ...args); }
@@ -203,10 +212,14 @@ export class PostgresStore {
     return listenServer(server, { host, port }, this.listeners);
   }
   listen(options?: HttpListenOptions) { return this.listenApi(options); }
-  async close() {
-    await Promise.all([...this.workers].map((worker) => worker.close()));
-    await Promise.all([...this.listeners].map((close) => close()));
-    this.pool.removeListener('error', this.onPoolError);
-    if (this.ownsPool) await this.pool.end();
+  close() {
+    // A pool can only be ended once; a second close waits for the first.
+    this.closing ??= (async () => {
+      await Promise.all([...this.workers].map((worker) => worker.close()));
+      await Promise.all([...this.listeners].map((close) => close()));
+      this.pool.removeListener('error', this.onPoolError);
+      if (this.ownsPool) await this.pool.end();
+    })();
+    return this.closing;
   }
 }

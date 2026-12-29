@@ -19,6 +19,7 @@ export const AUDITED = {
     syncConnection: id, verifyConnection: id, removeConnection: id,
     purge: (input) => input?.before,
     createApiKey: made, rotateApiKey: keyId, revokeApiKey: keyId,
+    issueKey: made, rotateKey: id, revokeKey: id,
 };
 const then = (value, next) => (value instanceof Promise ? value.then(next) : next(value));
 // Wraps the listed methods of one store. Synchronous methods stay synchronous.

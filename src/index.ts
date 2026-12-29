@@ -26,6 +26,7 @@ import * as suppressionsOps from './sqlite/suppressions.js';
 import * as templatesOps from './sqlite/templates.js';
 import * as attachmentsOps from './sqlite/attachments.js';
 import * as connectionOps from './connections.js';
+import * as operationsOps from './sqlite/operations.js';
 import * as userOps from './sqlite/users.js';
 import * as routingOps from './sqlite/routing.js';
 import * as forwardingOps from './sqlite/forwarding.js';
@@ -190,6 +191,13 @@ export class Postry {
   startWorker(...args: Args<typeof queueOps.startWorker>) { return queueOps.startWorker(this, ...args); }
   queueStats(...args: Args<typeof queueOps.queueStats>) { return queueOps.queueStats(this, ...args); }
   listAuditEvents(...args: Args<typeof auditOps.listAuditEvents>) { return auditOps.listAuditEvents(this, ...args); }
+  listKeys(...args: Args<typeof operationsOps.listKeys>) { return operationsOps.listKeys(this, ...args); }
+  issueKey(...args: Args<typeof operationsOps.issueKey>) { return operationsOps.issueKey(this, ...args); }
+  rotateKey(...args: Args<typeof operationsOps.rotateKey>) { return operationsOps.rotateKey(this, ...args); }
+  revokeKey(...args: Args<typeof operationsOps.revokeKey>) { return operationsOps.revokeKey(this, ...args); }
+  listDeliveries(...args: Args<typeof operationsOps.listDeliveries>) { return operationsOps.listDeliveries(this, ...args); }
+  metrics(...args: Args<typeof operationsOps.metrics>) { return operationsOps.metrics(this, ...args); }
+  ready(...args: Args<typeof operationsOps.ready>) { return operationsOps.ready(this, ...args); }
   listEvents(...args: Args<typeof eventsOps.listEvents>) { return eventsOps.listEvents(this, ...args); }
   dispatchEvents(...args: Args<typeof eventsOps.dispatchEvents>) { return eventsOps.dispatchEvents(this, ...args); }
   createUser(...args: Args<typeof userOps.createUser>) { return userOps.createUser(this, ...args); }

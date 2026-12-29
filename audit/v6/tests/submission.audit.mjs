@@ -18,6 +18,7 @@ const key = readFileSync(join(dir, 'k'));
 const cert = readFileSync(join(dir, 'c'));
 
 // A client just large enough for the dialogue: one command, one final reply line.
+const open = new Set();
 async function client(port, { implicit = false } = {}) {
   let socket;
   let buffer = '';
@@ -53,6 +54,7 @@ async function client(port, { implicit = false } = {}) {
     },
     close: () => socket.destroy(),
   };
+  open.add(session);
   return session;
 }
 
@@ -61,6 +63,8 @@ const mime = (from, to, extra = [], id = '<m1@client.test>') => [`From: Ana <${f
 async function setup(t, start, backend) {
   const files = mkdtempSync(join(tmpdir(), 'postry-files-'));
   t.after(() => rmSync(files, { recursive: true, force: true }));
+  // Registered first, so it runs before the store closes and waits for its connections.
+  t.after(() => { for (const session of open) session.close(); open.clear(); });
   const env = await start(backend === 'postgres' ? { attachmentStore: new LocalBlobStore(files) } : {});
   const server = await env.store.listenSubmission({ key, cert });
   const signedIn = async (secret, options) => {

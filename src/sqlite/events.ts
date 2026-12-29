@@ -5,15 +5,19 @@ import type { DispatchOptions, Paging } from '../../types/common.js';
 import { now, badRequest, page, assertOpen, authenticate } from './context.js';
 import type { Postry } from '../index.js';
 
-export function listEvents(store: Postry, { apiKey, limit = 50, before, beforeId }: Paging = {}) {
+export function listEvents(store: Postry, { apiKey, limit = 50, before, beforeId, messageId }: Paging & { messageId?: string } = {}) {
   assertOpen(store);
   const cursor = page(before, beforeId, 'created_at');
   const owner = authenticate(store, apiKey, 'read');
   if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
   validateLimit(limit);
+  const about = messageId === undefined ? null : String(messageId);
+  if (about !== null && !store.db.prepare('SELECT 1 FROM messages WHERE id=? AND tenant_id=? AND project_id=?').get(about, owner.tenant_id, owner.project_id)) {
+    throw Object.assign(new Error('message not found'), { statusCode: 404 });
+  }
   return store.db.prepare(`SELECT id,event_type AS type,payload_json AS payload,status,attempts,created_at AS createdAt,delivered_at AS deliveredAt
-    FROM delivery_events WHERE tenant_id=? AND project_id=? ${cursor.sql} ${cursor.order} LIMIT ?`)
-    .all(owner.tenant_id, owner.project_id, ...cursor.args, limit).map((row) => {
+    FROM delivery_events WHERE tenant_id=? AND project_id=? AND (? IS NULL OR message_id=?) ${cursor.sql} ${cursor.order} LIMIT ?`)
+    .all(owner.tenant_id, owner.project_id, about, about, ...cursor.args, limit).map((row) => {
       const payload = JSON.parse(row.payload);
       return { ...row, payload, data: payload.data };
     });

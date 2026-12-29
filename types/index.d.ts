@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder, RuleInput, InboundRule, RoutingInput, DomainRouting, Scanner, MemberInput, User, UserToken, SignInInput, SubmissionListenOptions, Forwarding } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder, RuleInput, InboundRule, RoutingInput, DomainRouting, Scanner, MemberInput, User, UserToken, SignInInput, SubmissionListenOptions, Forwarding, CreateKeyInput, KeyInfo, DeliveryPaging, Delivery, Metrics } from './common.js';
 
 export type * from './common.js';
 
@@ -103,7 +103,14 @@ export declare class Postry {
   cancel(input: ById): { id: string; status: string };
   resolveDelivery(input: ResolveInput): { id: string; status: string };
   listAuditEvents(input: Paging): AuditEvent[];
-  listEvents(input: Paging): Array<{ id: string; type: string }>;
+  listEvents(input: Paging & { messageId?: string }): Array<{ id: string; type: string }>;
+  listKeys(input: Paging): KeyInfo[];
+  issueKey(input: CreateKeyInput): ApiKey;
+  rotateKey(input: ById): ApiKey;
+  revokeKey(input: ById): { revoked: boolean };
+  listDeliveries(input: DeliveryPaging): Delivery[];
+  metrics(input: Keyed): Metrics;
+  ready(): { ready: boolean };
   queueStats(input: Keyed): Record<string, number>;
   purge(input: Keyed & { before: string }): { messages: number; inbound: number; events: number };
   reencrypt(): { rows: number };

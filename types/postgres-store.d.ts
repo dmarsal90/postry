@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder, RuleInput, InboundRule, RoutingInput, DomainRouting, Scanner, MemberInput, User, UserToken, SignInInput, SubmissionListenOptions, Forwarding } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder, RuleInput, InboundRule, RoutingInput, DomainRouting, Scanner, MemberInput, User, UserToken, SignInInput, SubmissionListenOptions, Forwarding, CreateKeyInput, KeyInfo, DeliveryPaging, Delivery, Metrics } from './common.js';
 
 export type * from './common.js';
 
@@ -103,7 +103,14 @@ export declare class PostgresStore {
   cancel(input: ById): Promise<{ id: string; status: string }>;
   resolveDelivery(input: ResolveInput): Promise<{ id: string; status: string }>;
   listAuditEvents(input: Paging): Promise<AuditEvent[]>;
-  listEvents(input: Paging): Promise<Array<{ id: string; type: string }>>;
+  listEvents(input: Paging & { messageId?: string }): Promise<Array<{ id: string; type: string }>>;
+  listKeys(input: Paging): Promise<KeyInfo[]>;
+  issueKey(input: CreateKeyInput): Promise<ApiKey>;
+  rotateKey(input: ById): Promise<ApiKey>;
+  revokeKey(input: ById): Promise<{ revoked: boolean }>;
+  listDeliveries(input: DeliveryPaging): Promise<Delivery[]>;
+  metrics(input: Keyed): Promise<Metrics>;
+  ready(): Promise<{ ready: boolean }>;
   queueStats(input: Keyed): Promise<Record<string, number>>;
   purge(input: Keyed & { before: string }): Promise<{ messages: number; inbound: number; events: number }>;
   reencrypt(): Promise<{ rows: number }>;
