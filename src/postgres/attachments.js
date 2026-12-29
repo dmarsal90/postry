@@ -54,9 +54,11 @@ async function attachmentsOf(store, { apiKey, id }) {
     if ((await store.pool.query('SELECT 1 FROM postry_messages WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3', params)).rowCount) {
         return loadAttachments(store, store.pool, owner, String(id));
     }
-    const inbound = await store.pool.query('SELECT raw_mime FROM postry_inbound_messages WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3', params);
+    const inbound = await store.pool.query('SELECT raw_mime,scan_status FROM postry_inbound_messages WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3', params);
     if (!inbound.rowCount)
         throw httpError('message not found', 404);
+    if (inbound.rows[0].scan_status === 'infected')
+        throw httpError('the files of an infected message are not served', 409);
     return inboundAttachments(store.vault.openBytes(inbound.rows[0].raw_mime, encryptionContext('inbound_messages', String(id), 'raw_mime', owner.tenantId, owner.projectId)));
 }
 export async function listAttachments(store, input) {

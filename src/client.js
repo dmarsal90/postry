@@ -68,6 +68,24 @@ export class PostryClient {
         const wanted = Object.entries(filters).flatMap(([name, value]) => (value === undefined ? [] : [`&${name}=${encodeURIComponent(String(value))}`])).join('');
         return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?${page(limit, before, beforeId)}${wanted}`);
     }
+    listRules() {
+        return this.#request('/api/v1/rules');
+    }
+    createRule(input) {
+        return this.#request('/api/v1/rules', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
+    }
+    deleteRule(id) {
+        return this.#request(`/api/v1/rules/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    }
+    listDomainRouting() {
+        return this.#request('/api/v1/domain-routing');
+    }
+    setDomainRouting(input) {
+        return this.#request('/api/v1/domain-routing', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
+    }
+    releaseMessage(id) {
+        return this.#request(`/api/v1/inbound/${encodeURIComponent(id)}/release`, { method: 'POST' });
+    }
     listFolders(mailboxId) {
         return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/folders`);
     }

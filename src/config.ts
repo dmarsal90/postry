@@ -1,6 +1,7 @@
 // Configuration of the embedded engine. Everything is checked before a directory or database is touched.
 import { assertKnownOptions } from './rules.js';
 import type { PostryOptions } from '../types/index.js';
+import type { Scanner } from '../types/common.js';
 
 export interface Config { dataDir: string; databaseFile: string; maxPendingJobs: number }
 
@@ -21,7 +22,7 @@ function path(value: unknown, label: string, fallback: string): string {
 }
 
 export function validateConfig(options: PostryOptions): Config {
-  assertKnownOptions(options, ['mode', 'dataDir', 'databaseFile', 'database', 'queue', 'storage', 'smtpTransport', 'webhook', 'limits', 'encryption', 'allowPublicSmtp', 'domainResolver', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections'], 'Postry');
+  assertKnownOptions(options, ['mode', 'dataDir', 'databaseFile', 'database', 'queue', 'storage', 'smtpTransport', 'webhook', 'limits', 'encryption', 'allowPublicSmtp', 'domainResolver', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections', 'scanner'], 'Postry');
   if (options.providerSending !== undefined && typeof options.providerSending !== 'boolean') throw new TypeError('providerSending must be a boolean');
   if (options.mode !== undefined && options.mode !== 'local') throw new Error('Only local mode is available in this release');
   section(options.database, 'database', 'sqlite', [], '; for PostgreSQL use PostgresStore from postry/postgres-store');
@@ -31,4 +32,10 @@ export function validateConfig(options: PostryOptions): Config {
     throw new RangeError('queue.maxPendingJobs must be an integer from 1 to 100000');
   }
   return { dataDir: path(options.dataDir, 'dataDir', './postry-data'), databaseFile: path(options.databaseFile, 'databaseFile', 'postry.sqlite'), maxPendingJobs: maxPendingJobs as number };
+}
+
+export function validateScanner(scanner: unknown): Scanner | null {
+  if (scanner === undefined || scanner === null) return null;
+  if (typeof (scanner as Scanner).scan !== 'function') throw new TypeError('scanner must have a scan function');
+  return scanner as Scanner;
 }

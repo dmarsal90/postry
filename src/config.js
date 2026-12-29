@@ -20,7 +20,7 @@ function path(value, label, fallback) {
     return value;
 }
 export function validateConfig(options) {
-    assertKnownOptions(options, ['mode', 'dataDir', 'databaseFile', 'database', 'queue', 'storage', 'smtpTransport', 'webhook', 'limits', 'encryption', 'allowPublicSmtp', 'domainResolver', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections'], 'Postry');
+    assertKnownOptions(options, ['mode', 'dataDir', 'databaseFile', 'database', 'queue', 'storage', 'smtpTransport', 'webhook', 'limits', 'encryption', 'allowPublicSmtp', 'domainResolver', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections', 'scanner'], 'Postry');
     if (options.providerSending !== undefined && typeof options.providerSending !== 'boolean')
         throw new TypeError('providerSending must be a boolean');
     if (options.mode !== undefined && options.mode !== 'local')
@@ -32,4 +32,11 @@ export function validateConfig(options) {
         throw new RangeError('queue.maxPendingJobs must be an integer from 1 to 100000');
     }
     return { dataDir: path(options.dataDir, 'dataDir', './postry-data'), databaseFile: path(options.databaseFile, 'databaseFile', 'postry.sqlite'), maxPendingJobs: maxPendingJobs };
+}
+export function validateScanner(scanner) {
+    if (scanner === undefined || scanner === null)
+        return null;
+    if (typeof scanner.scan !== 'function')
+        throw new TypeError('scanner must have a scan function');
+    return scanner;
 }

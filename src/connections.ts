@@ -7,6 +7,8 @@ import { contentOf, type InboundContent } from './inbound-smtp.js';
 import { accountAddress, authorization, exchangeCode, hashState, PROVIDERS, refreshMailTokens, refreshTokens, revokeToken, validateRedirectUri, type OAuthContext } from './oauth.js';
 import { sendRaw, type SendResult } from './provider-send.js';
 import { httpError } from './rules.js';
+import { scanMessage, type ScanVerdict } from './mailbox-rules.js';
+import type { Scanner } from '../types/common.js';
 import { smtpTransportFor, validateSmtpConnection } from './smtp-connection.js';
 import { checkSmtp } from './smtp-transport.js';
 import { encryptionContext, type createVault } from './vault.js';
@@ -38,9 +40,9 @@ export interface ConnectionRepository {
   importMessage(owner: ConnectionOwner, message: ImportedMessage): Maybe<Exclude<Imported, 'skipped'>>;
 }
 
-export interface ImportedMessage { mailboxId: string; sourceHash: string; raw: Buffer; content: InboundContent; envelopeFrom: string | null }
+export interface ImportedMessage { mailboxId: string; sourceHash: string; raw: Buffer; content: InboundContent; envelopeFrom: string | null; scan: ScanVerdict }
 
-export interface ConnectionEnvironment { repository: ConnectionRepository; vault: ReturnType<typeof createVault>; oauth: OAuthContext; sending: boolean; smtp: SmtpConnectionOptions }
+export interface ConnectionEnvironment { repository: ConnectionRepository; vault: ReturnType<typeof createVault>; oauth: OAuthContext; sending: boolean; smtp: SmtpConnectionOptions; scanner: Scanner | null }
 
 const context = (id: string, { tenantId, projectId }: ConnectionOwner) => encryptionContext('provider_connections', id, 'secret', tenantId, projectId);
 const seal = (env: ConnectionEnvironment, owner: ConnectionOwner, id: string, value: object) => env.vault.seal(JSON.stringify(value), context(id, owner));
@@ -164,7 +166,7 @@ async function importRaw(env: ConnectionEnvironment, owner: ConnectionOwner, mai
   const parsed = await simpleParser(raw).catch(() => undefined);
   if (!parsed) return 'skipped';
   return env.repository.importMessage(owner, { mailboxId, raw, sourceHash: createHash('sha256').update(raw).digest('hex'),
-    content: contentOf(parsed), envelopeFrom: parsed.from?.value[0]?.address ?? null });
+    content: contentOf(parsed), envelopeFrom: parsed.from?.value[0]?.address ?? null, scan: await scanMessage(env.scanner, raw) });
 }
 
 export async function listConnections(env: ConnectionEnvironment, { apiKey }: Keyed = {}) {

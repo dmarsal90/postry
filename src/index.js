@@ -9,7 +9,7 @@ import { DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
 import { createApiServer, listenServer } from './http-api.js';
 import { migrateSqlite } from './sqlite-schema.js';
 import { createVault } from './vault.js';
-import { validateConfig } from './config.js';
+import { validateConfig, validateScanner } from './config.js';
 import { validateWebhook } from './webhook.js';
 import { fileSha256, assertOpen, authenticate, restrictionsOf } from './sqlite/context.js';
 import * as accountsOps from './sqlite/accounts.js';
@@ -21,6 +21,7 @@ import * as suppressionsOps from './sqlite/suppressions.js';
 import * as templatesOps from './sqlite/templates.js';
 import * as attachmentsOps from './sqlite/attachments.js';
 import * as connectionOps from './connections.js';
+import * as routingOps from './sqlite/routing.js';
 import * as readingOps from './sqlite/reading.js';
 import { audit } from './audit.js';
 import * as auditOps from './sqlite/audit.js';
@@ -52,7 +53,7 @@ export class Postry {
             catch { /* platform may not support POSIX modes */ }
         }
         return new Postry(rows, dataDir, databasePath, { maxPendingJobs: config.maxPendingJobs, smtpTransport: options.smtpTransport ?? null,
-            webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch, providerSending: options.providerSending === true, smtpConnections: validateSmtpOptions(options.smtpConnections) });
+            webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch, providerSending: options.providerSending === true, smtpConnections: validateSmtpOptions(options.smtpConnections), scanner: validateScanner(options.scanner) });
     }
     static async restore({ backupPath, dataDir, sha256, ...options } = {}) {
         if (typeof backupPath !== 'string' || !backupPath || typeof dataDir !== 'string' || !dataDir)
@@ -101,6 +102,7 @@ export class Postry {
     providerFetch;
     providerSending;
     smtpConnections;
+    scanner;
     maxPendingJobs;
     retryWindowMs;
     smtpTransport;
@@ -111,7 +113,7 @@ export class Postry {
     closed;
     listeners;
     workers;
-    constructor(db, dataDir, databasePath, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch, providerSending, smtpConnections }) {
+    constructor(db, dataDir, databasePath, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch, providerSending, smtpConnections, scanner }) {
         this.limits = normalizeLimits(limits);
         this.vault = createVault(encryption);
         this.revalidatedAt = 0;
@@ -137,6 +139,7 @@ export class Postry {
         this.providerFetch = providerFetch;
         this.providerSending = providerSending;
         this.smtpConnections = smtpConnections;
+        this.scanner = scanner;
         this.closed = false;
         this.listeners = new Set();
         this.workers = new Set();
@@ -196,6 +199,12 @@ export class Postry {
     listAuditEvents(...args) { return auditOps.listAuditEvents(this, ...args); }
     listEvents(...args) { return eventsOps.listEvents(this, ...args); }
     dispatchEvents(...args) { return eventsOps.dispatchEvents(this, ...args); }
+    createRule(...args) { return routingOps.createRule(this, ...args); }
+    listRules(...args) { return routingOps.listRules(this, ...args); }
+    deleteRule(...args) { return routingOps.deleteRule(this, ...args); }
+    setDomainRouting(...args) { return routingOps.setDomainRouting(this, ...args); }
+    listDomainRouting(...args) { return routingOps.listDomainRouting(this, ...args); }
+    releaseMessage(...args) { return routingOps.releaseMessage(this, ...args); }
     listMailboxMessages(...args) { return readingOps.listMailboxMessages(this, ...args); }
     getInboundMessage(...args) { return readingOps.getInboundMessage(this, ...args); }
     updateInboundMessage(...args) { return readingOps.updateInboundMessage(this, ...args); }

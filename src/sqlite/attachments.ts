@@ -49,8 +49,9 @@ async function attachmentsOf(store: Postry, { apiKey, id }: ById): Promise<Attac
   const scope = { tenantId: owner.tenant_id, projectId: owner.project_id };
   const params = [String(id), owner.tenant_id, owner.project_id];
   if (store.db.prepare('SELECT 1 FROM messages WHERE id=? AND tenant_id=? AND project_id=?').get(...params)) return loadAttachments(store, scope, String(id));
-  const inbound = store.db.prepare('SELECT mailbox_id,raw_mime FROM inbound_messages WHERE id=? AND tenant_id=? AND project_id=?').get(...params);
+  const inbound = store.db.prepare('SELECT mailbox_id,raw_mime,scan_status FROM inbound_messages WHERE id=? AND tenant_id=? AND project_id=?').get(...params);
   if (!inbound) throw httpError('message not found', 404);
+  if (inbound.scan_status === 'infected') throw httpError('the files of an infected message are not served', 409);
   return inboundAttachments(store.vault.openBytes(inbound.raw_mime, encryptionContext('inbound_messages', String(id), 'raw_mime', owner.tenant_id, owner.project_id)));
 }
 

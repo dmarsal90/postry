@@ -154,6 +154,16 @@ Las carpetas y etiquetas son texto libre de Postry y no se sincronizan con el se
 
 HTTP: `GET /api/v1/mailboxes/{id}/folders`, `GET` y `PATCH /api/v1/inbound/{id}`, `POST /api/v1/inbound/{id}/reply` y `/forward`.
 
+## Recepción: reglas, catch-all y antivirus
+
+- **Reglas** (`createRule`, `listRules`, `deleteRule`; permiso `manage` para cambiarlas): `from` o `subject` (contiene, sin distinguir mayúsculas) y una o varias de `folder`, `labels`, `read` o `quarantine`. Con `mailboxId` valen solo para ese buzón. Se aplican todas las que coincidan, de la más antigua a la más nueva: las etiquetas se suman, gana la última carpeta y ninguna regla levanta una cuarentena. `from` es la cabecera From, que se puede falsificar: no uses reglas para dar confianza a un remitente. Máximo 100 por proyecto (`limits.rules`). Afectan solo al correo que llega después.
+- **Catch-all** (`setDomainRouting({ domain, catchAllMailboxId, postmasterMailboxId })`, `listDomainRouting`): desactivado por defecto y solo para dominios verificados por el proyecto. Cada llamada sustituye los dos valores; omitir uno lo borra. Activarlo hace que el dominio acepte cualquier dirección, incluido el spam dirigido a direcciones inventadas.
+- **`postmaster` y `abuse`** se aceptan en todo dominio verificado que tenga buzón: van al buzón de postmaster, si no al catch-all y si no al buzón más antiguo del dominio. Si dos proyectos tienen verificado el mismo dominio, ni estas direcciones ni el catch-all se aceptan.
+- **Cuarentena:** `releaseMessage({ apiKey, id })` (permiso `manage`, queda en la auditoría) acepta un mensaje retenido. Uno marcado como infectado no se puede liberar y sus adjuntos no se sirven.
+- **Antivirus o antispam:** la opción `scanner: { scan(rawMime) }` devuelve `{ verdict: 'clean' | 'spam' | 'infected' }`. `spam` e `infected` van a cuarentena. Si falla, responde otra cosa o tarda más de 30 s, el correo no se guarda: SMTP responde con un error temporal y la sincronización IMAP falla. Sin `scanner`, los mensajes quedan como `not_scanned`; Postry no trae ningún motor.
+
+HTTP: `GET|POST /api/v1/rules`, `DELETE /api/v1/rules/{id}`, `GET|POST /api/v1/domain-routing`, `POST /api/v1/inbound/{id}/release`.
+
 ## Auditoría
 
 `listAuditEvents({ apiKey, limit, before, beforeId })` (permiso `manage`; `GET /api/v1/audit-events`) devuelve quién (`keyId`, `null` si lo hizo el operador desde la librería), qué (`action`, el nombre del método), sobre qué (`target`, un identificador o dirección) y el resultado: `ok`, `denied` (401 o 403) o `failed`. Se registran los envíos, los cambios de configuración y las lecturas de contenido (`getMessage`, `getAttachment`, `listMailboxMessages`, `getInboundMessage`); nunca cuerpos ni secretos.

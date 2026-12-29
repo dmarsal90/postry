@@ -3,7 +3,7 @@
 import { simpleParser, type ParsedMail } from 'mailparser';
 import { SMTPServer, type SMTPServerDataStream, type SMTPServerSession } from 'smtp-server';
 import type { AddressInfo } from 'node:net';
-import type { Awaitable, DomainAuth, Listener } from '../types/common.js';
+import type { Awaitable, DomainAuth, Listener, Scanner } from '../types/common.js';
 import type { DeliveryStatusReport } from './dsn.js';
 import type { Closer } from './http-api.js';
 import { connectionLimiter } from './access.js';
@@ -11,16 +11,17 @@ import { verifyDkim, type DkimResult } from './dkim.js';
 import { evaluateDmarc, evaluateSpf, type DmarcResult, type SpfResult } from './domain-auth.js';
 import { parseDeliveryStatusReport } from './dsn.js';
 import { httpError } from './rules.js';
+import { scanMessage, type ScanVerdict } from './mailbox-rules.js';
 
 const LOOPBACK_PEERS = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 export interface AuthResults { spf: SpfResult | { result: string }; dkim: DkimResult[]; dmarc: DmarcResult }
 export interface InboundContent { sender?: string | null; subject: string; text: string; html: string; messageId: string | null; inReplyTo: string | null; references: string[] }
 export interface InboundDelivery {
-  raw: Buffer; authResults: AuthResults; envelopeFrom: string | null; status: string; recipients: string[];
+  raw: Buffer; scan: ScanVerdict; authResults: AuthResults; envelopeFrom: string | null; status: string; recipients: string[];
   content: InboundContent; report: DeliveryStatusReport | null;
 }
 interface Intake {
-  maxMessageBytes: number; maxMessagesPerMinutePerIp: number; domainAuth: DomainAuth;
+  maxMessageBytes: number; maxMessagesPerMinutePerIp: number; domainAuth: DomainAuth; scanner?: Scanner | null;
   countMessage: (remoteAddress: string) => Awaitable<number>; store: (delivery: InboundDelivery) => Awaitable<unknown>;
 }
 export interface InboundSmtpOptions extends Intake {
@@ -77,7 +78,7 @@ async function authenticate({ raw, parsed, session, domainAuth }: { raw: Buffer;
   return results;
 }
 
-async function receive(stream: SMTPServerDataStream, session: Session, { maxMessageBytes, maxMessagesPerMinutePerIp, domainAuth, countMessage, store }: Intake): Promise<void> {
+async function receive(stream: SMTPServerDataStream, session: Session, { maxMessageBytes, maxMessagesPerMinutePerIp, domainAuth, scanner, countMessage, store }: Intake): Promise<void> {
   const data = readData(stream, maxMessageBytes);
   data.catch(() => {});
   let count;
@@ -89,7 +90,7 @@ async function receive(stream: SMTPServerDataStream, session: Session, { maxMess
   const authResults = await authenticate({ raw, parsed, session, domainAuth });
   const sender = session.envelope.mailFrom ? session.envelope.mailFrom.address : null;
   await store({
-    raw, authResults, envelopeFrom: sender,
+    raw, authResults, envelopeFrom: sender, scan: await scanMessage(scanner, raw),
     status: authResults.dmarc.policy === 'quarantine' && authResults.dmarc.result !== 'pass' ? 'quarantined' : 'accepted',
     recipients: [...new Set(session.envelope.rcptTo.map((item) => item.address.toLowerCase()))],
     content: contentOf(parsed),
@@ -99,7 +100,7 @@ async function receive(stream: SMTPServerDataStream, session: Session, { maxMess
 }
 
 export async function startInboundSmtp({ host, port, key, cert, requireTls = false, maxMessageBytes, maxMessagesPerMinutePerIp,
-  maxConnectionsPerIp, domainAuth = {}, allowRemote = false, onError = () => {}, findRecipient, countMessage, store, listeners }: InboundSmtpOptions): Promise<Listener> {
+  maxConnectionsPerIp, domainAuth = {}, scanner, allowRemote = false, onError = () => {}, findRecipient, countMessage, store, listeners }: InboundSmtpOptions): Promise<Listener> {
   const connections = connectionLimiter(maxConnectionsPerIp);
   const smtp = new SMTPServer({
     name: 'localhost',
@@ -132,7 +133,7 @@ export async function startInboundSmtp({ host, port, key, cert, requireTls = fal
         .catch(() => callback(smtpError('temporary storage error', 451)));
     },
     onData: (stream, session, callback: (error?: Error | null, message?: string) => void) => {
-      receive(stream, session, { maxMessageBytes, maxMessagesPerMinutePerIp, domainAuth, countMessage, store })
+      receive(stream, session, { maxMessageBytes, maxMessagesPerMinutePerIp, domainAuth, scanner, countMessage, store })
         .then(() => callback(null, 'Message stored locally'))
         .catch((error) => callback(error.responseCode ? error : smtpError('temporary storage error', 451)));
     },

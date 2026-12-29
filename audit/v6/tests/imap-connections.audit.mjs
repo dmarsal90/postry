@@ -206,3 +206,15 @@ both(test, 'another tenant cannot use the connection or the mailbox, and IMAP ne
   await env.store.deleteMailbox({ apiKey: env.key, id: mailbox.id });
   await assert.rejects(async () => env.store.syncConnection({ apiKey: env.key, id: connection.id }), /mailbox not found/);
 });
+
+both(test, 'imported mail goes through the scanner and a failing scanner imports nothing', async (t, start) => {
+  let down = true;
+  const scanner = { scan: async () => { if (down) throw new Error('down'); return { verdict: 'spam' }; } };
+  const { env, mailbox, sync, inbox } = await connected(t, start, { scanner });
+  await assert.rejects(async () => sync(), /scanner failed/);
+  assert.deepEqual(await inbox(), []);
+  down = false;
+  assert.deepEqual(counts(await sync()), [2, 0, 0, false]);
+  const stored = await env.store.listMailboxMessages({ apiKey: env.key, mailboxId: mailbox.id });
+  assert.deepEqual(stored.map((item) => [item.status, item.scan]), [['quarantined', 'spam'], ['quarantined', 'spam']]);
+});

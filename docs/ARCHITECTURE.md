@@ -20,7 +20,7 @@ flowchart TB
 
 | Capa | Módulos | Regla |
 |---|---|---|
-| Reglas | `rules.js`, `access.js`, `delivery.js`, `domain-verification.js`, `attachment-rules.js`, `config.js`, `audit.js`, `mailbox-rules.js`, `connections.js`, `oauth.js`, `provider-send.js`, `smtp-connection.js` | Sin almacenamiento, red ni protocolo |
+| Reglas | `rules.js`, `access.js`, `delivery.js`, `domain-verification.js`, `attachment-rules.js`, `config.js`, `audit.js`, `mailbox-rules.js` (incluye reglas de recepción y escáner), `connections.js`, `oauth.js`, `provider-send.js`, `smtp-connection.js` | Sin almacenamiento, red ni protocolo |
 | Protocolos | `domain-auth.js`, `dkim.js`, `dsn.js`, `mime.js`, `smtp-transport.js`, `imap.js`, `webhook.js` | Sin acceso a base de datos |
 | Adaptadores de entrada | `http-api.js`, `inbound-smtp.js` | Uno de cada, compartidos por ambos backends |
 | Ficheros | `attachments.js` (almacén local y lectura MIME), `s3-object-store.js` | Cumplen el puerto `BlobStore` |

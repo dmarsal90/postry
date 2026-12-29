@@ -35,7 +35,7 @@ export function connectionRepository(store: PostgresStore): ConnectionRepository
 const FULL = Symbol('mailbox full');
 
 // The mark and the message are written together, so a crash leaves neither.
-async function importMessage(store: PostgresStore, owner: ConnectionOwner, { mailboxId, sourceHash, raw, content, envelopeFrom }: ImportedMessage): Promise<'imported' | 'duplicate' | 'full'> {
+async function importMessage(store: PostgresStore, owner: ConnectionOwner, { mailboxId, sourceHash, raw, content, envelopeFrom, scan }: ImportedMessage): Promise<'imported' | 'duplicate' | 'full'> {
   const { tenantId, projectId } = owner;
   try {
     return await transaction(store, async (client) => {
@@ -46,7 +46,7 @@ async function importMessage(store: PostgresStore, owner: ConnectionOwner, { mai
       if (!marked.rowCount) return 'duplicate';
       const sealed = store.vault.sealBytes(raw, encryptionContext('inbound_messages', mailboxId, 'raw_mime', tenantId, projectId)).length;
       if (await storedBytes(store, client, tenantId, projectId) + sealed > store.limits.storedBytes) throw FULL;
-      await insertInbound(store, client, { ...content, tenantId, projectId, mailboxId, envelopeFrom, rawMime: raw, authResults: { source: 'imap' } });
+      await insertInbound(store, client, { ...content, tenantId, projectId, mailboxId, envelopeFrom, rawMime: raw, authResults: { source: 'imap' }, scan });
       return 'imported';
     });
   } catch (error) {
@@ -55,4 +55,4 @@ async function importMessage(store: PostgresStore, owner: ConnectionOwner, { mai
   }
 }
 
-export const environment = (store: PostgresStore) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending, smtp: store.smtpConnections });
+export const environment = (store: PostgresStore) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending, smtp: store.smtpConnections, scanner: store.scanner });

@@ -9,9 +9,9 @@ import { DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
 import { createApiServer, listenServer } from './http-api.js';
 import { migrateSqlite } from './sqlite-schema.js';
 import { createVault } from './vault.js';
-import { validateConfig } from './config.js';
+import { validateConfig, validateScanner } from './config.js';
 import { validateWebhook } from './webhook.js';
-import type { Limits, HttpListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, OAuthClients, SmtpConnectionOptions } from '../types/common.js';
+import type { Limits, HttpListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, OAuthClients, SmtpConnectionOptions, Scanner } from '../types/common.js';
 import type { PostryOptions } from '../types/index.js';
 import type { Closer } from './http-api.js';
 import type { Sqlite, Settings } from './sqlite/context.js';
@@ -25,6 +25,7 @@ import * as suppressionsOps from './sqlite/suppressions.js';
 import * as templatesOps from './sqlite/templates.js';
 import * as attachmentsOps from './sqlite/attachments.js';
 import * as connectionOps from './connections.js';
+import * as routingOps from './sqlite/routing.js';
 import * as readingOps from './sqlite/reading.js';
 import { audit } from './audit.js';
 import * as auditOps from './sqlite/audit.js';
@@ -56,7 +57,7 @@ export class Postry {
       try { if (existsSync(file)) chmodSync(file, 0o600); } catch { /* platform may not support POSIX modes */ }
     }
     return new Postry(rows, dataDir, databasePath, { maxPendingJobs: config.maxPendingJobs, smtpTransport: options.smtpTransport ?? null,
-      webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch, providerSending: options.providerSending === true, smtpConnections: validateSmtpOptions(options.smtpConnections) });
+      webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch, providerSending: options.providerSending === true, smtpConnections: validateSmtpOptions(options.smtpConnections), scanner: validateScanner(options.scanner) });
   }
   static async restore({ backupPath, dataDir, sha256, ...options }: PostryOptions & { backupPath?: string; sha256?: string } = {}): Promise<Postry> {
     if (typeof backupPath !== 'string' || !backupPath || typeof dataDir !== 'string' || !dataDir) throw new TypeError('backupPath and dataDir are required');
@@ -93,6 +94,7 @@ export class Postry {
   providerFetch: typeof fetch;
   providerSending: boolean;
   smtpConnections: SmtpConnectionOptions;
+  scanner: Scanner | null;
   maxPendingJobs: number;
   retryWindowMs: number;
   smtpTransport: SmtpTransport | null;
@@ -103,7 +105,7 @@ export class Postry {
   closed: boolean;
   listeners: Set<Closer>;
   workers: Set<Worker>;
-  constructor(db: Sqlite, dataDir: string, databasePath: string, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch, providerSending, smtpConnections }: Settings) {
+  constructor(db: Sqlite, dataDir: string, databasePath: string, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch, providerSending, smtpConnections, scanner }: Settings) {
     this.limits = normalizeLimits(limits);
     this.vault = createVault(encryption);
     this.revalidatedAt = 0;
@@ -127,6 +129,7 @@ export class Postry {
     this.providerFetch = providerFetch;
     this.providerSending = providerSending;
     this.smtpConnections = smtpConnections;
+    this.scanner = scanner;
     this.closed = false;
     this.listeners = new Set();
     this.workers = new Set();
@@ -186,6 +189,12 @@ export class Postry {
   listAuditEvents(...args: Args<typeof auditOps.listAuditEvents>) { return auditOps.listAuditEvents(this, ...args); }
   listEvents(...args: Args<typeof eventsOps.listEvents>) { return eventsOps.listEvents(this, ...args); }
   dispatchEvents(...args: Args<typeof eventsOps.dispatchEvents>) { return eventsOps.dispatchEvents(this, ...args); }
+  createRule(...args: Args<typeof routingOps.createRule>) { return routingOps.createRule(this, ...args); }
+  listRules(...args: Args<typeof routingOps.listRules>) { return routingOps.listRules(this, ...args); }
+  deleteRule(...args: Args<typeof routingOps.deleteRule>) { return routingOps.deleteRule(this, ...args); }
+  setDomainRouting(...args: Args<typeof routingOps.setDomainRouting>) { return routingOps.setDomainRouting(this, ...args); }
+  listDomainRouting(...args: Args<typeof routingOps.listDomainRouting>) { return routingOps.listDomainRouting(this, ...args); }
+  releaseMessage(...args: Args<typeof routingOps.releaseMessage>) { return routingOps.releaseMessage(this, ...args); }
   listMailboxMessages(...args: Args<typeof readingOps.listMailboxMessages>) { return readingOps.listMailboxMessages(this, ...args); }
   getInboundMessage(...args: Args<typeof readingOps.getInboundMessage>) { return readingOps.getInboundMessage(this, ...args); }
   updateInboundMessage(...args: Args<typeof readingOps.updateInboundMessage>) { return readingOps.updateInboundMessage(this, ...args); }

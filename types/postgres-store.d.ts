@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder, RuleInput, InboundRule, RoutingInput, DomainRouting, Scanner } from './common.js';
 
 export type * from './common.js';
 
@@ -15,6 +15,7 @@ export interface PostgresStoreOptions {
   // Lets messages from a connected account leave through Gmail or Graph. Off by default.
   providerSending?: boolean;
   smtpConnections?: SmtpConnectionOptions;
+  scanner?: Scanner;
   retryWindowMs?: number;
   limits?: Limits;
   encryption?: Encryption | null;
@@ -49,6 +50,12 @@ export declare class PostgresStore {
   getInboundMessage(input: ById): Promise<InboundMessage>;
   updateInboundMessage(input: ById & InboundChanges): Promise<InboundMessage>;
   listFolders(input: Keyed & { mailboxId: string }): Promise<Folder[]>;
+  createRule(input: Keyed & RuleInput & { mailboxId?: string | null }): Promise<InboundRule>;
+  listRules(input: Keyed): Promise<InboundRule[]>;
+  deleteRule(input: ById): Promise<{ deleted: boolean }>;
+  setDomainRouting(input: RoutingInput): Promise<DomainRouting>;
+  listDomainRouting(input: Keyed): Promise<DomainRouting[]>;
+  releaseMessage(input: ById): Promise<{ id: string; status: string }>;
   replyToMessage(input: ReplyInput): Promise<SendResult>;
   forwardMessage(input: ForwardInput): Promise<SendResult>;
   listThreads(input: Keyed & { mailboxId: string; limit?: number }): Promise<Thread[]>;

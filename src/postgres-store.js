@@ -20,11 +20,13 @@ import * as suppressionsOps from './postgres/suppressions.js';
 import * as templatesOps from './postgres/templates.js';
 import * as attachmentsOps from './postgres/attachments.js';
 import * as connectionOps from './connections.js';
+import * as routingOps from './postgres/routing.js';
 import * as readingOps from './postgres/reading.js';
 import { audit } from './audit.js';
 import * as auditOps from './postgres/audit.js';
 import { environment } from './postgres/connections.js';
 import { validateSmtpOptions } from './smtp-connection.js';
+import { validateScanner } from './config.js';
 import { validateOAuthClients } from './oauth.js';
 import * as messagesOps from './postgres/messages.js';
 import * as deliveryOps from './postgres/delivery.js';
@@ -50,8 +52,9 @@ export class PostgresStore {
     providerFetch;
     providerSending;
     smtpConnections;
+    scanner;
     constructor(options = {}) {
-        assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections'], 'PostgresStore');
+        assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections', 'scanner'], 'PostgresStore');
         if (options.providerSending !== undefined && typeof options.providerSending !== 'boolean')
             throw new TypeError('providerSending must be a boolean');
         const { connectionString, pool, maxPendingJobs = 1000, maxAttempts = DEFAULT_MAX_ATTEMPTS, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = DEFAULT_RETRY_WINDOW_MS, limits, encryption, webhook = null } = options;
@@ -83,6 +86,7 @@ export class PostgresStore {
         this.providerFetch = options.providerFetch ?? fetch;
         this.providerSending = options.providerSending === true;
         this.smtpConnections = validateSmtpOptions(options.smtpConnections);
+        this.scanner = validateScanner(options.scanner);
         this.revalidatedAt = 0;
         this.webhook = validateWebhook(webhook);
         audit(this, auditOps.auditSink(this));
@@ -117,6 +121,12 @@ export class PostgresStore {
     storeInbound(...args) { return inboundOps.storeInbound(this, ...args); }
     listenSmtp(...args) { return inboundOps.listenSmtp(this, ...args); }
     startWorker(...args) { return queueOps.startWorker(this, ...args); }
+    createRule(...args) { return routingOps.createRule(this, ...args); }
+    listRules(...args) { return routingOps.listRules(this, ...args); }
+    deleteRule(...args) { return routingOps.deleteRule(this, ...args); }
+    setDomainRouting(...args) { return routingOps.setDomainRouting(this, ...args); }
+    listDomainRouting(...args) { return routingOps.listDomainRouting(this, ...args); }
+    releaseMessage(...args) { return routingOps.releaseMessage(this, ...args); }
     listMailboxMessages(...args) { return readingOps.listMailboxMessages(this, ...args); }
     getInboundMessage(...args) { return readingOps.getInboundMessage(this, ...args); }
     updateInboundMessage(...args) { return readingOps.updateInboundMessage(this, ...args); }

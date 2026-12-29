@@ -20,7 +20,7 @@ export const restrictionsOf = (owner: KeyRow): KeyRestrictions => JSON.parse(own
 export interface Settings {
   maxPendingJobs: number; smtpTransport: SmtpTransport | null; webhook: Webhook | null; allowPublicSmtp: boolean;
   domainResolver: TxtResolver; limits?: Limits; encryption?: Encryption | null;
-  oauthClients: OAuthClients; providerFetch: typeof fetch; providerSending: boolean; smtpConnections: import('../../types/common.js').SmtpConnectionOptions;
+  oauthClients: OAuthClients; providerFetch: typeof fetch; providerSending: boolean; smtpConnections: import('../../types/common.js').SmtpConnectionOptions; scanner: import('../../types/common.js').Scanner | null;
 }
 
 export interface EventInput { tenantId: string; projectId: string; messageId?: string | null; type: string; data: unknown }

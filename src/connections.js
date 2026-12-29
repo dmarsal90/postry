@@ -7,6 +7,7 @@ import { contentOf } from './inbound-smtp.js';
 import { accountAddress, authorization, exchangeCode, hashState, PROVIDERS, refreshMailTokens, refreshTokens, revokeToken, validateRedirectUri } from './oauth.js';
 import { sendRaw } from './provider-send.js';
 import { httpError } from './rules.js';
+import { scanMessage } from './mailbox-rules.js';
 import { smtpTransportFor, validateSmtpConnection } from './smtp-connection.js';
 import { checkSmtp } from './smtp-transport.js';
 import { encryptionContext } from './vault.js';
@@ -139,7 +140,7 @@ async function importRaw(env, owner, mailboxId, raw) {
     if (!parsed)
         return 'skipped';
     return env.repository.importMessage(owner, { mailboxId, raw, sourceHash: createHash('sha256').update(raw).digest('hex'),
-        content: contentOf(parsed), envelopeFrom: parsed.from?.value[0]?.address ?? null });
+        content: contentOf(parsed), envelopeFrom: parsed.from?.value[0]?.address ?? null, scan: await scanMessage(env.scanner, raw) });
 }
 export async function listConnections(env, { apiKey } = {}) {
     return (await env.repository.list(await env.repository.owner(apiKey, 'read'))).map(view);
