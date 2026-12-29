@@ -12,7 +12,7 @@ import { migrateSqlite } from './sqlite-schema.js';
 import { createVault } from './vault.js';
 import { validateConfig, validateScanner } from './config.js';
 import { validateWebhook } from './webhook.js';
-import type { Limits, HttpListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, OAuthClients, SmtpConnectionOptions, Scanner, SubmissionListenOptions } from '../types/common.js';
+import type { Limits, HttpListenOptions, SmtpTransport, TxtResolver, Webhook, WebhookDestinationOptions, Worker, OAuthClients, SmtpConnectionOptions, Scanner, SubmissionListenOptions } from '../types/common.js';
 import type { PostryOptions } from '../types/index.js';
 import type { Closer } from './http-api.js';
 import type { Sqlite, Settings } from './sqlite/context.js';
@@ -30,6 +30,7 @@ import * as operationsOps from './sqlite/operations.js';
 import * as userOps from './sqlite/users.js';
 import * as routingOps from './sqlite/routing.js';
 import * as forwardingOps from './sqlite/forwarding.js';
+import * as webhooksOps from './sqlite/webhooks.js';
 import * as readingOps from './sqlite/reading.js';
 import { audit } from './audit.js';
 import * as auditOps from './sqlite/audit.js';
@@ -61,7 +62,7 @@ export class Postry {
       try { if (existsSync(file)) chmodSync(file, 0o600); } catch { /* platform may not support POSIX modes */ }
     }
     return new Postry(rows, dataDir, databasePath, { maxPendingJobs: config.maxPendingJobs, smtpTransport: options.smtpTransport ?? null,
-      webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch, providerSending: options.providerSending === true, smtpConnections: validateSmtpOptions(options.smtpConnections), scanner: validateScanner(options.scanner) });
+      webhook: options.webhook ?? null, webhookDestinations: options.webhookDestinations ?? {}, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch, providerSending: options.providerSending === true, smtpConnections: validateSmtpOptions(options.smtpConnections), scanner: validateScanner(options.scanner) });
   }
   static async restore({ backupPath, dataDir, sha256, ...options }: PostryOptions & { backupPath?: string; sha256?: string } = {}): Promise<Postry> {
     if (typeof backupPath !== 'string' || !backupPath || typeof dataDir !== 'string' || !dataDir) throw new TypeError('backupPath and dataDir are required');
@@ -103,13 +104,14 @@ export class Postry {
   retryWindowMs: number;
   smtpTransport: SmtpTransport | null;
   webhook: Webhook | null;
+  webhookDestinations: WebhookDestinationOptions;
   dispatchingEvents: boolean;
   allowPublicSmtp: boolean;
   domainResolver: TxtResolver;
   closed: boolean;
   listeners: Set<Closer>;
   workers: Set<Worker>;
-  constructor(db: Sqlite, dataDir: string, databasePath: string, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch, providerSending, smtpConnections, scanner }: Settings) {
+  constructor(db: Sqlite, dataDir: string, databasePath: string, { maxPendingJobs, smtpTransport, webhook, webhookDestinations, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch, providerSending, smtpConnections, scanner }: Settings) {
     this.limits = normalizeLimits(limits);
     this.vault = createVault(encryption);
     this.revalidatedAt = 0;
@@ -126,6 +128,7 @@ export class Postry {
     if (smtpTransport !== null && (!smtpTransport || (!smtpTransport.direct && typeof smtpTransport.host !== 'string'))) throw new TypeError('smtpTransport.host is required unless direct MX delivery is enabled');
     this.smtpTransport = smtpTransport;
     this.webhook = validateWebhook(webhook);
+    this.webhookDestinations = webhookDestinations;
     this.dispatchingEvents = false;
     this.allowPublicSmtp = allowPublicSmtp;
     this.domainResolver = domainResolver;
@@ -216,6 +219,12 @@ export class Postry {
   setDomainRouting(...args: Args<typeof routingOps.setDomainRouting>) { return routingOps.setDomainRouting(this, ...args); }
   listDomainRouting(...args: Args<typeof routingOps.listDomainRouting>) { return routingOps.listDomainRouting(this, ...args); }
   releaseMessage(...args: Args<typeof routingOps.releaseMessage>) { return routingOps.releaseMessage(this, ...args); }
+  createWebhook(...args: Args<typeof webhooksOps.createWebhook>) { return webhooksOps.createWebhook(this, ...args); }
+  listWebhooks(...args: Args<typeof webhooksOps.listWebhooks>) { return webhooksOps.listWebhooks(this, ...args); }
+  rotateWebhookSecret(...args: Args<typeof webhooksOps.rotateWebhookSecret>) { return webhooksOps.rotateWebhookSecret(this, ...args); }
+  deleteWebhook(...args: Args<typeof webhooksOps.deleteWebhook>) { return webhooksOps.deleteWebhook(this, ...args); }
+  listWebhookDeliveries(...args: Args<typeof webhooksOps.listWebhookDeliveries>) { return webhooksOps.listWebhookDeliveries(this, ...args); }
+  retryWebhookDelivery(...args: Args<typeof webhooksOps.retryWebhookDelivery>) { return webhooksOps.retryWebhookDelivery(this, ...args); }
   createForwarding(...args: Args<typeof forwardingOps.createForwarding>) { return forwardingOps.createForwarding(this, ...args); }
   confirmForwarding(...args: Args<typeof forwardingOps.confirmForwarding>) { return forwardingOps.confirmForwarding(this, ...args); }
   listForwardings(...args: Args<typeof forwardingOps.listForwardings>) { return forwardingOps.listForwardings(this, ...args); }

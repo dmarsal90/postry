@@ -203,6 +203,8 @@ export function startWorker(store, { workerId = randomUUID(), pollIntervalMs = 2
                 }
                 if (!stopped)
                     await store.forwardPending();
+                if (!stopped)
+                    await store.dispatchEvents();
                 // After the queue: the first tick must reach it synchronously.
                 if (!stopped && Date.now() - store.revalidatedAt >= 60 * 60 * 1000) {
                     store.revalidatedAt = Date.now();

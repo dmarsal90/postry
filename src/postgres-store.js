@@ -25,6 +25,7 @@ import * as operationsOps from './postgres/operations.js';
 import * as userOps from './postgres/users.js';
 import * as routingOps from './postgres/routing.js';
 import * as forwardingOps from './postgres/forwarding.js';
+import * as webhooksOps from './postgres/webhooks.js';
 import * as readingOps from './postgres/reading.js';
 import { audit } from './audit.js';
 import * as auditOps from './postgres/audit.js';
@@ -52,6 +53,7 @@ export class PostgresStore {
     vault;
     revalidatedAt;
     webhook;
+    webhookDestinations;
     blobs;
     oauthClients;
     providerFetch;
@@ -59,7 +61,7 @@ export class PostgresStore {
     smtpConnections;
     scanner;
     constructor(options = {}) {
-        assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections', 'scanner'], 'PostgresStore');
+        assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'webhookDestinations', 'attachmentStore', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections', 'scanner'], 'PostgresStore');
         if (options.providerSending !== undefined && typeof options.providerSending !== 'boolean')
             throw new TypeError('providerSending must be a boolean');
         const { connectionString, pool, maxPendingJobs = 1000, maxAttempts = DEFAULT_MAX_ATTEMPTS, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = DEFAULT_RETRY_WINDOW_MS, limits, encryption, webhook = null } = options;
@@ -94,6 +96,7 @@ export class PostgresStore {
         this.scanner = validateScanner(options.scanner);
         this.revalidatedAt = 0;
         this.webhook = validateWebhook(webhook);
+        this.webhookDestinations = options.webhookDestinations;
         audit(this, auditOps.auditSink(this));
     }
     migrate(...args) { return maintenanceOps.migrate(this, ...args); }
@@ -150,6 +153,12 @@ export class PostgresStore {
     setDomainRouting(...args) { return routingOps.setDomainRouting(this, ...args); }
     listDomainRouting(...args) { return routingOps.listDomainRouting(this, ...args); }
     releaseMessage(...args) { return routingOps.releaseMessage(this, ...args); }
+    createWebhook(...args) { return webhooksOps.createWebhook(this, ...args); }
+    listWebhooks(...args) { return webhooksOps.listWebhooks(this, ...args); }
+    rotateWebhookSecret(...args) { return webhooksOps.rotateWebhookSecret(this, ...args); }
+    deleteWebhook(...args) { return webhooksOps.deleteWebhook(this, ...args); }
+    listWebhookDeliveries(...args) { return webhooksOps.listWebhookDeliveries(this, ...args); }
+    retryWebhookDelivery(...args) { return webhooksOps.retryWebhookDelivery(this, ...args); }
     createForwarding(...args) { return forwardingOps.createForwarding(this, ...args); }
     confirmForwarding(...args) { return forwardingOps.confirmForwarding(this, ...args); }
     listForwardings(...args) { return forwardingOps.listForwardings(this, ...args); }

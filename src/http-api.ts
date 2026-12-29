@@ -37,7 +37,7 @@ const listOf = async (data: unknown) => ({ data: await data });
 
 // Prometheus text format. Label values are Postry's own status names.
 function exposition(metrics: Metrics): string {
-  return ([['postry_queue_jobs', metrics.queue], ['postry_delivery_recipients', metrics.deliveries], ['postry_webhook_events', metrics.webhooks]] as const)
+  return ([['postry_queue_jobs', metrics.queue], ['postry_delivery_recipients', metrics.deliveries], ['postry_webhook_events', metrics.webhooks], ['postry_webhook_deliveries', metrics.webhookDeliveries]] as const)
     .map(([name, counts]) => [`# TYPE ${name} gauge`, ...Object.entries(counts).map(([status, count]) => `${name}{status="${status}"} ${count}`)].join('\n')).join('\n') + '\n';
 }
 
@@ -52,6 +52,12 @@ const ROUTES: Route[] = [
   ['GET', /^mailboxes\/([^/]+)\/folders$/, (s, c) => listOf(s.listFolders({ apiKey: c.apiKey, mailboxId: c.params[0]! }))],
   ['POST', /^sessions$/, async (s, c) => { const { projectId, email, password } = await c.body(); return s.signIn({ projectId, email, password }); }, 201, 4096],
   ['DELETE', /^sessions$/, (s, c) => s.signOut({ apiKey: c.apiKey })],
+  ['GET', /^webhooks$/, async (s, c) => ({ data: await s.listWebhooks({ apiKey: c.apiKey }) })],
+  ['POST', /^webhooks$/, async (s, c) => s.createWebhook({ apiKey: c.apiKey, url: (await c.body()).url as string }), 201, 4096],
+  ['POST', /^webhooks\/([^/]+)\/rotate$/, (s, c) => s.rotateWebhookSecret({ apiKey: c.apiKey, id: c.params[0]! })],
+  ['DELETE', /^webhooks\/([^/]+)$/, (s, c) => s.deleteWebhook({ apiKey: c.apiKey, id: c.params[0]! })],
+  ['GET', /^webhooks\/([^/]+)\/deliveries$/, (s, c) => listOf(s.listWebhookDeliveries({ apiKey: c.apiKey, id: c.params[0]!, status: c.query.get('status') ?? undefined, ...paging(c) }))],
+  ['POST', /^webhooks\/([^/]+)\/deliveries\/([^/]+)\/retry$/, (s, c) => s.retryWebhookDelivery({ apiKey: c.apiKey, id: c.params[0]!, eventId: c.params[1]! })],
   ['GET', /^forwardings$/, async (s, c) => ({ data: await s.listForwardings({ apiKey: c.apiKey }) })],
   ['POST', /^forwardings$/, async (s, c) => { const { mailboxId, address } = await c.body(); return s.createForwarding({ apiKey: c.apiKey, mailboxId, address }); }, 201, 4096],
   ['POST', /^forwardings\/([^/]+)\/confirm$/, async (s, c) => { const { code } = await c.body(); return s.confirmForwarding({ apiKey: c.apiKey, id: c.params[0]!, code }); }, 200, 4096],

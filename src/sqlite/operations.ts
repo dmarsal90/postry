@@ -54,7 +54,8 @@ export function metrics(store: Postry, { apiKey }: Keyed = {}) {
   const owner = requireOwner(store, apiKey, 'read');
   const count = (table: string) => Object.fromEntries(store.db.prepare(`SELECT status,count(*) AS count FROM ${table} WHERE tenant_id=? AND project_id=? GROUP BY status`)
     .all(owner.tenant_id, owner.project_id).map((row) => [row.status, row.count]));
-  return { queue: count('jobs'), deliveries: count('delivery_recipients'), webhooks: count('delivery_events') };
+  return { queue: count('jobs'), deliveries: count('delivery_recipients'), webhooks: count('delivery_events'), webhookDeliveries: Object.fromEntries(store.db.prepare(`SELECT d.status,count(*) AS count FROM webhook_deliveries d JOIN webhooks w ON w.id=d.webhook_id
+    WHERE w.tenant_id=? AND w.project_id=? GROUP BY d.status`).all(owner.tenant_id, owner.project_id).map((row) => [row.status, row.count])) };
 }
 
 export function ready(store: Postry) {

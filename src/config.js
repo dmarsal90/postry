@@ -20,7 +20,7 @@ function path(value, label, fallback) {
     return value;
 }
 export function validateConfig(options) {
-    assertKnownOptions(options, ['mode', 'dataDir', 'databaseFile', 'database', 'queue', 'storage', 'smtpTransport', 'webhook', 'limits', 'encryption', 'allowPublicSmtp', 'domainResolver', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections', 'scanner'], 'Postry');
+    assertKnownOptions(options, ['mode', 'dataDir', 'databaseFile', 'database', 'queue', 'storage', 'smtpTransport', 'webhook', 'webhookDestinations', 'limits', 'encryption', 'allowPublicSmtp', 'domainResolver', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections', 'scanner'], 'Postry');
     if (options.providerSending !== undefined && typeof options.providerSending !== 'boolean')
         throw new TypeError('providerSending must be a boolean');
     if (options.mode !== undefined && options.mode !== 'local')

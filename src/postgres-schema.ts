@@ -151,6 +151,20 @@ export async function applyPostgresSchema(pool: Pool): Promise<void> {
     ALTER TABLE postry_events ADD COLUMN IF NOT EXISTS webhook_lease_owner TEXT;
     ALTER TABLE postry_events ADD COLUMN IF NOT EXISTS webhook_lease_until TIMESTAMPTZ;
     CREATE INDEX IF NOT EXISTS postry_events_webhook_idx ON postry_events(tenant_id,project_id,webhook_status,webhook_available_at);
+    CREATE TABLE IF NOT EXISTS postry_webhooks (id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, url TEXT NOT NULL, secret TEXT NOT NULL,
+      created_at TIMESTAMPTZ(3) NOT NULL DEFAULT clock_timestamp(), UNIQUE(tenant_id,project_id,url),
+      FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_webhook_deliveries (event_id UUID NOT NULL REFERENCES postry_events(id) ON DELETE CASCADE,
+      webhook_id UUID NOT NULL REFERENCES postry_webhooks(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'queued', attempts INTEGER NOT NULL DEFAULT 0,
+      response_code INTEGER, available_at TIMESTAMPTZ(3) NOT NULL DEFAULT clock_timestamp(), updated_at TIMESTAMPTZ(3) NOT NULL DEFAULT clock_timestamp(),
+      lease_owner TEXT, lease_until TIMESTAMPTZ(3), PRIMARY KEY(event_id,webhook_id));
+    CREATE INDEX IF NOT EXISTS postry_webhook_deliveries_due ON postry_webhook_deliveries(status,available_at);
+    CREATE OR REPLACE FUNCTION postry_fan_out_event() RETURNS trigger LANGUAGE plpgsql AS $$ BEGIN
+      INSERT INTO postry_webhook_deliveries(event_id,webhook_id)
+        SELECT NEW.id,id FROM postry_webhooks WHERE tenant_id=NEW.tenant_id AND project_id=NEW.project_id;
+      RETURN NULL;
+    END $$;
+    CREATE OR REPLACE TRIGGER postry_webhook_fan_out AFTER INSERT ON postry_events FOR EACH ROW EXECUTE FUNCTION postry_fan_out_event();
     CREATE TABLE IF NOT EXISTS postry_instance_secrets (name TEXT PRIMARY KEY, value BYTEA NOT NULL);
     ALTER TABLE postry_messages ADD COLUMN IF NOT EXISTS extra_json JSONB NOT NULL DEFAULT '{}';
     ALTER TABLE postry_drafts ADD COLUMN IF NOT EXISTS extra_json JSONB NOT NULL DEFAULT '{}';
@@ -192,6 +206,7 @@ export async function markPostgresLookalikes(pool: Pool): Promise<void> {
   try {
     await client.query('BEGIN');
     for (const [table, columns] of SEALED_COLUMNS) {
+      if (table === 'webhooks') continue; // never held unsealed lookalikes
       const name = `postry_${table}`;
       const suspect = columns.map((column) => (column === 'raw_mime' ? `substring(${column} from 1 for 3)='\\x017065'::bytea` : `left(${column},3)=chr(1)||'pe'`)).join(' OR ');
       const { rows: ids } = await client.query(`SELECT id FROM ${name} WHERE ${suspect} FOR UPDATE`);

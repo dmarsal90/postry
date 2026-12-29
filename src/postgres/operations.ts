@@ -54,7 +54,9 @@ export async function metrics(store: PostgresStore, { apiKey }: Keyed = {}) {
   const owner = await requireOwner(store, apiKey, 'read');
   const count = async (table: string, column = 'status') => Object.fromEntries((await store.pool.query(`SELECT ${column} AS status,count(*) AS count FROM ${table}
     WHERE tenant_id=$1 AND project_id=$2 GROUP BY 1`, [owner.tenantId, owner.projectId])).rows.map((row) => [row.status, Number(row.count)]));
-  return { queue: await store.queue.stats(owner), deliveries: await count('postry_delivery_recipients'), webhooks: await count('postry_events', 'webhook_status') };
+  return { queue: await store.queue.stats(owner), deliveries: await count('postry_delivery_recipients'), webhooks: await count('postry_events', 'webhook_status'),
+    webhookDeliveries: Object.fromEntries((await store.pool.query(`SELECT d.status,count(*) AS count FROM postry_webhook_deliveries d JOIN postry_webhooks w ON w.id=d.webhook_id
+      WHERE w.tenant_id=$1 AND w.project_id=$2 GROUP BY 1`, [owner.tenantId, owner.projectId])).rows.map((row) => [row.status, Number(row.count)])) };
 }
 
 export async function ready(store: PostgresStore) {

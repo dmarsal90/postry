@@ -218,6 +218,7 @@ export function migrateSqlite(db: DatabaseSync): void {
       COMMIT;`);
   }
   addPolicyCache(db);
+  addWebhooks(db);
 }
 
 function addPolicyCache(db: DatabaseSync): void {
@@ -230,10 +231,28 @@ function addPolicyCache(db: DatabaseSync): void {
   }
 }
 
+function addWebhooks(db: DatabaseSync): void {
+  if (db.prepare('SELECT 1 FROM schema_migrations WHERE version=20').get()) return;
+  db.exec(`BEGIN IMMEDIATE;
+    CREATE TABLE webhooks(id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, url TEXT NOT NULL, secret TEXT NOT NULL,
+      created_at TEXT NOT NULL, UNIQUE(tenant_id,project_id,url), FOREIGN KEY(tenant_id,project_id) REFERENCES projects(tenant_id,id) ON DELETE CASCADE);
+    CREATE TABLE webhook_deliveries(event_id TEXT NOT NULL REFERENCES delivery_events(id) ON DELETE CASCADE,
+      webhook_id TEXT NOT NULL REFERENCES webhooks(id) ON DELETE CASCADE, status TEXT NOT NULL DEFAULT 'queued', attempts INTEGER NOT NULL DEFAULT 0,
+      response_code INTEGER, available_at TEXT NOT NULL, updated_at TEXT NOT NULL, PRIMARY KEY(event_id,webhook_id));
+    CREATE INDEX webhook_deliveries_due ON webhook_deliveries(status,available_at);
+    CREATE TRIGGER webhook_fan_out AFTER INSERT ON delivery_events BEGIN
+      INSERT INTO webhook_deliveries(event_id,webhook_id,available_at,updated_at)
+        SELECT NEW.id,id,NEW.available_at,NEW.created_at FROM webhooks WHERE tenant_id=NEW.tenant_id AND project_id=NEW.project_id;
+    END;
+    INSERT INTO schema_migrations(version,applied_at) VALUES (20,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+    COMMIT;`);
+}
+
 function markStoredLookalikes(db: DatabaseSync): void {
   db.exec('BEGIN IMMEDIATE');
   try {
     for (const [table, columns] of SEALED_COLUMNS) {
+      if (table === 'webhooks') continue; // created after this migration
       const suspect = columns.map((column) => `substr(CAST(${column} AS TEXT),1,3)=char(1)||'pe'`).join(' OR ');
       for (const { id } of db.prepare(`SELECT id FROM ${table} WHERE ${suspect}`).all() as Array<{ id: string }>) {
         const row = db.prepare(`SELECT ${columns.join(',')} FROM ${table} WHERE id=?`).get(id) as Record<string, any>;

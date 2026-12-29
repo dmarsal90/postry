@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { httpError, pageCursor, validateLimit } from '../rules.js';
 import { postWebhook, webhookRetryDelay } from '../webhook.js';
 import type { DispatchOptions, Paging } from '../../types/common.js';
+import { dispatchDestinations } from './webhooks.js';
 import { requireOwner, transaction } from './context.js';
 import type { PostgresStore } from '../postgres-store.js';
 
@@ -22,8 +23,12 @@ export async function listEvents(store: PostgresStore, { apiKey, limit = 50, bef
 
 // Claim rows briefly, then perform HTTP without holding a database transaction.
 export async function dispatchEvents(store: PostgresStore, { limit = 20, nowMs = Date.now() }: DispatchOptions = {}): Promise<number> {
-  if (!store.webhook) return 0;
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw httpError('limit must be from 1 to 100');
+  return await dispatchLoopback(store, limit, nowMs) + await dispatchDestinations(store, limit, nowMs);
+}
+
+async function dispatchLoopback(store: PostgresStore, limit: number, nowMs: number): Promise<number> {
+  if (!store.webhook) return 0;
   const leaseOwner = randomUUID();
   // The current batch is posted sequentially and each request can take five seconds.
   const leaseUntil = new Date(nowMs + (limit * 5_000) + 30_000).toISOString();

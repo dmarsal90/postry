@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder, RuleInput, InboundRule, RoutingInput, DomainRouting, Scanner, MemberInput, User, UserToken, SignInInput, SubmissionListenOptions, Forwarding, CreateKeyInput, KeyInfo, DeliveryPaging, Delivery, Metrics } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder, RuleInput, InboundRule, RoutingInput, DomainRouting, Scanner, MemberInput, User, UserToken, SignInInput, SubmissionListenOptions, Forwarding, WebhookDestinationOptions, WebhookEndpoint, WebhookDelivery, WebhookDeliveryPaging, CreateKeyInput, KeyInfo, DeliveryPaging, Delivery, Metrics } from './common.js';
 
 export type * from './common.js';
 
@@ -11,6 +11,7 @@ export interface PostryOptions {
   storage?: { driver?: 'local' };
   smtpTransport?: SmtpTransport | null;
   webhook?: Webhook | null;
+  webhookDestinations?: WebhookDestinationOptions;
   limits?: Limits;
   encryption?: Encryption | null;
   allowPublicSmtp?: boolean;
@@ -66,6 +67,12 @@ export declare class Postry {
   setDomainRouting(input: RoutingInput): DomainRouting;
   listDomainRouting(input: Keyed): DomainRouting[];
   releaseMessage(input: ById): { id: string; status: string };
+  createWebhook(input: Keyed & { url: string }): (WebhookEndpoint & { secret: string });
+  listWebhooks(input?: Keyed): WebhookEndpoint[];
+  rotateWebhookSecret(input: ById): { id: string; secret: string };
+  deleteWebhook(input: ById): { deleted: boolean };
+  listWebhookDeliveries(input: WebhookDeliveryPaging): WebhookDelivery[];
+  retryWebhookDelivery(input: ById & { eventId: string }): { retried: boolean };
   createForwarding(input: Keyed & { mailboxId: string; address: string }): Forwarding;
   confirmForwarding(input: ById & { code: string }): { id: string; confirmed: boolean };
   listForwardings(input?: Keyed): Forwarding[];

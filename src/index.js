@@ -26,6 +26,7 @@ import * as operationsOps from './sqlite/operations.js';
 import * as userOps from './sqlite/users.js';
 import * as routingOps from './sqlite/routing.js';
 import * as forwardingOps from './sqlite/forwarding.js';
+import * as webhooksOps from './sqlite/webhooks.js';
 import * as readingOps from './sqlite/reading.js';
 import { audit } from './audit.js';
 import * as auditOps from './sqlite/audit.js';
@@ -57,7 +58,7 @@ export class Postry {
             catch { /* platform may not support POSIX modes */ }
         }
         return new Postry(rows, dataDir, databasePath, { maxPendingJobs: config.maxPendingJobs, smtpTransport: options.smtpTransport ?? null,
-            webhook: options.webhook ?? null, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch, providerSending: options.providerSending === true, smtpConnections: validateSmtpOptions(options.smtpConnections), scanner: validateScanner(options.scanner) });
+            webhook: options.webhook ?? null, webhookDestinations: options.webhookDestinations ?? {}, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch, providerSending: options.providerSending === true, smtpConnections: validateSmtpOptions(options.smtpConnections), scanner: validateScanner(options.scanner) });
     }
     static async restore({ backupPath, dataDir, sha256, ...options } = {}) {
         if (typeof backupPath !== 'string' || !backupPath || typeof dataDir !== 'string' || !dataDir)
@@ -111,13 +112,14 @@ export class Postry {
     retryWindowMs;
     smtpTransport;
     webhook;
+    webhookDestinations;
     dispatchingEvents;
     allowPublicSmtp;
     domainResolver;
     closed;
     listeners;
     workers;
-    constructor(db, dataDir, databasePath, { maxPendingJobs, smtpTransport, webhook, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch, providerSending, smtpConnections, scanner }) {
+    constructor(db, dataDir, databasePath, { maxPendingJobs, smtpTransport, webhook, webhookDestinations, allowPublicSmtp, domainResolver, limits, encryption, oauthClients, providerFetch, providerSending, smtpConnections, scanner }) {
         this.limits = normalizeLimits(limits);
         this.vault = createVault(encryption);
         this.revalidatedAt = 0;
@@ -136,6 +138,7 @@ export class Postry {
             throw new TypeError('smtpTransport.host is required unless direct MX delivery is enabled');
         this.smtpTransport = smtpTransport;
         this.webhook = validateWebhook(webhook);
+        this.webhookDestinations = webhookDestinations;
         this.dispatchingEvents = false;
         this.allowPublicSmtp = allowPublicSmtp;
         this.domainResolver = domainResolver;
@@ -226,6 +229,12 @@ export class Postry {
     setDomainRouting(...args) { return routingOps.setDomainRouting(this, ...args); }
     listDomainRouting(...args) { return routingOps.listDomainRouting(this, ...args); }
     releaseMessage(...args) { return routingOps.releaseMessage(this, ...args); }
+    createWebhook(...args) { return webhooksOps.createWebhook(this, ...args); }
+    listWebhooks(...args) { return webhooksOps.listWebhooks(this, ...args); }
+    rotateWebhookSecret(...args) { return webhooksOps.rotateWebhookSecret(this, ...args); }
+    deleteWebhook(...args) { return webhooksOps.deleteWebhook(this, ...args); }
+    listWebhookDeliveries(...args) { return webhooksOps.listWebhookDeliveries(this, ...args); }
+    retryWebhookDelivery(...args) { return webhooksOps.retryWebhookDelivery(this, ...args); }
     createForwarding(...args) { return forwardingOps.createForwarding(this, ...args); }
     confirmForwarding(...args) { return forwardingOps.confirmForwarding(this, ...args); }
     listForwardings(...args) { return forwardingOps.listForwardings(this, ...args); }

@@ -9,7 +9,7 @@ import { PostgresQueue } from './postgres-queue.js';
 import { createVault } from './vault.js';
 import { assertKnownOptions } from './rules.js';
 import { validateWebhook } from './webhook.js';
-import type { Limits, HttpListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, BlobStore, OAuthClients, SmtpConnectionOptions, Scanner, SubmissionListenOptions } from '../types/common.js';
+import type { Limits, HttpListenOptions, SmtpTransport, TxtResolver, Webhook, WebhookDestinationOptions, Worker, BlobStore, OAuthClients, SmtpConnectionOptions, Scanner, SubmissionListenOptions } from '../types/common.js';
 import type { PostgresStoreOptions } from '../types/postgres-store.js';
 import type { Closer } from './http-api.js';
 import { assertInteger, authenticate } from './postgres/context.js';
@@ -29,6 +29,7 @@ import * as operationsOps from './postgres/operations.js';
 import * as userOps from './postgres/users.js';
 import * as routingOps from './postgres/routing.js';
 import * as forwardingOps from './postgres/forwarding.js';
+import * as webhooksOps from './postgres/webhooks.js';
 import * as readingOps from './postgres/reading.js';
 import { audit } from './audit.js';
 import * as auditOps from './postgres/audit.js';
@@ -60,6 +61,7 @@ export class PostgresStore {
   vault: ReturnType<typeof createVault>;
   revalidatedAt: number;
   webhook: Webhook | null;
+  webhookDestinations?: WebhookDestinationOptions;
   blobs: BlobStore | null;
   oauthClients: OAuthClients;
   providerFetch: typeof fetch;
@@ -67,7 +69,7 @@ export class PostgresStore {
   smtpConnections: SmtpConnectionOptions;
   scanner: Scanner | null;
   constructor(options: PostgresStoreOptions = {}) {
-    assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections', 'scanner'], 'PostgresStore');
+    assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'webhookDestinations', 'attachmentStore', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections', 'scanner'], 'PostgresStore');
     if (options.providerSending !== undefined && typeof options.providerSending !== 'boolean') throw new TypeError('providerSending must be a boolean');
     const { connectionString, pool, maxPendingJobs = 1000, maxAttempts = DEFAULT_MAX_ATTEMPTS, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = DEFAULT_RETRY_WINDOW_MS, limits, encryption, webhook = null } = options;
     if (!pool && (typeof connectionString !== 'string' || !connectionString)) throw new TypeError('connectionString or pool is required');
@@ -100,6 +102,7 @@ export class PostgresStore {
     this.scanner = validateScanner(options.scanner);
     this.revalidatedAt = 0;
     this.webhook = validateWebhook(webhook);
+    this.webhookDestinations = options.webhookDestinations;
     audit(this, auditOps.auditSink(this));
   }
   migrate(...args: Args<typeof maintenanceOps.migrate>) { return maintenanceOps.migrate(this, ...args); }
@@ -156,6 +159,12 @@ export class PostgresStore {
   setDomainRouting(...args: Args<typeof routingOps.setDomainRouting>) { return routingOps.setDomainRouting(this, ...args); }
   listDomainRouting(...args: Args<typeof routingOps.listDomainRouting>) { return routingOps.listDomainRouting(this, ...args); }
   releaseMessage(...args: Args<typeof routingOps.releaseMessage>) { return routingOps.releaseMessage(this, ...args); }
+  createWebhook(...args: Args<typeof webhooksOps.createWebhook>) { return webhooksOps.createWebhook(this, ...args); }
+  listWebhooks(...args: Args<typeof webhooksOps.listWebhooks>) { return webhooksOps.listWebhooks(this, ...args); }
+  rotateWebhookSecret(...args: Args<typeof webhooksOps.rotateWebhookSecret>) { return webhooksOps.rotateWebhookSecret(this, ...args); }
+  deleteWebhook(...args: Args<typeof webhooksOps.deleteWebhook>) { return webhooksOps.deleteWebhook(this, ...args); }
+  listWebhookDeliveries(...args: Args<typeof webhooksOps.listWebhookDeliveries>) { return webhooksOps.listWebhookDeliveries(this, ...args); }
+  retryWebhookDelivery(...args: Args<typeof webhooksOps.retryWebhookDelivery>) { return webhooksOps.retryWebhookDelivery(this, ...args); }
   createForwarding(...args: Args<typeof forwardingOps.createForwarding>) { return forwardingOps.createForwarding(this, ...args); }
   confirmForwarding(...args: Args<typeof forwardingOps.confirmForwarding>) { return forwardingOps.confirmForwarding(this, ...args); }
   listForwardings(...args: Args<typeof forwardingOps.listForwardings>) { return forwardingOps.listForwardings(this, ...args); }

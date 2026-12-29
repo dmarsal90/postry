@@ -55,6 +55,24 @@ export class PostryClient {
     listDeliveries({ limit = 50, before, beforeId, status } = {}) {
         return this.#request(`/api/v1/deliveries?${page(limit, before, beforeId)}${status ? `&status=${encodeURIComponent(status)}` : ''}`);
     }
+    createWebhook(url) {
+        return this.#request('/api/v1/webhooks', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ url }) });
+    }
+    listWebhooks() {
+        return this.#request('/api/v1/webhooks');
+    }
+    rotateWebhookSecret(id) {
+        return this.#request(`/api/v1/webhooks/${encodeURIComponent(id)}/rotate`, { method: 'POST' });
+    }
+    deleteWebhook(id) {
+        return this.#request(`/api/v1/webhooks/${encodeURIComponent(id)}`, { method: 'DELETE' });
+    }
+    listWebhookDeliveries(id, { limit = 50, before, beforeId, status } = {}) {
+        return this.#request(`/api/v1/webhooks/${encodeURIComponent(id)}/deliveries?${page(limit, before, beforeId)}${status ? `&status=${encodeURIComponent(status)}` : ''}`);
+    }
+    retryWebhookDelivery(id, eventId) {
+        return this.#request(`/api/v1/webhooks/${encodeURIComponent(id)}/deliveries/${encodeURIComponent(eventId)}/retry`, { method: 'POST' });
+    }
     listKeys({ limit = 50, before, beforeId } = {}) {
         return this.#request(`/api/v1/keys?${page(limit, before, beforeId)}`);
     }

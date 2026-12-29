@@ -9,6 +9,12 @@ export declare class PostryClient {
   getMessage(id: string): Promise<any>;
   listMessageEvents(id: string, options?: Page): Promise<any>;
   listDeliveries(options?: Page & { status?: string }): Promise<any>;
+  createWebhook(url: string): Promise<any>;
+  listWebhooks(): Promise<any>;
+  rotateWebhookSecret(id: string): Promise<any>;
+  deleteWebhook(id: string): Promise<any>;
+  listWebhookDeliveries(id: string, options?: Page & { status?: string }): Promise<any>;
+  retryWebhookDelivery(id: string, eventId: string): Promise<any>;
   listKeys(options?: Page): Promise<any>;
   createKey(input: Omit<CreateKeyInput, 'apiKey'>): Promise<any>;
   rotateKey(id: string): Promise<any>;
