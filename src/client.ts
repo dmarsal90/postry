@@ -1,4 +1,4 @@
-import type { ForwardInput, ImapConnectionInput, InboundChanges, InboundFilters, ReplyInput, SmtpConnectionInput } from '../types/common.js';
+import type { ForwardInput, ImapConnectionInput, InboundChanges, InboundFilters, ReplyInput, RoutingInput, RuleInput, SmtpConnectionInput } from '../types/common.js';
 interface Page { limit?: number; before?: string; beforeId?: string }
 interface ClientOptions { apiKey?: string; baseUrl?: string; fetchImpl?: typeof fetch; timeoutMs?: number }
 type Message = Record<string, unknown>;
@@ -83,6 +83,30 @@ export class PostryClient {
   listMailboxMessages(mailboxId: string, { limit = 50, before, beforeId, ...filters }: Page & InboundFilters = {}) {
     const wanted = Object.entries(filters).flatMap(([name, value]) => (value === undefined ? [] : [`&${name}=${encodeURIComponent(String(value))}`])).join('');
     return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?${page(limit, before, beforeId)}${wanted}`);
+  }
+
+  listRules() {
+    return this.#request('/api/v1/rules');
+  }
+
+  createRule(input: RuleInput & { mailboxId?: string }) {
+    return this.#request('/api/v1/rules', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
+  }
+
+  deleteRule(id: string) {
+    return this.#request(`/api/v1/rules/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
+  listDomainRouting() {
+    return this.#request('/api/v1/domain-routing');
+  }
+
+  setDomainRouting(input: Omit<RoutingInput, 'apiKey'>) {
+    return this.#request('/api/v1/domain-routing', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
+  }
+
+  releaseMessage(id: string) {
+    return this.#request(`/api/v1/inbound/${encodeURIComponent(id)}/release`, { method: 'POST' });
   }
 
   listFolders(mailboxId: string) {

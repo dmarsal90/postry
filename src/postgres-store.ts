@@ -8,7 +8,7 @@ import { PostgresQueue } from './postgres-queue.js';
 import { createVault } from './vault.js';
 import { assertKnownOptions } from './rules.js';
 import { validateWebhook } from './webhook.js';
-import type { Limits, HttpListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, BlobStore, OAuthClients, SmtpConnectionOptions } from '../types/common.js';
+import type { Limits, HttpListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, BlobStore, OAuthClients, SmtpConnectionOptions, Scanner } from '../types/common.js';
 import type { PostgresStoreOptions } from '../types/postgres-store.js';
 import type { Closer } from './http-api.js';
 import { assertInteger, authenticate } from './postgres/context.js';
@@ -24,11 +24,13 @@ import * as suppressionsOps from './postgres/suppressions.js';
 import * as templatesOps from './postgres/templates.js';
 import * as attachmentsOps from './postgres/attachments.js';
 import * as connectionOps from './connections.js';
+import * as routingOps from './postgres/routing.js';
 import * as readingOps from './postgres/reading.js';
 import { audit } from './audit.js';
 import * as auditOps from './postgres/audit.js';
 import { environment } from './postgres/connections.js';
 import { validateSmtpOptions } from './smtp-connection.js';
+import { validateScanner } from './config.js';
 import { validateOAuthClients } from './oauth.js';
 import * as messagesOps from './postgres/messages.js';
 import * as deliveryOps from './postgres/delivery.js';
@@ -58,8 +60,9 @@ export class PostgresStore {
   providerFetch: typeof fetch;
   providerSending: boolean;
   smtpConnections: SmtpConnectionOptions;
+  scanner: Scanner | null;
   constructor(options: PostgresStoreOptions = {}) {
-    assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections'], 'PostgresStore');
+    assertKnownOptions(options, ['connectionString', 'pool', 'maxPendingJobs', 'maxAttempts', 'smtpTransport', 'domainResolver', 'retryWindowMs', 'limits', 'encryption', 'webhook', 'attachmentStore', 'oauth', 'providerFetch', 'providerSending', 'smtpConnections', 'scanner'], 'PostgresStore');
     if (options.providerSending !== undefined && typeof options.providerSending !== 'boolean') throw new TypeError('providerSending must be a boolean');
     const { connectionString, pool, maxPendingJobs = 1000, maxAttempts = DEFAULT_MAX_ATTEMPTS, smtpTransport = null, domainResolver = { resolveTxt }, retryWindowMs = DEFAULT_RETRY_WINDOW_MS, limits, encryption, webhook = null } = options;
     if (!pool && (typeof connectionString !== 'string' || !connectionString)) throw new TypeError('connectionString or pool is required');
@@ -89,6 +92,7 @@ export class PostgresStore {
     this.providerFetch = options.providerFetch ?? fetch;
     this.providerSending = options.providerSending === true;
     this.smtpConnections = validateSmtpOptions(options.smtpConnections);
+    this.scanner = validateScanner(options.scanner);
     this.revalidatedAt = 0;
     this.webhook = validateWebhook(webhook);
     audit(this, auditOps.auditSink(this));
@@ -123,6 +127,12 @@ export class PostgresStore {
   storeInbound(...args: Args<typeof inboundOps.storeInbound>) { return inboundOps.storeInbound(this, ...args); }
   listenSmtp(...args: Args<typeof inboundOps.listenSmtp>) { return inboundOps.listenSmtp(this, ...args); }
   startWorker(...args: Args<typeof queueOps.startWorker>) { return queueOps.startWorker(this, ...args); }
+  createRule(...args: Args<typeof routingOps.createRule>) { return routingOps.createRule(this, ...args); }
+  listRules(...args: Args<typeof routingOps.listRules>) { return routingOps.listRules(this, ...args); }
+  deleteRule(...args: Args<typeof routingOps.deleteRule>) { return routingOps.deleteRule(this, ...args); }
+  setDomainRouting(...args: Args<typeof routingOps.setDomainRouting>) { return routingOps.setDomainRouting(this, ...args); }
+  listDomainRouting(...args: Args<typeof routingOps.listDomainRouting>) { return routingOps.listDomainRouting(this, ...args); }
+  releaseMessage(...args: Args<typeof routingOps.releaseMessage>) { return routingOps.releaseMessage(this, ...args); }
   listMailboxMessages(...args: Args<typeof readingOps.listMailboxMessages>) { return readingOps.listMailboxMessages(this, ...args); }
   getInboundMessage(...args: Args<typeof readingOps.getInboundMessage>) { return readingOps.getInboundMessage(this, ...args); }
   updateInboundMessage(...args: Args<typeof readingOps.updateInboundMessage>) { return readingOps.updateInboundMessage(this, ...args); }

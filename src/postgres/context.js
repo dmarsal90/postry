@@ -1,4 +1,3 @@
-// PostgreSQL: what every operation needs: authentication, ownership, quotas and transactions.
 import { createHash, randomUUID } from 'node:crypto';
 import { forbidden, limitReached, requireAllowedSender } from '../access.js';
 import { domainOfAddress } from '../domain-verification.js';

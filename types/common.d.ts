@@ -24,7 +24,7 @@ export interface SmtpTransport {
   retryWindowMs?: number;
 }
 
-export interface Limits { domains?: number; mailboxes?: number; aliases?: number; drafts?: number; templates?: number; storedBytes?: number }
+export interface Limits { domains?: number; mailboxes?: number; aliases?: number; drafts?: number; templates?: number; rules?: number; storedBytes?: number }
 export interface Encryption { activeKey: string; keys: Record<string, Buffer> }
 export interface Webhook { url: string; secret: string; tenantId: string; projectId: string; maxAttempts?: number }
 export interface TxtResolver { resolveTxt(name: string): Promise<string[][]> }
@@ -79,9 +79,14 @@ export interface InboundFilters { folder?: string; label?: string; unread?: bool
 export interface InboundChanges { read?: boolean; folder?: string; labels?: string[] }
 export interface ReplyInput extends ById { from?: string; text?: string; html?: string; replyAll?: boolean; idempotencyKey?: string | null }
 export interface ForwardInput extends ById { from?: string; to: string[]; text?: string; idempotencyKey?: string | null }
+export interface Scanner { scan(rawMime: Buffer): { verdict: 'clean' | 'spam' | 'infected' } | Promise<{ verdict: 'clean' | 'spam' | 'infected' }> }
+export interface RuleInput { from?: string | null; subject?: string | null; folder?: string | null; labels?: string[]; read?: boolean; quarantine?: boolean }
+export interface InboundRule { id: string; mailboxId: string | null; from: string | null; subject: string | null; folder: string | null; labels: string[]; read: boolean; quarantine: boolean }
+export interface RoutingInput { apiKey?: string; domain: string; catchAllMailboxId?: string | null; postmasterMailboxId?: string | null }
+export interface DomainRouting { domain: string; catchAllMailboxId: string | null; postmasterMailboxId: string | null }
 export interface Folder { folder: string; total: number; unread: number }
 export interface InboundMessage {
-  mailboxId: string; headerFrom: string | null; read: boolean; folder: string; labels: string[];
+  mailboxId: string; scan: 'not_scanned' | 'clean' | 'spam' | 'infected'; headerFrom: string | null; read: boolean; folder: string; labels: string[];
   id: string; from: string | null; subject: string; text: string; html: string; status: string;
   messageId: string | null; inReplyTo: string | null; references: string[]; authResults: Record<string, unknown>; createdAt: string | Date;
 }
@@ -136,6 +141,12 @@ export interface MailboxStore {
   getInboundMessage(input: ById): Awaitable<InboundMessage>;
   updateInboundMessage(input: ById & InboundChanges): Awaitable<InboundMessage>;
   listFolders(input: Keyed & { mailboxId: string }): Awaitable<Folder[]>;
+  createRule(input: Keyed & RuleInput & { mailboxId?: string | null }): Awaitable<InboundRule>;
+  listRules(input: Keyed): Awaitable<InboundRule[]>;
+  deleteRule(input: ById): Awaitable<{ deleted: boolean }>;
+  setDomainRouting(input: RoutingInput): Awaitable<DomainRouting>;
+  listDomainRouting(input: Keyed): Awaitable<DomainRouting[]>;
+  releaseMessage(input: ById): Awaitable<{ id: string; status: string }>;
   replyToMessage(input: ReplyInput): Promise<SendResult>;
   forwardMessage(input: ForwardInput): Promise<SendResult>;
   listThreads(input: Keyed & { mailboxId: string; limit?: number }): Awaitable<Thread[]>;

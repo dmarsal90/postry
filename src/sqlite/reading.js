@@ -3,7 +3,7 @@ import { httpError, validateLimit } from '../rules.js';
 import { composeForward, composeReply, validateChanges, validateFilters } from '../mailbox-rules.js';
 import { encryptionContext } from '../vault.js';
 import { now, openBodies, page, requireOwner } from './context.js';
-const COLUMNS = `id,mailbox_id AS mailboxId,envelope_from AS "from",from_address AS headerFrom,subject,text_body AS text,html_body AS html,status,message_id_header AS messageId,
+const COLUMNS = `id,mailbox_id AS mailboxId,envelope_from AS "from",from_address AS headerFrom,subject,text_body AS text,html_body AS html,status,scan_status AS scan,message_id_header AS messageId,
   in_reply_to AS inReplyTo,references_json AS referencesJson,auth_results_json AS authResultsJson,seen_at AS seenAt,folder,labels_json AS labelsJson,created_at AS createdAt`;
 function view(store, owner, row) {
     const { referencesJson, authResultsJson, labelsJson, seenAt, ...rest } = openBodies(store, row, 'inbound_messages', row.id, owner.tenant_id, owner.project_id);

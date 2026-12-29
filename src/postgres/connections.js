@@ -28,7 +28,7 @@ export function connectionRepository(store) {
 }
 const FULL = Symbol('mailbox full');
 // The mark and the message are written together, so a crash leaves neither.
-async function importMessage(store, owner, { mailboxId, sourceHash, raw, content, envelopeFrom }) {
+async function importMessage(store, owner, { mailboxId, sourceHash, raw, content, envelopeFrom, scan }) {
     const { tenantId, projectId } = owner;
     try {
         return await transaction(store, async (client) => {
@@ -42,7 +42,7 @@ async function importMessage(store, owner, { mailboxId, sourceHash, raw, content
             const sealed = store.vault.sealBytes(raw, encryptionContext('inbound_messages', mailboxId, 'raw_mime', tenantId, projectId)).length;
             if (await storedBytes(store, client, tenantId, projectId) + sealed > store.limits.storedBytes)
                 throw FULL;
-            await insertInbound(store, client, { ...content, tenantId, projectId, mailboxId, envelopeFrom, rawMime: raw, authResults: { source: 'imap' } });
+            await insertInbound(store, client, { ...content, tenantId, projectId, mailboxId, envelopeFrom, rawMime: raw, authResults: { source: 'imap' }, scan });
             return 'imported';
         });
     }
@@ -52,4 +52,4 @@ async function importMessage(store, owner, { mailboxId, sourceHash, raw, content
         throw error;
     }
 }
-export const environment = (store) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending, smtp: store.smtpConnections });
+export const environment = (store) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending, smtp: store.smtpConnections, scanner: store.scanner });

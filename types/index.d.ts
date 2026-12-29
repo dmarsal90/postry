@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder, RuleInput, InboundRule, RoutingInput, DomainRouting, Scanner } from './common.js';
 
 export type * from './common.js';
 
@@ -20,6 +20,7 @@ export interface PostryOptions {
   // Lets messages from a connected account leave through Gmail or Graph. Off by default.
   providerSending?: boolean;
   smtpConnections?: SmtpConnectionOptions;
+  scanner?: Scanner;
 }
 
 export declare class Postry {
@@ -49,6 +50,12 @@ export declare class Postry {
   getInboundMessage(input: ById): InboundMessage;
   updateInboundMessage(input: ById & InboundChanges): InboundMessage;
   listFolders(input: Keyed & { mailboxId: string }): Folder[];
+  createRule(input: Keyed & RuleInput & { mailboxId?: string | null }): InboundRule;
+  listRules(input: Keyed): InboundRule[];
+  deleteRule(input: ById): { deleted: boolean };
+  setDomainRouting(input: RoutingInput): DomainRouting;
+  listDomainRouting(input: Keyed): DomainRouting[];
+  releaseMessage(input: ById): { id: string; status: string };
   replyToMessage(input: ReplyInput): Promise<SendResult>;
   forwardMessage(input: ForwardInput): Promise<SendResult>;
   listThreads(input: Keyed & { mailboxId: string; limit?: number }): Thread[];

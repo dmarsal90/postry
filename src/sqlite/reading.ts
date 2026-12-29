@@ -6,7 +6,7 @@ import type { ById, ForwardInput, InboundChanges, InboundFilters, Keyed, Mailbox
 import { now, openBodies, page, requireOwner, type KeyRow } from './context.js';
 import type { Postry } from '../index.js';
 
-const COLUMNS = `id,mailbox_id AS mailboxId,envelope_from AS "from",from_address AS headerFrom,subject,text_body AS text,html_body AS html,status,message_id_header AS messageId,
+const COLUMNS = `id,mailbox_id AS mailboxId,envelope_from AS "from",from_address AS headerFrom,subject,text_body AS text,html_body AS html,status,scan_status AS scan,message_id_header AS messageId,
   in_reply_to AS inReplyTo,references_json AS referencesJson,auth_results_json AS authResultsJson,seen_at AS seenAt,folder,labels_json AS labelsJson,created_at AS createdAt`;
 
 function view(store: Postry, owner: KeyRow, row: any) {

@@ -179,6 +179,16 @@ export function migrateSqlite(db: DatabaseSync): void {
       INSERT INTO schema_migrations(version,applied_at) VALUES (15,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
       COMMIT;`);
   }
+  if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=16').get()) {
+    db.exec(`BEGIN IMMEDIATE;
+      ALTER TABLE inbound_messages ADD COLUMN scan_status TEXT NOT NULL DEFAULT 'not_scanned';
+      CREATE TABLE inbound_rules(id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT, rule_json TEXT NOT NULL, created_at TEXT NOT NULL,
+        FOREIGN KEY(tenant_id,project_id) REFERENCES projects(tenant_id,id) ON DELETE CASCADE);
+      CREATE TABLE domain_routing(tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, domain TEXT NOT NULL, catch_all_mailbox_id TEXT, postmaster_mailbox_id TEXT,
+        PRIMARY KEY(tenant_id,project_id,domain), FOREIGN KEY(tenant_id,project_id) REFERENCES projects(tenant_id,id) ON DELETE CASCADE);
+      INSERT INTO schema_migrations(version,applied_at) VALUES (16,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      COMMIT;`);
+  }
 }
 
 function markStoredLookalikes(db: DatabaseSync): void {

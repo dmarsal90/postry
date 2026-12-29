@@ -1,4 +1,5 @@
 // PostgreSQL: what every operation needs: authentication, ownership, quotas and transactions.
+import type { ScanVerdict } from '../mailbox-rules.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Route } from '../connections.js';
 import type { PoolClient, Queryable } from 'pg';
@@ -16,7 +17,7 @@ export interface EventInput extends Owner { messageId?: string | null; type: str
 
 export interface InboundInput extends Owner {
   mailboxId: string; envelopeFrom?: string | null; subject?: string; text?: string; html?: string; rawMime: Buffer; status?: string;
-  sender?: string | null; authResults?: unknown; messageId?: string | null; inReplyTo?: string | null; references?: string[]; recipient?: string;
+  sender?: string | null; scan?: ScanVerdict; authResults?: unknown; messageId?: string | null; inReplyTo?: string | null; references?: string[]; recipient?: string;
 }
 
 export type ClaimedJob = QueueJob & { attempts: number; workerId: string; leaseMs: number; message: any };

@@ -30,7 +30,7 @@ export function connectionRepository(store) {
 }
 const FULL = Symbol('mailbox full');
 // The mark and the message are written together, so a crash leaves neither.
-function importMessage(store, owner, { mailboxId, sourceHash, raw, content, envelopeFrom }) {
+function importMessage(store, owner, { mailboxId, sourceHash, raw, content, envelopeFrom, scan }) {
     try {
         return transaction(store, () => {
             if (!store.db.prepare('SELECT 1 FROM mailboxes WHERE tenant_id=? AND project_id=? AND id=?').get(...at(owner, mailboxId)))
@@ -39,9 +39,10 @@ function importMessage(store, owner, { mailboxId, sourceHash, raw, content, enve
             if (!changes)
                 return 'duplicate';
             const authResults = { source: 'imap' };
-            if (!insertInbound(store, owner, mailboxId, { raw, content, envelopeFrom, status: 'accepted', authResults }))
+            const status = insertInbound(store, owner, mailboxId, { raw, content, envelopeFrom, status: 'accepted', authResults, scan });
+            if (!status)
                 throw FULL;
-            recordEvent(store, { ...owner, type: 'inbound.received', data: { mailboxId, status: 'accepted', authResults } });
+            recordEvent(store, { ...owner, type: 'inbound.received', data: { mailboxId, status, authResults } });
             return 'imported';
         });
     }
@@ -51,4 +52,4 @@ function importMessage(store, owner, { mailboxId, sourceHash, raw, content, enve
         throw error;
     }
 }
-export const environment = (store) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending, smtp: store.smtpConnections });
+export const environment = (store) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending, smtp: store.smtpConnections, scanner: store.scanner });

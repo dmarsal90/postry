@@ -5,7 +5,7 @@ import type { KeyRestrictions, Limits } from '../types/common.js';
 interface CountedSession { remoteAddress: string; postryCounted?: boolean }
 
 export const SCOPES: string[] = ['read', 'send', 'manage'];
-export const DEFAULT_LIMITS: Required<Limits> = { domains: 100, mailboxes: 1000, aliases: 5000, drafts: 1000, templates: 1000, storedBytes: 1024 ** 3 };
+export const DEFAULT_LIMITS: Required<Limits> = { domains: 100, mailboxes: 1000, aliases: 5000, drafts: 1000, templates: 1000, rules: 100, storedBytes: 1024 ** 3 };
 export const REVALIDATE_AFTER_MS = 24 * 60 * 60 * 1000;
 export const REVALIDATE_MISSES = 3;
 

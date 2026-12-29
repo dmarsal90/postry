@@ -431,6 +431,59 @@ paths:
         '202': { description: Correcto }
         '401': { $ref: '#/components/responses/Unauthorized' }
         '404': { description: No encontrado }
+  /api/v1/rules:
+    get:
+      summary: Reglas de recepción
+      responses:
+        '200': { description: Correcto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      summary: Crea una regla; requiere manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { mailboxId: { type: string }, from: { type: string }, subject: { type: string }, folder: { type: string }, labels: { type: array, items: { type: string } }, read: { type: boolean }, quarantine: { type: boolean } }
+      responses:
+        '201': { description: Correcto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/rules/{id}:
+    delete:
+      summary: Borra una regla; requiere manage
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Correcto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/domain-routing:
+    get:
+      summary: Catch-all y postmaster de cada dominio
+      responses:
+        '200': { description: Correcto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      summary: Fija el catch-all y el postmaster de un dominio; requiere manage
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [domain]
+              properties: { domain: { type: string }, catchAllMailboxId: { type: string }, postmasterMailboxId: { type: string } }
+      responses:
+        '200': { description: Correcto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/inbound/{id}/release:
+    post:
+      summary: Libera un mensaje en cuarentena; requiere manage
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Correcto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/audit-events:
     get:
       summary: Auditoría del proyecto; requiere el permiso manage

@@ -32,6 +32,8 @@ Fase E, entrega 1 (auditoría por proyecto, claves restringidas por remitente e 
 
 Fase E, entrega 2 (leído, carpetas, etiquetas, búsqueda, responder y reenviar; SQLite esquema 15, PostgreSQL 13). Gate: `npm run check` (0 errores, 146 avisos), `npm run pack:check`; Node 22 y 24 con PostgreSQL 17.12: producto 43/43 y el comando del CI 428/428; instalación limpia y tipos de consumidor en Node 22; mutaciones: 52 ejecutadas, 1 superviviente conocida. Se actualizó en `test/postry.test.js` la lista esperada de columnas. No se busca en el cuerpo y las carpetas no se sincronizan con IMAP.
 
+Fase E, entrega 3 (reglas de recepción, catch-all opcional, `postmaster`/`abuse`, liberación de cuarentena y puerto `scanner`; SQLite esquema 16, PostgreSQL 14). Gate: `npm run check` (0 errores, 146 avisos), `npm run pack:check`; Node 22 y 24 con PostgreSQL 17.12: producto 43/43 y el comando del CI 439/439; instalación limpia y tipos de consumidor en Node 22; mutaciones: 52 ejecutadas, 1 superviviente conocida. Una primera pasada detectó que dos buzones o reglas creados a la vez podían ordenarse al azar; corregido y cubierto. Se actualizó en `test/postry.test.js` la lista esperada de columnas. Sin motor antivirus incluido.
+
 Gate en este punto (Node 22 y 24 con PostgreSQL 17.12): producto 43/0, V1 34/3, V2 49/2, V3 163/0, V5 49/0, V6 14/0; `npm run check` correcto; instalación limpia del tarball correcta. Los 5 fallos son los históricos.
 
 Mutaciones tras convertir el transporte: 47 de V5 detectadas, 1 superviviente equivalente (`smtp-uncertain-to-next-mx`); las 4 que ya no encajan con el JavaScript generado se repiten en `audit/v6/evidence/mutate-generated.mjs`, todas detectadas.

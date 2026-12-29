@@ -93,6 +93,14 @@ export async function applyPostgresSchema(pool) {
     ALTER TABLE postry_inbound_messages ADD COLUMN IF NOT EXISTS seen_at TIMESTAMPTZ(3);
     ALTER TABLE postry_inbound_messages ADD COLUMN IF NOT EXISTS folder TEXT NOT NULL DEFAULT 'inbox';
     ALTER TABLE postry_inbound_messages ADD COLUMN IF NOT EXISTS labels JSONB NOT NULL DEFAULT '[]';
+    ALTER TABLE postry_inbound_messages ADD COLUMN IF NOT EXISTS scan_status TEXT NOT NULL DEFAULT 'not_scanned';
+    CREATE TABLE IF NOT EXISTS postry_inbound_rules (
+      id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT, rule JSONB NOT NULL,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_domain_routing (
+      tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, domain TEXT NOT NULL, catch_all_mailbox_id TEXT, postmaster_mailbox_id TEXT,
+      PRIMARY KEY(tenant_id,project_id,domain), FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
     CREATE INDEX IF NOT EXISTS postry_inbound_scope_created ON postry_inbound_messages(tenant_id,project_id,mailbox_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS postry_events (
       id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id UUID,

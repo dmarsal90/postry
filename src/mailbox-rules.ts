@@ -4,7 +4,7 @@ import { normalizeInstant } from './access.js';
 import type { Attachment } from './attachment-rules.js';
 import { inboundAttachments } from './attachments.js';
 import { httpError, validateAddress } from './rules.js';
-import type { ForwardInput, InboundChanges, InboundFilters, ReplyInput, SendInput } from '../types/common.js';
+import type { ForwardInput, InboundChanges, InboundFilters, ReplyInput, RuleInput, Scanner, SendInput } from '../types/common.js';
 
 const label = (value: unknown, field: string): string => {
   if (typeof value !== 'string' || !value.trim() || value.length > 100 || /[\u0000-\u001f\u007f]/.test(value)) throw httpError(`${field} must be 1 to 100 characters`);
@@ -85,4 +85,50 @@ export async function composeForward(source: Source, input: ForwardInput): Promi
   const attachments = (await inboundAttachments(source.raw)).map(sendable);
   return { apiKey: input.apiKey, idempotencyKey: input.idempotencyKey, from: input.from ?? source.mailboxAddress, to: input.to,
     subject: prefixed('Fwd', parsed.subject ?? ''), text: input.text ? `${input.text}\n\n${quoted}` : quoted, ...(attachments.length ? { attachments } : {}) };
+}
+
+// Received mail: the optional scanner, and what the project's rules do with a message.
+export type ScanVerdict = 'not_scanned' | 'clean' | 'spam' | 'infected';
+const SCAN_TIMEOUT_MS = 30_000;
+
+// A scanner that fails or answers nonsense stops the delivery: the sender retries instead of the mail going in unchecked.
+export async function scanMessage(scanner: Scanner | null | undefined, raw: Buffer): Promise<ScanVerdict> {
+  if (!scanner) return 'not_scanned';
+  let timer: NodeJS.Timeout | undefined;
+  try {
+    const { verdict } = await Promise.race([Promise.resolve(scanner.scan(raw)),
+      new Promise<never>((_resolve, reject) => { timer = setTimeout(() => reject(new Error('timeout')), SCAN_TIMEOUT_MS); })]);
+    if (verdict !== 'clean' && verdict !== 'spam' && verdict !== 'infected') throw new Error('unknown verdict');
+    return verdict;
+  } catch {
+    throw httpError('the message scanner failed', 503);
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export interface Rule { from: string | null; subject: string | null; folder: string | null; labels: string[]; read: boolean; quarantine: boolean }
+
+export function validateRule({ from, subject, folder, labels, read, quarantine }: RuleInput): Rule {
+  const given = (value: unknown) => value !== undefined && value !== null;
+  for (const [name, value] of [['read', read], ['quarantine', quarantine]] as const) {
+    if (given(value) && typeof value !== 'boolean') throw httpError(`${name} must be true or false`);
+  }
+  if (given(labels) && (!Array.isArray(labels) || labels.length > 20)) throw httpError('labels must be a list of at most 20');
+  const rule = { from: given(from) ? term(from, 'from') : null, subject: given(subject) ? term(subject, 'subject') : null,
+    folder: given(folder) ? label(folder, 'folder') : null, labels: [...new Set((labels ?? []).map((item) => label(item, 'labels[]')))],
+    read: read === true, quarantine: quarantine === true };
+  if (!rule.from && !rule.subject) throw httpError('a rule needs from or subject');
+  if (!rule.folder && !rule.labels.length && !rule.read && !rule.quarantine) throw httpError('a rule needs folder, labels, read or quarantine');
+  return rule;
+}
+
+// Every matching rule applies, oldest first: labels add up, the last folder wins, and nothing lifts a quarantine.
+export function settle(rules: Rule[], message: { from: string | null; subject: string; status: string; scan: ScanVerdict }) {
+  const from = (message.from ?? '').toLowerCase();
+  const subject = message.subject.toLowerCase();
+  const matching = rules.filter((rule) => (!rule.from || from.includes(rule.from)) && (!rule.subject || subject.includes(rule.subject)));
+  const held = message.scan === 'spam' || message.scan === 'infected' || matching.some((rule) => rule.quarantine);
+  return { status: held ? 'quarantined' : message.status, folder: matching.findLast((rule) => rule.folder)?.folder ?? 'inbox',
+    labels: [...new Set(matching.flatMap((rule) => rule.labels))].slice(0, 20), seen: matching.some((rule) => rule.read) };
 }

@@ -6,7 +6,7 @@ import type { ById, ForwardInput, InboundChanges, InboundFilters, Keyed, Mailbox
 import { openBodies, requireOwner, type Owner } from './context.js';
 import type { PostgresStore } from '../postgres-store.js';
 
-const COLUMNS = `id::text AS id,mailbox_id AS "mailboxId",envelope_from AS "from",from_address AS "headerFrom",subject,text_body AS text,html_body AS html,status,
+const COLUMNS = `id::text AS id,mailbox_id AS "mailboxId",envelope_from AS "from",from_address AS "headerFrom",subject,text_body AS text,html_body AS html,status,scan_status AS scan,
   message_id_header AS "messageId",in_reply_to AS "inReplyTo",references_json AS "references",auth_results AS "authResults",seen_at AS "seenAt",folder,labels,created_at AS "createdAt"`;
 
 function view(store: PostgresStore, owner: Owner, row: any) {

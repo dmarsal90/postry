@@ -38,15 +38,16 @@ export function connectionRepository(store: Postry): ConnectionRepository {
 const FULL = Symbol('mailbox full');
 
 // The mark and the message are written together, so a crash leaves neither.
-function importMessage(store: Postry, owner: ConnectionOwner, { mailboxId, sourceHash, raw, content, envelopeFrom }: ImportedMessage): 'imported' | 'duplicate' | 'full' {
+function importMessage(store: Postry, owner: ConnectionOwner, { mailboxId, sourceHash, raw, content, envelopeFrom, scan }: ImportedMessage): 'imported' | 'duplicate' | 'full' {
   try {
     return transaction(store, () => {
       if (!store.db.prepare('SELECT 1 FROM mailboxes WHERE tenant_id=? AND project_id=? AND id=?').get(...at(owner, mailboxId))) throw httpError('mailbox not found', 404);
       const { changes } = store.db.prepare('INSERT OR IGNORE INTO imported_messages(tenant_id,project_id,mailbox_id,source_hash,created_at) VALUES(?,?,?,?,?)').run(...at(owner, mailboxId, sourceHash, now()));
       if (!changes) return 'duplicate';
       const authResults = { source: 'imap' };
-      if (!insertInbound(store, owner, mailboxId, { raw, content, envelopeFrom, status: 'accepted', authResults })) throw FULL;
-      recordEvent(store, { ...owner, type: 'inbound.received', data: { mailboxId, status: 'accepted', authResults } });
+      const status = insertInbound(store, owner, mailboxId, { raw, content, envelopeFrom, status: 'accepted', authResults, scan });
+      if (!status) throw FULL;
+      recordEvent(store, { ...owner, type: 'inbound.received', data: { mailboxId, status, authResults } });
       return 'imported';
     });
   } catch (error) {
@@ -55,4 +56,4 @@ function importMessage(store: Postry, owner: ConnectionOwner, { mailboxId, sourc
   }
 }
 
-export const environment = (store: Postry) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending, smtp: store.smtpConnections });
+export const environment = (store: Postry) => ({ repository: connectionRepository(store), vault: store.vault, oauth: { clients: store.oauthClients, fetch: store.providerFetch }, sending: store.providerSending, smtp: store.smtpConnections, scanner: store.scanner });
