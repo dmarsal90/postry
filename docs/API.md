@@ -131,10 +131,22 @@ await mail.syncConnection({ apiKey, id: connection.id, limit: 50 }); // { import
 - Una conexión por cuenta: volver a añadirla sustituye la carpeta y el buzón. Una conexión IMAP no envía correo.
 ## Claves, permisos y límites
 
-- Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.
+- Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención, auditoría). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.
 - `rotateApiKey({ tenantId, projectId, keyId })` emite un secreto nuevo con los mismos permisos y revoca el anterior. Desde CLI: `postry key create|rotate|revoke --project ID`.
 - Límites por proyecto (opción `limits`, respuesta 429): `domains` 100, `mailboxes` 1000, `aliases` 5000, `drafts` 1000, `templates` 1000, `storedBytes` 1 GiB de MIME entrante (SMTP responde 452).
 - SMTP: `maxConnectionsPerIp` (25 en SQLite, 10 en PostgreSQL) responde 421.
+
+### Restricciones por clave
+
+`createApiKey` admite `allowedSenders` (direcciones o `@dominio`) y `allowedIps` (direcciones o rangos CIDR); la CLI, `--allowed-senders` y `--allowed-ips`. Una clave con `allowedSenders` recibe 403 al enviar, enviar un borrador, reintentar o repetir un mensaje de otro remitente; guardar borradores no envía y no se comprueba. `allowedIps` solo se aplica en la API HTTP: quien usa la librería no tiene dirección de origen. La rotación conserva las restricciones.
+
+La API HTTP responde 429 a una dirección tras 30 fallos de autenticación en un minuto (`listen({ maxAuthFailuresPerMinute })`, 0 lo desactiva). El contador es de cada proceso. Detrás de un proxy inverso todos los clientes comparten dirección: limita en el proxy.
+
+## Auditoría
+
+`listAuditEvents({ apiKey, limit, before, beforeId })` (permiso `manage`; `GET /api/v1/audit-events`) devuelve quién (`keyId`, `null` si lo hizo el operador desde la librería), qué (`action`, el nombre del método), sobre qué (`target`, un identificador o dirección) y el resultado: `ok`, `denied` (401 o 403) o `failed`. Se registran los envíos, los cambios de configuración y las lecturas de contenido (`getMessage`, `getAttachment`, `listMailboxMessages`); nunca cuerpos ni secretos.
+
+No se registran los intentos con claves inválidas, `reencrypt`, `backup` ni el resto de lecturas. `purge` no borra la auditoría y no hay retención automática. Si la escritura del registro falla, la acción se mantiene y se emite el aviso de proceso `POSTRY_AUDIT_WRITE_FAILED`: no es un registro inmutable ni a prueba de manipulación.
 
 ## Estados de entrega
 

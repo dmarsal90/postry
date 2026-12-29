@@ -1,6 +1,6 @@
 // PostgreSQL: what every operation needs: authentication, ownership, quotas and transactions.
 import { createHash, randomUUID } from 'node:crypto';
-import { forbidden, limitReached } from '../access.js';
+import { forbidden, limitReached, requireAllowedSender } from '../access.js';
 import { domainOfAddress } from '../domain-verification.js';
 import { httpError } from '../rules.js';
 import { encryptionContext } from '../vault.js';
@@ -13,14 +13,14 @@ export function assertInteger(name, value, min, max) {
 export async function authenticate(store, apiKey, scope) {
     if (typeof apiKey !== 'string' || apiKey.length < 20 || apiKey.length > 256)
         return null;
-    const result = await store.pool.query(`SELECT tenant_id AS "tenantId",project_id AS "projectId",scopes FROM postry_api_keys
+    const result = await store.pool.query(`SELECT id AS "keyId",tenant_id AS "tenantId",project_id AS "projectId",scopes,restrictions FROM postry_api_keys
     WHERE digest=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>clock_timestamp())`, [keyDigest(apiKey)]);
     const key = result.rows[0];
     if (!key)
         return null;
     if (scope && !key.scopes.split(',').includes(scope))
         throw forbidden(scope);
-    return { tenantId: key.tenantId, projectId: key.projectId };
+    return { tenantId: key.tenantId, projectId: key.projectId, keyId: key.keyId, restrictions: key.restrictions };
 }
 export function openBodies(store, row, table, id = row.id, tenantId = row.tenant_id ?? row.tenantId, projectId = row.project_id ?? row.projectId) {
     return { ...row,
@@ -70,6 +70,8 @@ export async function senderRoute(store, { tenantId, projectId }, from, client =
     return (await client.query("SELECT provider,account FROM postry_provider_connections WHERE tenant_id=$1 AND project_id=$2 AND account=$3 AND status='active' AND provider<>'imap' ORDER BY created_at,id LIMIT 1", [tenantId, projectId, from.toLowerCase()])).rows[0];
 }
 export async function requireVerifiedDomain(store, owner, value, resource, client = store.pool) {
+    if (resource === 'sender')
+        requireAllowedSender(owner.restrictions ?? {}, value);
     // Mail for a connected account leaves only through that account's server, which decides what it may send as; Postry never signs it.
     if (resource === 'sender' && await senderRoute(store, owner, value, client))
         return;

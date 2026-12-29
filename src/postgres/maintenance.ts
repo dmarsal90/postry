@@ -9,7 +9,7 @@ import { reencryptAttachments } from './attachments.js';
 import type { PostgresStore } from '../postgres-store.js';
 
 // Raised whenever migrate() changes the schema.
-const SCHEMA_VERSION = 11;
+const SCHEMA_VERSION = 12;
 
 export async function migrate(store: PostgresStore) {
   const lock = await store.pool.connect();

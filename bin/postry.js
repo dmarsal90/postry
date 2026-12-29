@@ -51,12 +51,13 @@ try {
   } else if (command === 'key') {
     const [action] = args;
     const scope = { tenantId: option('--tenant', 'local'), projectId: option('--project') };
-    const usage = 'Usage: postry key <create|rotate|revoke> --project ID [--tenant ID] [--key-id ID] [--name NAME] [--scopes read,send,manage] [--expires-at ISO]';
+    const usage = 'Usage: postry key <create|rotate|revoke> --project ID [--tenant ID] [--key-id ID] [--name NAME] [--scopes read,send,manage] [--expires-at ISO] [--allowed-senders a@b.c,@b.c] [--allowed-ips IP,CIDR]';
     if (!['create', 'rotate', 'revoke'].includes(action) || !scope.projectId || (action !== 'create' && !option('--key-id'))) throw new Error(usage);
     const mail = await createEngine();
     try {
       const result = action === 'create'
-        ? await mail.createApiKey({ ...scope, name: option('--name', 'cli'), scopes: option('--scopes')?.split(','), expiresAt: option('--expires-at') })
+        ? await mail.createApiKey({ ...scope, name: option('--name', 'cli'), scopes: option('--scopes')?.split(','), expiresAt: option('--expires-at'),
+            allowedSenders: option('--allowed-senders')?.split(','), allowedIps: option('--allowed-ips')?.split(',') })
         : action === 'rotate'
           ? await mail.rotateApiKey({ ...scope, keyId: option('--key-id') })
           : { revoked: await mail.revokeApiKey({ ...scope, keyId: option('--key-id') }) };

@@ -1,6 +1,6 @@
 // SQLite: tenants, projects and API keys.
 import { randomBytes, randomUUID } from 'node:crypto';
-import { normalizeScopes, normalizeInstant } from '../access.js';
+import { normalizeScopes, normalizeInstant, normalizeRestrictions } from '../access.js';
 import { httpError } from '../rules.js';
 import { now, digest, badRequest, assertOpen } from './context.js';
 export function createTenant(store, { id = randomUUID(), name }) {
@@ -22,28 +22,29 @@ export function createProject(store, { tenantId, id = randomUUID(), name }) {
     store.db.prepare('INSERT INTO projects(id,tenant_id,name,created_at) VALUES(?,?,?,?)').run(id, tenantId, name.trim(), now());
     return { id, tenantId, name: name.trim() };
 }
-export function createApiKey(store, { tenantId, projectId, name, expiresAt = null, scopes }) {
+export function createApiKey(store, { tenantId, projectId, name, expiresAt = null, scopes, allowedSenders, allowedIps }) {
     assertOpen(store);
     if (typeof name !== 'string' || !name.trim() || name.length > 100)
         throw badRequest('name is required and must be at most 100 characters');
     const expiry = normalizeInstant(expiresAt, 'expiresAt');
     const granted = normalizeScopes(scopes);
+    const restrictions = normalizeRestrictions({ allowedSenders, allowedIps });
     if (!store.db.prepare('SELECT 1 FROM projects WHERE tenant_id=? AND id=?').get(tenantId, projectId))
         throw httpError('project not found', 404);
     const secret = `ptry_${randomBytes(32).toString('base64url')}`;
     const id = randomUUID();
-    store.db.prepare('INSERT INTO api_keys(id,tenant_id,project_id,name,digest,created_at,expires_at,scopes) VALUES(?,?,?,?,?,?,?,?)')
-        .run(id, tenantId, projectId, name.trim(), digest(secret), now(), expiry, granted);
-    return { id, tenantId, projectId, name: name.trim(), expiresAt: expiry, scopes: granted.split(','), secret };
+    store.db.prepare('INSERT INTO api_keys(id,tenant_id,project_id,name,digest,created_at,expires_at,scopes,restrictions_json) VALUES(?,?,?,?,?,?,?,?,?)')
+        .run(id, tenantId, projectId, name.trim(), digest(secret), now(), expiry, granted, JSON.stringify(restrictions));
+    return { id, tenantId, projectId, name: name.trim(), expiresAt: expiry, scopes: granted.split(','), ...restrictions, secret };
 }
 // Issues a replacement with the same name, scopes and expiry, then revokes the old key.
 export function rotateApiKey(store, { tenantId, projectId, keyId }) {
     assertOpen(store);
-    const old = store.db.prepare('SELECT name,scopes,expires_at FROM api_keys WHERE id=? AND tenant_id=? AND project_id=? AND revoked_at IS NULL')
+    const old = store.db.prepare('SELECT name,scopes,expires_at,restrictions_json FROM api_keys WHERE id=? AND tenant_id=? AND project_id=? AND revoked_at IS NULL')
         .get(keyId, tenantId, projectId);
     if (!old)
         throw Object.assign(new Error('API key not found'), { statusCode: 404 });
-    const next = store.createApiKey({ tenantId, projectId, name: old.name, expiresAt: old.expires_at, scopes: old.scopes.split(',') });
+    const next = store.createApiKey({ tenantId, projectId, name: old.name, expiresAt: old.expires_at, scopes: old.scopes.split(','), ...JSON.parse(old.restrictions_json) });
     store.revokeApiKey({ tenantId, projectId, keyId });
     return next;
 }

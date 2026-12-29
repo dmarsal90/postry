@@ -2,18 +2,20 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { forbidden, limitReached } from '../access.js';
+import { forbidden, limitReached, requireAllowedSender } from '../access.js';
 import { domainOfAddress } from '../domain-verification.js';
 import { httpError, pageCursor } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import type { Route } from '../connections.js';
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, Scope, OAuthClients } from '../../types/common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, Scope, OAuthClients, KeyRestrictions } from '../../types/common.js';
 import type { Postry } from '../index.js';
 
 // The driver does not know the shape of a row; each query does.
 export type Sqlite = Omit<DatabaseSync, 'prepare'> & { prepare(sql: string): { get(...args: unknown[]): any; all(...args: unknown[]): any[]; run(...args: unknown[]): { changes: number | bigint } } };
 
-export interface KeyRow { tenant_id: string; project_id: string; scopes: string }
+export interface KeyRow { id: string; tenant_id: string; project_id: string; scopes: string; restrictions_json: string }
+
+export const restrictionsOf = (owner: KeyRow): KeyRestrictions => JSON.parse(owner.restrictions_json);
 
 export interface Settings {
   maxPendingJobs: number; smtpTransport: SmtpTransport | null; webhook: Webhook | null; allowPublicSmtp: boolean;
@@ -70,6 +72,7 @@ export function senderRoute(store: Postry, { tenant_id: tenantId, project_id: pr
 }
 
 export function requireVerifiedDomain(store: Postry, owner: KeyRow, address: string, resource: string): void {
+  if (resource === 'sender') requireAllowedSender(restrictionsOf(owner), address);
   // Mail for a connected account leaves only through that account's server, which decides what it may send as; Postry never signs it.
   if (resource === 'sender' && senderRoute(store, owner, address)) return;
   const domain = domainOfAddress(address);
@@ -81,7 +84,7 @@ export function requireVerifiedDomain(store: Postry, owner: KeyRow, address: str
 
 export function authenticate(store: Postry, secret: unknown, scope?: Scope): KeyRow | null {
   if (typeof secret !== 'string' || secret.length < 20 || secret.length > 256) return null;
-  const key = store.db.prepare('SELECT tenant_id,project_id,scopes FROM api_keys WHERE digest=? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>?)')
+  const key = store.db.prepare('SELECT id,tenant_id,project_id,scopes,restrictions_json FROM api_keys WHERE digest=? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>?)')
     .get(digest(secret), now());
   if (!key) return null;
   if (scope && !key.scopes.split(',').includes(scope)) throw forbidden(scope);

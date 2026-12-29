@@ -3,7 +3,8 @@ import { randomUUID } from 'node:crypto';
 import { recipientsOf, suppressedError, dueAt, envelopeOf, withEnvelope, httpError, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import type { ById, Paging, SendInput } from '../../types/common.js';
-import { now, json, page, assertOpen, requireVerifiedDomain, authenticate, requireOwner, openBodies, transaction, recordEvent, senderRoute } from './context.js';
+import { now, json, page, assertOpen, requireVerifiedDomain, authenticate, requireOwner, openBodies, transaction, recordEvent, senderRoute, restrictionsOf } from './context.js';
+import { requireAllowedSender } from '../access.js';
 import type { MessageContent } from '../rules.js';
 import type { KeyRow } from './context.js';
 import { storeAttachments } from './attachments.js';
@@ -92,8 +93,9 @@ export function replay(store: Postry, { apiKey, id }: ById) {
   const owner = requireOwner(store, apiKey, 'send');
   const scope = [owner.tenant_id, owner.project_id, String(id)];
   return transaction(store, () => {
-    const message = store.db.prepare('SELECT status FROM messages WHERE tenant_id=? AND project_id=? AND id=?').get(...scope);
+    const message = store.db.prepare('SELECT status,from_address AS "from" FROM messages WHERE tenant_id=? AND project_id=? AND id=?').get(...scope);
     if (!message) throw httpError('message not found', 404);
+    requireAllowedSender(restrictionsOf(owner), message.from);
     if (!['failed', 'bounced', 'partial_bounce'].includes(message.status)) throw httpError('only a failed or bounced message can be replayed', 409);
     const pending = store.db.prepare("SELECT count(*) AS count FROM jobs WHERE tenant_id=? AND project_id=? AND status IN ('queued','processing')").get(owner.tenant_id, owner.project_id).count;
     if (pending >= store.maxPendingJobs) throw httpError('local queue is full', 503);

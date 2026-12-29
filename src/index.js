@@ -4,14 +4,14 @@ import { resolveTxt } from 'node:dns/promises';
 import { join, resolve } from 'node:path';
 import { LocalBlobStore } from './attachments.js';
 import { DatabaseSync } from 'node:sqlite';
-import { normalizeLimits } from './access.js';
+import { normalizeLimits, ipAllowed } from './access.js';
 import { DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
 import { createApiServer, listenServer } from './http-api.js';
 import { migrateSqlite } from './sqlite-schema.js';
 import { createVault } from './vault.js';
 import { validateConfig } from './config.js';
 import { validateWebhook } from './webhook.js';
-import { fileSha256, assertOpen, authenticate } from './sqlite/context.js';
+import { fileSha256, assertOpen, authenticate, restrictionsOf } from './sqlite/context.js';
 import * as accountsOps from './sqlite/accounts.js';
 import * as domainsOps from './sqlite/domains.js';
 import * as mailboxesOps from './sqlite/mailboxes.js';
@@ -21,6 +21,8 @@ import * as suppressionsOps from './sqlite/suppressions.js';
 import * as templatesOps from './sqlite/templates.js';
 import * as attachmentsOps from './sqlite/attachments.js';
 import * as connectionOps from './connections.js';
+import { audit } from './audit.js';
+import * as auditOps from './sqlite/audit.js';
 import { environment } from './sqlite/connections.js';
 import { validateSmtpOptions } from './smtp-connection.js';
 import { validateOAuthClients } from './oauth.js';
@@ -135,6 +137,7 @@ export class Postry {
         this.closed = false;
         this.listeners = new Set();
         this.workers = new Set();
+        audit(this, auditOps.auditSink(this));
     }
     createTenant(...args) { return accountsOps.createTenant(this, ...args); }
     createProject(...args) { return accountsOps.createProject(this, ...args); }
@@ -187,16 +190,20 @@ export class Postry {
     resolveDelivery(...args) { return deliveryOps.resolveDelivery(this, ...args); }
     startWorker(...args) { return queueOps.startWorker(this, ...args); }
     queueStats(...args) { return queueOps.queueStats(this, ...args); }
+    listAuditEvents(...args) { return auditOps.listAuditEvents(this, ...args); }
     listEvents(...args) { return eventsOps.listEvents(this, ...args); }
     dispatchEvents(...args) { return eventsOps.dispatchEvents(this, ...args); }
     listMailboxMessages(...args) { return mailboxesOps.listMailboxMessages(this, ...args); }
     listThreads(...args) { return mailboxesOps.listThreads(this, ...args); }
     listMessages(...args) { return messagesOps.listMessages(this, ...args); }
-    listen({ host = '127.0.0.1', port = 0 } = {}) {
+    listen({ host = '127.0.0.1', port = 0, maxAuthFailuresPerMinute } = {}) {
         assertOpen(this);
         if (!['127.0.0.1', '::1', 'localhost'].includes(host))
             throw new Error('HTTP API can only bind to loopback in this release');
-        const server = createApiServer(this, { mode: 'local', authorize: (apiKey) => Boolean(authenticate(this, apiKey)) });
+        const server = createApiServer(this, { mode: 'local', maxAuthFailuresPerMinute, authorize: (apiKey, ip) => {
+                const key = authenticate(this, apiKey);
+                return Boolean(key) && ipAllowed(restrictionsOf(key), ip);
+            } });
         return listenServer(server, { host, port }, this.listeners);
     }
     listenSmtp(...args) { return inboundOps.listenSmtp(this, ...args); }

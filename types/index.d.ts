@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions } from './common.js';
 
 export type * from './common.js';
 
@@ -75,13 +75,14 @@ export declare class Postry {
   getAttachment(input: ById & { index: number }): Promise<AttachmentContent>;
   cancel(input: ById): { id: string; status: string };
   resolveDelivery(input: ResolveInput): { id: string; status: string };
+  listAuditEvents(input: Paging): AuditEvent[];
   listEvents(input: Paging): Array<{ id: string; type: string }>;
   queueStats(input: Keyed): Record<string, number>;
   purge(input: Keyed & { before: string }): { messages: number; inbound: number; events: number };
   reencrypt(): { rows: number };
   dispatchEvents(options?: DispatchOptions): Promise<number>;
   deliverNext(options?: ClaimOptions): Promise<unknown>;
-  listen(options?: ListenOptions): Promise<Listener>;
+  listen(options?: HttpListenOptions): Promise<Listener>;
   listenSmtp(options?: SmtpListenOptions): Promise<Listener>;
   startWorker(options?: WorkerOptions): Worker;
   close(): Promise<void>;

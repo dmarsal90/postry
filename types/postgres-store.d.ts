@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions } from './common.js';
 
 export type * from './common.js';
 
@@ -24,7 +24,7 @@ export interface PostgresStoreOptions {
 export declare class PostgresStore {
   constructor(options: PostgresStoreOptions);
   migrate(): Promise<boolean>;
-  listenApi(options?: ListenOptions): Promise<Listener>;
+  listenApi(options?: HttpListenOptions): Promise<Listener>;
   claimMessage(options?: ClaimOptions): Promise<any>;
   deliverClaimed(job: any): Promise<unknown>;
   completeMessage(input: ApiKeyOwner & { jobId: string; workerId: string; status?: string }): Promise<boolean>;
@@ -75,13 +75,14 @@ export declare class PostgresStore {
   getAttachment(input: ById & { index: number }): Promise<AttachmentContent>;
   cancel(input: ById): Promise<{ id: string; status: string }>;
   resolveDelivery(input: ResolveInput): Promise<{ id: string; status: string }>;
+  listAuditEvents(input: Paging): Promise<AuditEvent[]>;
   listEvents(input: Paging): Promise<Array<{ id: string; type: string }>>;
   queueStats(input: Keyed): Promise<Record<string, number>>;
   purge(input: Keyed & { before: string }): Promise<{ messages: number; inbound: number; events: number }>;
   reencrypt(): Promise<{ rows: number }>;
   dispatchEvents(options?: DispatchOptions): Promise<number>;
   deliverNext(options?: ClaimOptions): Promise<unknown>;
-  listen(options?: ListenOptions): Promise<Listener>;
+  listen(options?: HttpListenOptions): Promise<Listener>;
   listenSmtp(options?: SmtpListenOptions): Promise<Listener>;
   startWorker(options?: WorkerOptions): Worker;
   close(): Promise<void>;

@@ -60,6 +60,10 @@ export function migrateSqlite(db: DatabaseSync): void {
     CREATE TABLE IF NOT EXISTS imported_messages (tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT NOT NULL, source_hash TEXT NOT NULL,
       created_at TEXT NOT NULL, PRIMARY KEY (tenant_id, project_id, mailbox_id, source_hash),
       FOREIGN KEY (tenant_id, project_id, mailbox_id) REFERENCES mailboxes(tenant_id, project_id, id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS audit_events (id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, key_id TEXT, action TEXT NOT NULL,
+      target TEXT, outcome TEXT NOT NULL, created_at TEXT NOT NULL,
+      FOREIGN KEY (tenant_id, project_id) REFERENCES projects(tenant_id, id) ON DELETE CASCADE);
+    CREATE INDEX IF NOT EXISTS audit_scope_listing_idx ON audit_events(tenant_id, project_id, created_at DESC);
     CREATE TABLE IF NOT EXISTS suppressions (tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, address TEXT NOT NULL, reason TEXT NOT NULL,
       created_at TEXT NOT NULL, PRIMARY KEY (tenant_id, project_id, address),
       FOREIGN KEY (tenant_id, project_id) REFERENCES projects(tenant_id, id) ON DELETE CASCADE);
@@ -158,6 +162,12 @@ export function migrateSqlite(db: DatabaseSync): void {
       ALTER TABLE messages ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}';
       ALTER TABLE drafts ADD COLUMN extra_json TEXT NOT NULL DEFAULT '{}';
       INSERT INTO schema_migrations(version,applied_at) VALUES (13,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      COMMIT;`);
+  }
+  if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=14').get()) {
+    db.exec(`BEGIN IMMEDIATE;
+      ALTER TABLE api_keys ADD COLUMN restrictions_json TEXT NOT NULL DEFAULT '{}';
+      INSERT INTO schema_migrations(version,applied_at) VALUES (14,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
       COMMIT;`);
   }
 }

@@ -36,8 +36,10 @@ export interface DomainAuth {
 }
 
 export interface ApiKeyOwner { tenantId: string; projectId: string }
-export interface CreateApiKeyInput extends ApiKeyOwner { name: string; expiresAt?: string | null; scopes?: Scope[] }
-export interface ApiKey extends ApiKeyOwner { id: string; name: string; scopes: Scope[]; secret: string }
+// Narrows what a key can do; `allowedSenders` holds addresses or @domain, `allowedIps` addresses or CIDR ranges (HTTP API only).
+export interface KeyRestrictions { allowedSenders?: string[]; allowedIps?: string[] }
+export interface CreateApiKeyInput extends ApiKeyOwner, KeyRestrictions { name: string; expiresAt?: string | null; scopes?: Scope[] }
+export interface ApiKey extends ApiKeyOwner, KeyRestrictions { id: string; name: string; scopes: Scope[]; secret: string }
 export interface Keyed { apiKey?: string }
 export interface ById extends Keyed { id: string }
 export interface Paging extends Keyed { limit?: number; before?: string; beforeId?: string }
@@ -84,6 +86,8 @@ export interface Thread { id: string; subject: string; messages: InboundMessage[
 export interface Mailbox { id: string; tenantId: string; projectId: string; address: string }
 
 export interface ListenOptions { host?: string; port?: number }
+// After this many failed sign-ins from one address in a minute it gets 429; 0 turns the limit off.
+export interface HttpListenOptions extends ListenOptions { maxAuthFailuresPerMinute?: number }
 export interface SmtpListenOptions extends ListenOptions {
   key?: string | Buffer;
   cert?: string | Buffer;
@@ -149,13 +153,17 @@ export interface EventStore {
   listEvents(input: Paging): Awaitable<Array<{ id: string; type: string }>>;
   dispatchEvents(options?: DispatchOptions): Promise<number>;
 }
+export interface AuditEvent { id: string; keyId: string | null; action: string; target: string | null; outcome: 'ok' | 'denied' | 'failed'; createdAt: string | Date }
+export interface AuditStore {
+  listAuditEvents(input: Paging): Awaitable<AuditEvent[]>;
+}
 export interface MaintenanceStore {
   purge(input: Keyed & { before: string }): Awaitable<{ messages: number; inbound: number; events: number }>;
   reencrypt(): Awaitable<{ rows: number }>;
 }
 export interface StoreRuntime {
   deliverNext(options?: ClaimOptions): Promise<unknown>;
-  listen(options?: ListenOptions): Promise<Listener>;
+  listen(options?: HttpListenOptions): Promise<Listener>;
   listenSmtp(options?: SmtpListenOptions): Promise<Listener>;
   startWorker(options?: WorkerOptions): Worker;
   close(): Promise<void>;
@@ -195,4 +203,4 @@ export interface ConnectionStore {
   addImapConnection(input: ImapConnectionInput): Promise<Connection>;
   syncConnection(input: SyncInput): Promise<SyncResult>;
 }
-export interface MailStore extends ConnectionStore, AttachmentStore, SuppressionStore, AccountStore, DomainStore, MailboxStore, ContentStore, MessageStore, EventStore, MaintenanceStore, StoreRuntime {}
+export interface MailStore extends ConnectionStore, AttachmentStore, SuppressionStore, AccountStore, DomainStore, MailboxStore, ContentStore, MessageStore, EventStore, AuditStore, MaintenanceStore, StoreRuntime {}
