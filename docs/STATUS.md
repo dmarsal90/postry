@@ -36,6 +36,8 @@ Fase E, entrega 3 (reglas de recepción, catch-all opcional, `postmaster`/`abuse
 
 Fase E, entrega 4 (usuarios, roles `admin`/`member`, tokens limitados a sus buzones e inicio de sesión opcional; SQLite esquema 17, PostgreSQL 15). Gate: `npm run check` (0 errores, 148 avisos), `npm run pack:check`; Node 22 y 24 con PostgreSQL 17.12: producto 43/43 y el comando del CI 450/450; instalación limpia y tipos de consumidor en Node 22; mutaciones: 52 ejecutadas (una, adaptada a la nueva línea de autenticación y ejecutada aparte), 1 superviviente conocida. Sin API ni CLI para administrar usuarios, segundo factor ni recuperación de contraseña.
 
+Fase E, entrega 5 (submission autenticada con STARTTLS o TLS implícito; sin cambio de esquema). Incluye la corrección de una sesión que sobrevivía a un cambio de contraseña hecho durante el inicio de sesión. Gate: `npm run check` (0 errores, 152 avisos), `npm run pack:check`; Node 22 y 24 con PostgreSQL 17.12: producto 43/43 y el comando del CI 460/460; instalación limpia y tipos de consumidor en Node 22; mutaciones: 52 ejecutadas, 1 superviviente conocida. No probada con clientes de correo reales.
+
 Gate en este punto (Node 22 y 24 con PostgreSQL 17.12): producto 43/0, V1 34/3, V2 49/2, V3 163/0, V5 49/0, V6 14/0; `npm run check` correcto; instalación limpia del tarball correcta. Los 5 fallos son los históricos.
 
 Mutaciones tras convertir el transporte: 47 de V5 detectadas, 1 superviviente equivalente (`smtp-uncertain-to-next-mx`); las 4 que ya no encajan con el JavaScript generado se repiten en `audit/v6/evidence/mutate-generated.mjs`, todas detectadas.

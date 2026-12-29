@@ -6,10 +6,10 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 
 | Estado | Requisitos |
 |---|---|
-| IMPLEMENTED_VERIFIED | 56 |
+| IMPLEMENTED_VERIFIED | 57 |
 | IMPLEMENTED_NOT_VERIFIED | 5 |
 | PARTIAL | 36 |
-| NOT_IMPLEMENTED | 13 |
+| NOT_IMPLEMENTED | 12 |
 | Total | 110 |
 
 ## §3 Modos y distribución
@@ -81,7 +81,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | C21 | DLQ y replay auditado | PARTIAL | `replay` con evento; no registra quién lo pidió |
 | C22 | Cuotas por proyecto, tamaño, destinatarios y tasa | PARTIAL | sin cuota por cuenta/dominio ni concurrencia saliente |
 | C23 | Receptor sin relay, 250 tras persistir, límites | IMPLEMENTED_VERIFIED | suite y v3 audit |
-| C24 | Submission autenticado 587/465 | NOT_IMPLEMENTED | AUTH deshabilitado en el receptor |
+| C24 | Submission autenticado 587/465 | IMPLEMENTED_VERIFIED | `listenSubmission`: AUTH solo sobre TLS y remitente limitado (`submission.audit.mjs`) |
 | C25 | Gestión de postmaster/abuse | IMPLEMENTED_VERIFIED | se aceptan en dominios verificados con buzón (`inbound-rules.audit.mjs`) |
 | C26 | Bandeja: MIME original, hilos, paginación | IMPLEMENTED_VERIFIED | contract.audit |
 | C27 | Leído, folders/labels, búsqueda, respuesta/reenvío | IMPLEMENTED_VERIFIED | `listMailboxMessages` con filtros, `updateInboundMessage`, `replyToMessage`, `forwardMessage` (`mailbox-reading.audit.mjs`) |
