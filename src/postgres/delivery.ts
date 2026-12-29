@@ -6,12 +6,25 @@ import { recipientsOf, httpError } from '../rules.js';
 import type { ClaimOptions, ResolveInput } from '../../types/common.js';
 import type { DeliveryOutcome, StatusRow } from '../delivery.js';
 import type { DeliveryStatusReport } from '../dsn.js';
+import type { PolicyCache } from '../mta-sts.js';
 import type { ClaimedJob } from './context.js';
 import { timestamp, requireOwner, recordEvent } from './context.js';
 import { connectionDelivery } from '../connections.js';
 import { environment } from './connections.js';
 import { suppress, suppressedAmong } from './suppressions.js';
 import type { PostgresStore } from '../postgres-store.js';
+
+// Public DNS data, shared by every tenant.
+function policyCache(store: PostgresStore): PolicyCache {
+  return {
+    load: async (domain) => {
+      const { rows: [row] } = await store.pool.query('SELECT policy_id,mode,mx_json,max_age,fetched_at FROM postry_mta_sts_policies WHERE domain=$1', [domain]);
+      return row ? { id: row.policy_id, mode: row.mode, mx: JSON.parse(row.mx_json), maxAge: Number(row.max_age), fetchedAt: Number(row.fetched_at) } : null;
+    },
+    save: (domain, { id, mode, mx, maxAge, fetchedAt }) => store.pool.query(`INSERT INTO postry_mta_sts_policies(domain,policy_id,mode,mx_json,max_age,fetched_at) VALUES ($1,$2,$3,$4,$5,$6)
+      ON CONFLICT (domain) DO UPDATE SET policy_id=$2,mode=$3,mx_json=$4,max_age=$5,fetched_at=$6`, [domain, id, mode, JSON.stringify(mx), maxAge, fetchedAt]),
+  };
+}
 
 export async function deliverNext(store: PostgresStore, options: ClaimOptions = {}) {
   if (!store.smtpTransport && !store.providerSending) throw new Error('smtpTransport or providerSending must be configured to deliver PostgreSQL jobs');
@@ -91,7 +104,7 @@ export async function deliverClaimedWithLease(store: PostgresStore, job: Claimed
   for (const recipient of suppressed) { await setRecipient(recipient, 'bounced', null, 0); await event('delivery.suppressed', { recipient }); }
   const recipients = pending.rows.map((row) => row.recipient).filter((recipient) => !suppressed.has(recipient));
   const outcome = await attemptDelivery({
-    transport: store.smtpTransport, message: job.message,
+    transport: store.smtpTransport, message: job.message, policies: policyCache(store),
     ...(job.message.via ? await connectionDelivery(environment(store), { tenantId, projectId }, job.message.via) : {}),
     messageId, reference: messageReference(await dsnKey(store), messageId), recipients,
     markSending: async (list) => {

@@ -2,6 +2,7 @@
 
 ## Sin publicar (V6)
 
+- MTA-STS en la entrega directa, activado por defecto (`smtpTransport.mtaSts: false` lo apaga). **Cambio de comportamiento:** ante un dominio con `mode: enforce`, el correo queda en cola si ningún MX permitido ofrece TLS válido. SQLite pasa al esquema 19 y PostgreSQL al 17.
 - Autorización de cuentas Google y Microsoft con OAuth2 y PKCE: tokens cifrados, renovación y revocación, por proyecto. Todavía sin sincronización.
 - Envío opcional (`providerSending`) por Gmail API o Microsoft Graph para mensajes cuyo remitente es una cuenta conectada.
 - Reenvío automático de un buzón a una dirección confirmada, como mensaje nuevo desde el buzón. Corregido: los asuntos con dos puntos (`Re:`, `Fwd:`) salían con un espacio de más.

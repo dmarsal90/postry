@@ -57,3 +57,5 @@ Mutaciones tras convertir el transporte: 47 de V5 detectadas, 1 superviviente eq
 | `npm run pack:check` | PASS, 71 archivos |
 
 Resultados completos: [`audit/v5/TEST_RESULTS.md`](../audit/v5/TEST_RESULTS.md). Estados anteriores: `audit/v3/`, `audit/v4/` y el historial de git.
+
+Fase E, entrega 7 (MTA-STS en la entrega directa; RFC 8461; SQLite v19, PostgreSQL v17; sin DANE ni TLSRPT). Gate: `npm run check` (0 errores, 155 avisos), `npm run pack:check` (209 archivos); Node 22 y 24 con PostgreSQL 17.12: producto 42/43 (1 omitida, solo exigida en CI) y regresión 476/476. No se repitieron la instalación limpia ni las mutaciones. No probado contra dominios ni servidores reales.

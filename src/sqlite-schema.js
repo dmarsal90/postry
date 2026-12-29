@@ -223,6 +223,16 @@ export function migrateSqlite(db) {
       INSERT INTO schema_migrations(version,applied_at) VALUES (18,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
       COMMIT;`);
     }
+    addPolicyCache(db);
+}
+function addPolicyCache(db) {
+    if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=19').get()) {
+        db.exec(`BEGIN IMMEDIATE;
+      CREATE TABLE mta_sts_policies(domain TEXT PRIMARY KEY, policy_id TEXT NOT NULL, mode TEXT NOT NULL, mx_json TEXT NOT NULL,
+        max_age INTEGER NOT NULL, fetched_at INTEGER NOT NULL);
+      INSERT INTO schema_migrations(version,applied_at) VALUES (19,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      COMMIT;`);
+    }
 }
 function markStoredLookalikes(db) {
     db.exec('BEGIN IMMEDIATE');

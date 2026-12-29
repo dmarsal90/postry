@@ -127,6 +127,8 @@ export async function applyPostgresSchema(pool) {
     CREATE INDEX IF NOT EXISTS postry_forward_jobs_due ON postry_forward_jobs(state,available_at);
     CREATE INDEX IF NOT EXISTS postry_forward_jobs_rate ON postry_forward_jobs(forwarding_id,created_at);
     CREATE INDEX IF NOT EXISTS postry_inbound_scope_created ON postry_inbound_messages(tenant_id,project_id,mailbox_id,created_at DESC);
+    CREATE TABLE IF NOT EXISTS postry_mta_sts_policies (
+      domain TEXT PRIMARY KEY, policy_id TEXT NOT NULL, mode TEXT NOT NULL, mx_json TEXT NOT NULL, max_age INTEGER NOT NULL, fetched_at BIGINT NOT NULL);
     CREATE TABLE IF NOT EXISTS postry_events (
       id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id UUID,
       event_type TEXT NOT NULL, payload JSONB NOT NULL, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),

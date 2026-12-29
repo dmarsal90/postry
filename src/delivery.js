@@ -1,7 +1,17 @@
 // Delivery logic shared by the SQLite and PostgreSQL backends; each backend only persists the outcome.
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { enforcedMx, mxAllowed } from './mta-sts.js';
 import { createMimeMessage } from './mime.js';
 import { sendDirectSmtp, sendSmtp } from './smtp-transport.js';
+function mxPolicy(transport, cache) {
+    if (transport.mtaSts === false)
+        return undefined;
+    const options = { ...transport.mtaSts, timeoutMs: transport.timeoutMs, allowPrivate: transport.allowPrivateMx, ca: transport.ca };
+    return async (domain) => {
+        const patterns = await enforcedMx(domain, cache, options);
+        return patterns && ((exchange) => mxAllowed(patterns, exchange));
+    };
+}
 // Sent as Message-ID and ENVID; a delivery report is only believed if it returns it intact.
 export const messageReference = (secret, messageId) => `${messageId}.${createHmac('sha256', secret).update(messageId).digest('hex').slice(0, 32)}`;
 export function matchesReference(secret, report) {
@@ -83,7 +93,7 @@ async function deliverThroughProvider(provider, raw, { recipients, markSending, 
     return outcome;
 }
 // markSending runs just before the bytes leave; markAccepted as soon as a peer confirms.
-export async function attemptDelivery({ transport, provider, message, messageId, reference, recipients, markSending, markAccepted }) {
+export async function attemptDelivery({ transport, provider, message, messageId, reference, recipients, markSending, markAccepted, policies }) {
     const accepted = [];
     const rejected = [];
     const uncertain = [];
@@ -111,7 +121,7 @@ export async function attemptDelivery({ transport, provider, message, messageId,
             beforeData: async (list) => { await markSending(list); transmitting = list; } };
         try {
             const result = transport.direct
-                ? await sendDirectSmtp({ ...options, recipient: group[0] })
+                ? await sendDirectSmtp({ ...options, recipient: group[0], mxPolicy: mxPolicy(transport, policies) })
                 : await sendSmtp({ ...options, recipients: group });
             for (const recipient of result.accepted) {
                 await markAccepted(recipient);
