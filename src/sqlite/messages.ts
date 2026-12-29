@@ -1,4 +1,5 @@
 // SQLite: submitting and reading outbound mail.
+import { scopedKey } from '../access.js';
 import { randomUUID } from 'node:crypto';
 import { recipientsOf, suppressedError, dueAt, envelopeOf, withEnvelope, httpError, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
@@ -21,10 +22,10 @@ export function getMessage(store: Postry, { apiKey, id }: ById) {
 
 export function send(store: Postry, input: SendInput) {
   assertOpen(store);
-  const owner = authenticate(store, input?.apiKey, 'send');
+  const owner = authenticate(store, input?.apiKey, 'send', true);
   if (!owner) throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
   const message = validateMessage(input);
-  const idempotencyKey = validateIdempotencyKey(input.idempotencyKey);
+  const idempotencyKey = scopedKey(owner.member, validateIdempotencyKey(input.idempotencyKey));
   requireVerifiedDomain(store, owner, message.from, 'sender');
   const hash = payloadHash(message);
   const id = randomUUID();

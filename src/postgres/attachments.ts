@@ -1,4 +1,5 @@
 // PostgreSQL: rows describing attachments; their bytes are in the configured object store.
+import { granted } from '../access.js';
 import { randomUUID } from 'node:crypto';
 import type { PoolClient } from 'pg';
 import { sha256, type Attachment } from '../attachment-rules.js';
@@ -53,13 +54,13 @@ export async function loadAttachments(store: PostgresStore, client: Pick<PoolCli
 }
 
 async function attachmentsOf(store: PostgresStore, { apiKey, id }: ById): Promise<Attachment[]> {
-  const owner = await requireOwner(store, apiKey, 'read');
+  const owner = await requireOwner(store, apiKey, 'read', true);
   const params = [String(id), owner.tenantId, owner.projectId];
-  if ((await store.pool.query('SELECT 1 FROM postry_messages WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3', params)).rowCount) {
+  if (!owner.member && (await store.pool.query('SELECT 1 FROM postry_messages WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3', params)).rowCount) {
     return loadAttachments(store, store.pool, owner, String(id));
   }
-  const inbound = await store.pool.query('SELECT raw_mime,scan_status FROM postry_inbound_messages WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3', params);
-  if (!inbound.rowCount) throw httpError('message not found', 404);
+  const inbound = await store.pool.query('SELECT mailbox_id,raw_mime,scan_status FROM postry_inbound_messages WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3', params);
+  if (!inbound.rowCount || !granted(owner.member, inbound.rows[0].mailbox_id)) throw httpError('message not found', 404);
   if (inbound.rows[0].scan_status === 'infected') throw httpError('the files of an infected message are not served', 409);
   return inboundAttachments(store.vault.openBytes(inbound.rows[0].raw_mime, encryptionContext('inbound_messages', String(id), 'raw_mime', owner.tenantId, owner.projectId)));
 }

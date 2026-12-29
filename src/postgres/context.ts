@@ -1,4 +1,6 @@
 // PostgreSQL: what every operation needs: authentication, ownership, quotas and transactions.
+import { TOKEN_PREFIX } from '../user-rules.js';
+import { memberRefused, type MemberAccess } from '../access.js';
 import type { ScanVerdict } from '../mailbox-rules.js';
 import { createHash, randomUUID } from 'node:crypto';
 import type { Route } from '../connections.js';
@@ -11,7 +13,7 @@ import { encryptionContext } from '../vault.js';
 import type { Limits, Scope, KeyRestrictions } from '../../types/common.js';
 import type { PostgresStore } from '../postgres-store.js';
 
-export interface Owner { tenantId: string; projectId: string; keyId?: string; restrictions?: KeyRestrictions }
+export interface Owner { tenantId: string; projectId: string; keyId?: string; restrictions?: KeyRestrictions ; member?: MemberAccess}
 
 export interface EventInput extends Owner { messageId?: string | null; type: string; data: unknown }
 
@@ -30,8 +32,10 @@ export function assertInteger(name: string, value: number, min: number, max: num
   if (!Number.isInteger(value) || value < min || value > max) throw new RangeError(`${name} must be from ${min} to ${max}`);
 }
 
-export async function authenticate(store: PostgresStore, apiKey: unknown, scope?: Scope): Promise<Owner | null> {
+// `member` marks the few operations a mailbox member may use; everything else refuses them without having to ask.
+export async function authenticate(store: PostgresStore, apiKey: unknown, scope?: Scope, member = false): Promise<Owner | null> {
   if (typeof apiKey !== 'string' || apiKey.length < 20 || apiKey.length > 256) return null;
+  if (apiKey.startsWith(TOKEN_PREFIX)) return userOwner(store, apiKey, member);
   const result = await store.pool.query(`SELECT id AS "keyId",tenant_id AS "tenantId",project_id AS "projectId",scopes,restrictions FROM postry_api_keys
     WHERE digest=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>clock_timestamp())`, [keyDigest(apiKey)]);
   const key = result.rows[0];
@@ -40,14 +44,30 @@ export async function authenticate(store: PostgresStore, apiKey: unknown, scope?
   return { tenantId: key.tenantId, projectId: key.projectId, keyId: key.keyId, restrictions: key.restrictions };
 }
 
+// The role and the mailboxes are read on every call, so taking access away is immediate.
+async function userOwner(store: PostgresStore, token: string, member: boolean): Promise<Owner | null> {
+  const { rows: [row] } = await store.pool.query(`SELECT t.user_id AS "userId",t.tenant_id AS "tenantId",t.project_id AS "projectId",m.role FROM postry_user_tokens t
+    JOIN postry_memberships m ON m.user_id=t.user_id AND m.project_id=t.project_id WHERE t.digest=$1 AND t.revoked_at IS NULL AND t.expires_at>clock_timestamp()`, [keyDigest(token)]);
+  if (!row) return null;
+  const owner: Owner = { tenantId: row.tenantId, projectId: row.projectId, keyId: `user:${row.userId}`, restrictions: {} };
+  if (row.role === 'admin') return owner;
+  if (!member) throw memberRefused();
+  const scope = [row.userId, row.projectId];
+  const grants = await store.pool.query('SELECT mailbox_id FROM postry_mailbox_grants WHERE user_id=$1 AND project_id=$2', scope);
+  const addresses = await store.pool.query(`SELECT m.address FROM postry_mailbox_grants g JOIN postry_mailboxes m ON m.id=g.mailbox_id WHERE g.user_id=$1 AND g.project_id=$2
+    UNION SELECT a.address FROM postry_mailbox_grants g JOIN postry_mailbox_aliases a ON a.mailbox_id=g.mailbox_id WHERE g.user_id=$1 AND g.project_id=$2`, scope);
+  return { ...owner, restrictions: { allowedSenders: addresses.rows.map((item) => item.address.toLowerCase()) },
+    member: { userId: row.userId, mailboxIds: grants.rows.map((grant) => grant.mailbox_id) } };
+}
+
 export function openBodies(store: PostgresStore, row: any, table: string, id: string = row.id, tenantId: string = row.tenant_id ?? row.tenantId, projectId: string = row.project_id ?? row.projectId): any {
   return { ...row,
     text: store.vault.open(row.text, encryptionContext(table, id, 'text_body', tenantId, projectId)),
     html: store.vault.open(row.html, encryptionContext(table, id, 'html_body', tenantId, projectId)) };
 }
 
-export async function requireOwner(store: PostgresStore, apiKey: string | undefined, scope: Scope): Promise<Owner> {
-  const owner = await authenticate(store, apiKey, scope);
+export async function requireOwner(store: PostgresStore, apiKey: string | undefined, scope: Scope, member = false): Promise<Owner> {
+  const owner = await authenticate(store, apiKey, scope, member);
   if (!owner) throw httpError('unauthorized', 401);
   return owner;
 }

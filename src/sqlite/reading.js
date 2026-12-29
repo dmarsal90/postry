@@ -1,4 +1,5 @@
 // SQLite: reading and organizing received mail.
+import { granted } from '../access.js';
 import { httpError, validateLimit } from '../rules.js';
 import { composeForward, composeReply, validateChanges, validateFilters } from '../mailbox-rules.js';
 import { encryptionContext } from '../vault.js';
@@ -6,11 +7,11 @@ import { now, openBodies, page, requireOwner } from './context.js';
 const COLUMNS = `id,mailbox_id AS mailboxId,envelope_from AS "from",from_address AS headerFrom,subject,text_body AS text,html_body AS html,status,scan_status AS scan,message_id_header AS messageId,
   in_reply_to AS inReplyTo,references_json AS referencesJson,auth_results_json AS authResultsJson,seen_at AS seenAt,folder,labels_json AS labelsJson,created_at AS createdAt`;
 function view(store, owner, row) {
-    const { referencesJson, authResultsJson, labelsJson, seenAt, ...rest } = openBodies(store, row, 'inbound_messages', row.id, owner.tenant_id, owner.project_id);
+    const { referencesJson, authResultsJson, labelsJson, seenAt, mailbox_id: _box, ...rest } = openBodies(store, row, 'inbound_messages', row.id, owner.tenant_id, owner.project_id);
     return { ...rest, references: JSON.parse(referencesJson), authResults: JSON.parse(authResultsJson), labels: JSON.parse(labelsJson), read: seenAt !== null };
 }
 function requireMailbox(store, owner, mailboxId) {
-    if (!store.db.prepare('SELECT 1 FROM mailboxes WHERE id=? AND tenant_id=? AND project_id=?').get(mailboxId, owner.tenant_id, owner.project_id))
+    if (!granted(owner.member, mailboxId) || !store.db.prepare('SELECT 1 FROM mailboxes WHERE id=? AND tenant_id=? AND project_id=?').get(mailboxId, owner.tenant_id, owner.project_id))
         throw httpError('mailbox not found', 404);
 }
 const CONDITIONS = {
@@ -19,7 +20,7 @@ const CONDITIONS = {
 };
 export function listMailboxMessages(store, { apiKey, mailboxId, limit = 50, before, beforeId, ...wanted } = {}) {
     const cursor = page(before, beforeId, 'created_at');
-    const owner = requireOwner(store, apiKey, 'read');
+    const owner = requireOwner(store, apiKey, 'read', true);
     validateLimit(limit);
     requireMailbox(store, owner, mailboxId);
     const filters = Object.entries(validateFilters(wanted));
@@ -29,11 +30,12 @@ export function listMailboxMessages(store, { apiKey, mailboxId, limit = 50, befo
         .all(mailboxId, owner.tenant_id, owner.project_id, ...values, ...cursor.args, limit).map((row) => view(store, owner, row));
 }
 function find(store, apiKey, id, scope, columns) {
-    const owner = requireOwner(store, apiKey, scope);
-    const row = store.db.prepare(`SELECT ${columns} FROM inbound_messages WHERE id=? AND tenant_id=? AND project_id=?`).get(String(id), owner.tenant_id, owner.project_id);
-    if (!row)
+    const owner = requireOwner(store, apiKey, scope, true);
+    const row = store.db.prepare(`SELECT mailbox_id AS box,${columns} FROM inbound_messages WHERE id=? AND tenant_id=? AND project_id=?`).get(String(id), owner.tenant_id, owner.project_id);
+    if (!row || !granted(owner.member, row.box))
         throw httpError('message not found', 404);
-    return { owner, row };
+    const { box, ...found } = row;
+    return { owner, row: { ...found, mailbox_id: found.mailbox_id ?? box } };
 }
 export function getInboundMessage(store, { apiKey, id }) {
     const { owner, row } = find(store, apiKey, id, 'read', COLUMNS);
@@ -55,7 +57,7 @@ export function updateInboundMessage(store, { apiKey, id, ...wanted }) {
     return getInboundMessage(store, { apiKey, id });
 }
 export function listFolders(store, { apiKey, mailboxId } = {}) {
-    const owner = requireOwner(store, apiKey, 'read');
+    const owner = requireOwner(store, apiKey, 'read', true);
     requireMailbox(store, owner, mailboxId);
     return store.db.prepare(`SELECT folder,count(*) AS total,sum(seen_at IS NULL) AS unread FROM inbound_messages
     WHERE mailbox_id=? AND tenant_id=? AND project_id=? GROUP BY folder ORDER BY folder`).all(mailboxId, owner.tenant_id, owner.project_id).map((row) => ({ ...row }));

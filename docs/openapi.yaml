@@ -484,6 +484,27 @@ paths:
       responses:
         '200': { description: Correcto }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/sessions:
+    post:
+      summary: Inicia sesión con correo y contraseña; no requiere clave
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [projectId, email, password]
+              properties: { projectId: { type: string }, email: { type: string }, password: { type: string } }
+      responses:
+        '201': { description: Token de usuario, caducidad y rol }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '429': { description: Demasiados intentos }
+    delete:
+      summary: Revoca el token de usuario con el que se llama
+      responses:
+        '200': { description: Correcto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/audit-events:
     get:
       summary: Auditoría del proyecto; requiere el permiso manage

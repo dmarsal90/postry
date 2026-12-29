@@ -6,6 +6,10 @@ export const REVALIDATE_AFTER_MS = 24 * 60 * 60 * 1000;
 export const REVALIDATE_MISSES = 3;
 const fail = (message, statusCode) => Object.assign(new Error(message), { statusCode });
 export const forbidden = (scope) => fail(`API key lacks the ${scope} scope`, 403);
+export const memberRefused = () => fail('this operation needs an administrator', 403);
+// A mailbox the member was not given looks like one that does not exist.
+export const granted = (member, mailboxId) => !member || member.mailboxIds.includes(String(mailboxId));
+export const scopedKey = (member, key) => (member && key ? `user:${member.userId}:${key}` : key);
 export const limitReached = (resource) => fail(`${resource} limit reached for this project`, 429);
 export function normalizeLimits(limits = {}) {
     const merged = { ...DEFAULT_LIMITS, ...limits };
@@ -81,6 +85,7 @@ export function failureLimiter(max) {
     };
     return {
         blocked: (ip) => max > 0 && (current(ip)?.count ?? 0) >= max,
+        clear: (ip) => { seen.delete(ip); },
         record(ip) {
             const entry = current(ip);
             if (entry)

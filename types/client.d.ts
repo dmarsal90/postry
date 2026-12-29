@@ -16,6 +16,8 @@ export declare class PostryClient {
   sendDraft(id: string, options?: { idempotencyKey?: string }): Promise<any>;
   saveTemplate(template: Record<string, unknown>): Promise<any>;
   renderTemplate(name: string, variables?: Record<string, unknown>): Promise<any>;
+  static signIn(options: { baseUrl?: string; fetchImpl?: typeof fetch; timeoutMs?: number }, credentials: { projectId: string; email: string; password: string }): Promise<any>;
+  signOut(): Promise<any>;
   listRules(): Promise<any>;
   createRule(input: RuleInput & { mailboxId?: string }): Promise<any>;
   deleteRule(id: string): Promise<any>;

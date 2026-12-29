@@ -101,6 +101,20 @@ export async function applyPostgresSchema(pool) {
     CREATE TABLE IF NOT EXISTS postry_domain_routing (
       tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, domain TEXT NOT NULL, catch_all_mailbox_id TEXT, postmaster_mailbox_id TEXT,
       PRIMARY KEY(tenant_id,project_id,domain), FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_users (
+      id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES postry_tenants(id) ON DELETE CASCADE, email TEXT NOT NULL, name TEXT NOT NULL,
+      password_hash TEXT, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), UNIQUE(tenant_id,email));
+    CREATE TABLE IF NOT EXISTS postry_memberships (
+      user_id TEXT NOT NULL REFERENCES postry_users(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
+      role TEXT NOT NULL CHECK(role IN ('admin','member')), PRIMARY KEY(user_id,project_id),
+      FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_mailbox_grants (
+      user_id TEXT NOT NULL, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT NOT NULL, PRIMARY KEY(user_id,mailbox_id),
+      FOREIGN KEY(user_id,project_id) REFERENCES postry_memberships(user_id,project_id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_user_tokens (
+      id TEXT PRIMARY KEY, user_id TEXT NOT NULL, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, digest TEXT NOT NULL UNIQUE,
+      expires_at TIMESTAMPTZ NOT NULL, revoked_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      FOREIGN KEY(user_id,project_id) REFERENCES postry_memberships(user_id,project_id) ON DELETE CASCADE);
     CREATE INDEX IF NOT EXISTS postry_inbound_scope_created ON postry_inbound_messages(tenant_id,project_id,mailbox_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS postry_events (
       id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id UUID,

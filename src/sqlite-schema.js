@@ -195,6 +195,21 @@ export function migrateSqlite(db) {
       INSERT INTO schema_migrations(version,applied_at) VALUES (16,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
       COMMIT;`);
     }
+    if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=17').get()) {
+        db.exec(`BEGIN IMMEDIATE;
+      CREATE TABLE users(id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL REFERENCES tenants(id) ON DELETE CASCADE, email TEXT NOT NULL, name TEXT NOT NULL,
+        password_hash TEXT, created_at TEXT NOT NULL, UNIQUE(tenant_id,email));
+      CREATE TABLE memberships(user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
+        role TEXT NOT NULL CHECK(role IN ('admin','member')), PRIMARY KEY(user_id,project_id),
+        FOREIGN KEY(tenant_id,project_id) REFERENCES projects(tenant_id,id) ON DELETE CASCADE);
+      CREATE TABLE mailbox_grants(user_id TEXT NOT NULL, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT NOT NULL,
+        PRIMARY KEY(user_id,mailbox_id), FOREIGN KEY(user_id,project_id) REFERENCES memberships(user_id,project_id) ON DELETE CASCADE);
+      CREATE TABLE user_tokens(id TEXT PRIMARY KEY, user_id TEXT NOT NULL, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, digest BLOB NOT NULL UNIQUE,
+        expires_at TEXT NOT NULL, revoked_at TEXT, created_at TEXT NOT NULL,
+        FOREIGN KEY(user_id,project_id) REFERENCES memberships(user_id,project_id) ON DELETE CASCADE);
+      INSERT INTO schema_migrations(version,applied_at) VALUES (17,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      COMMIT;`);
+    }
 }
 function markStoredLookalikes(db) {
     db.exec('BEGIN IMMEDIATE');

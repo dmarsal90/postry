@@ -20,6 +20,7 @@ import * as suppressionsOps from './postgres/suppressions.js';
 import * as templatesOps from './postgres/templates.js';
 import * as attachmentsOps from './postgres/attachments.js';
 import * as connectionOps from './connections.js';
+import * as userOps from './postgres/users.js';
 import * as routingOps from './postgres/routing.js';
 import * as readingOps from './postgres/reading.js';
 import { audit } from './audit.js';
@@ -121,6 +122,16 @@ export class PostgresStore {
     storeInbound(...args) { return inboundOps.storeInbound(this, ...args); }
     listenSmtp(...args) { return inboundOps.listenSmtp(this, ...args); }
     startWorker(...args) { return queueOps.startWorker(this, ...args); }
+    createUser(...args) { return userOps.createUser(this, ...args); }
+    listUsers(...args) { return userOps.listUsers(this, ...args); }
+    deleteUser(...args) { return userOps.deleteUser(this, ...args); }
+    setPassword(...args) { return userOps.setPassword(this, ...args); }
+    setMembership(...args) { return userOps.setMembership(this, ...args); }
+    setMailboxAccess(...args) { return userOps.setMailboxAccess(this, ...args); }
+    createUserToken(...args) { return userOps.createUserToken(this, ...args); }
+    revokeUserTokens(...args) { return userOps.revokeUserTokens(this, ...args); }
+    signIn(...args) { return userOps.signIn(this, ...args); }
+    signOut(...args) { return userOps.signOut(this, ...args); }
     createRule(...args) { return routingOps.createRule(this, ...args); }
     listRules(...args) { return routingOps.listRules(this, ...args); }
     deleteRule(...args) { return routingOps.deleteRule(this, ...args); }
@@ -166,7 +177,7 @@ export class PostgresStore {
         if (!['127.0.0.1', '::1', 'localhost'].includes(host))
             throw new Error('PostgreSQL API can only bind to loopback in this release');
         const server = createApiServer(this, { mode: 'postgres', maxAuthFailuresPerMinute, authorize: async (apiKey, ip) => {
-                const key = await authenticate(this, apiKey);
+                const key = await authenticate(this, apiKey, undefined, true);
                 return Boolean(key) && ipAllowed(key.restrictions ?? {}, ip);
             } });
         return listenServer(server, { host, port }, this.listeners);

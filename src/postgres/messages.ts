@@ -1,4 +1,5 @@
 // PostgreSQL: submitting and reading outbound mail.
+import { scopedKey } from '../access.js';
 import { randomUUID } from 'node:crypto';
 import { recipientsOf, suppressedError, dueAt, envelopeOf, withEnvelope, httpError, pageCursor, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
@@ -13,8 +14,8 @@ import { suppressedAmong } from './suppressions.js';
 import type { PostgresStore } from '../postgres-store.js';
 
 export async function send(store: PostgresStore, input: SendInput) {
-  const owner = await requireOwner(store, input?.apiKey, 'send');
-  const message = { ...validateMessage(input), idempotencyKey: validateIdempotencyKey(input.idempotencyKey) };
+  const owner = await requireOwner(store, input?.apiKey, 'send', true);
+  const message = { ...validateMessage(input), idempotencyKey: scopedKey(owner.member, validateIdempotencyKey(input.idempotencyKey)) };
   await requireVerifiedDomain(store, owner, message.from, 'sender');
   const hash = payloadHash(message);
   const client = await store.pool.connect();

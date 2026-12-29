@@ -44,6 +44,8 @@ const ROUTES: Route[] = [
   ['POST', /^mailboxes$/, async (s, c) => s.createMailbox({ apiKey: c.apiKey, address: (await c.body()).address }), 201, 8192],
   ['GET', /^mailboxes\/([^/]+)\/messages$/, (s, c) => listOf(s.listMailboxMessages({ apiKey: c.apiKey, mailboxId: c.params[0]!, ...paging(c), ...filters(c) }))],
   ['GET', /^mailboxes\/([^/]+)\/folders$/, (s, c) => listOf(s.listFolders({ apiKey: c.apiKey, mailboxId: c.params[0]! }))],
+  ['POST', /^sessions$/, async (s, c) => { const { projectId, email, password } = await c.body(); return s.signIn({ projectId, email, password }); }, 201, 4096],
+  ['DELETE', /^sessions$/, (s, c) => s.signOut({ apiKey: c.apiKey })],
   ['GET', /^rules$/, async (s, c) => ({ data: await s.listRules({ apiKey: c.apiKey }) })],
   ['POST', /^rules$/, async (s, c) => { const { mailboxId, from, subject, folder, labels, read, quarantine } = await c.body(); return s.createRule({ apiKey: c.apiKey, mailboxId, from, subject, folder, labels, read, quarantine }); }, 201, 8192],
   ['DELETE', /^rules\/([^/]+)$/, (s, c) => s.deleteRule({ apiKey: c.apiKey, id: c.params[0]! })],
@@ -139,7 +141,8 @@ async function respond(store: MailStore, { mode, authorize }: ApiOptions, failur
   if (failures.blocked(ip)) return failure(httpError('too many failed sign-ins from this address', 429), requestId);
   const route = matchRoute(request.method, url.pathname);
   // Writes are authenticated before any body is read, and every route also checks where the key may be used from.
-  if ((route || request.method !== 'GET') && url.pathname.startsWith('/api/v1/') && !await authorize(apiKey, ip)) return failure(httpError('unauthorized', 401), requestId);
+  const signingIn = request.method === 'POST' && url.pathname === '/api/v1/sessions';
+  if (!signingIn && (route || request.method !== 'GET') && url.pathname.startsWith('/api/v1/') && !await authorize(apiKey, ip)) return failure(httpError('unauthorized', 401), requestId);
   if (!route) return [404, { error: { code: 'not_found', message: 'route not found' }, requestId }];
   const result = await route.run(store, {
     apiKey, query: url.searchParams, params: route.raw.map(decodeURIComponent),

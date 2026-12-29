@@ -59,12 +59,13 @@ export function createMailbox(store, { tenantId, projectId, address, apiKey }) {
 export function listMailboxes(store, { apiKey, limit = 50, before, beforeId } = {}) {
     assertOpen(store);
     const cursor = page(before, beforeId, 'created_at');
-    const owner = authenticate(store, apiKey, 'read');
+    const owner = authenticate(store, apiKey, 'read', true);
     if (!owner)
         throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
     validateLimit(limit);
-    return store.db.prepare(`SELECT id,tenant_id AS tenantId,project_id AS projectId,address,created_at AS createdAt FROM mailboxes WHERE tenant_id=? AND project_id=? ${cursor.sql} ${cursor.order} LIMIT ?`)
-        .all(owner.tenant_id, owner.project_id, ...cursor.args, limit);
+    const mine = owner.member ? 'AND id IN (SELECT value FROM json_each(?))' : '';
+    return store.db.prepare(`SELECT id,tenant_id AS tenantId,project_id AS projectId,address,created_at AS createdAt FROM mailboxes WHERE tenant_id=? AND project_id=? ${mine} ${cursor.sql} ${cursor.order} LIMIT ?`)
+        .all(owner.tenant_id, owner.project_id, ...(owner.member ? [JSON.stringify(owner.member.mailboxIds)] : []), ...cursor.args, limit);
 }
 export function createAlias(store, { apiKey, mailboxId, address }) {
     assertOpen(store);

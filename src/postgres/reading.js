@@ -1,4 +1,5 @@
 // PostgreSQL: reading and organizing received mail.
+import { granted } from '../access.js';
 import { httpError, pageCursor, validateLimit } from '../rules.js';
 import { composeForward, composeReply, validateChanges, validateFilters } from '../mailbox-rules.js';
 import { encryptionContext } from '../vault.js';
@@ -6,12 +7,12 @@ import { openBodies, requireOwner } from './context.js';
 const COLUMNS = `id::text AS id,mailbox_id AS "mailboxId",envelope_from AS "from",from_address AS "headerFrom",subject,text_body AS text,html_body AS html,status,scan_status AS scan,
   message_id_header AS "messageId",in_reply_to AS "inReplyTo",references_json AS "references",auth_results AS "authResults",seen_at AS "seenAt",folder,labels,created_at AS "createdAt"`;
 function view(store, owner, row) {
-    const { seenAt, ...rest } = openBodies(store, row, 'inbound_messages', row.id, owner.tenantId, owner.projectId);
+    const { seenAt, mailbox_id: _box, ...rest } = openBodies(store, row, 'inbound_messages', row.id, owner.tenantId, owner.projectId);
     return { ...rest, read: seenAt !== null };
 }
 async function requireMailbox(store, owner, mailboxId) {
     const found = await store.pool.query('SELECT 1 FROM postry_mailboxes WHERE id=$1 AND tenant_id=$2 AND project_id=$3', [mailboxId, owner.tenantId, owner.projectId]);
-    if (!found.rowCount)
+    if (!found.rowCount || !granted(owner.member, mailboxId))
         throw httpError('mailbox not found', 404);
 }
 const CONDITIONS = {
@@ -20,7 +21,7 @@ const CONDITIONS = {
     since: (at) => `created_at>=${at}`, until: (at) => `created_at<${at}`,
 };
 export async function listMailboxMessages(store, { apiKey, mailboxId, limit = 50, before, beforeId, ...wanted } = {}) {
-    const owner = await requireOwner(store, apiKey, 'read');
+    const owner = await requireOwner(store, apiKey, 'read', true);
     validateLimit(limit);
     const { time, id } = pageCursor(before, beforeId);
     await requireMailbox(store, owner, mailboxId);
@@ -31,11 +32,12 @@ export async function listMailboxMessages(store, { apiKey, mailboxId, limit = 50
     return rows.map((row) => view(store, owner, row));
 }
 async function find(store, apiKey, id, scope, columns) {
-    const owner = await requireOwner(store, apiKey, scope);
-    const { rows: [row] } = await store.pool.query(`SELECT ${columns} FROM postry_inbound_messages WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3`, [String(id), owner.tenantId, owner.projectId]);
-    if (!row)
+    const owner = await requireOwner(store, apiKey, scope, true);
+    const { rows: [row] } = await store.pool.query(`SELECT mailbox_id AS box,${columns} FROM postry_inbound_messages WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3`, [String(id), owner.tenantId, owner.projectId]);
+    if (!row || !granted(owner.member, row.box))
         throw httpError('message not found', 404);
-    return { owner, row };
+    const { box, ...found } = row;
+    return { owner, row: { ...found, mailbox_id: found.mailbox_id ?? box } };
 }
 export async function getInboundMessage(store, { apiKey, id }) {
     const { owner, row } = await find(store, apiKey, id, 'read', COLUMNS);
@@ -52,7 +54,7 @@ export async function updateInboundMessage(store, { apiKey, id, ...wanted }) {
     return getInboundMessage(store, { apiKey, id });
 }
 export async function listFolders(store, { apiKey, mailboxId } = {}) {
-    const owner = await requireOwner(store, apiKey, 'read');
+    const owner = await requireOwner(store, apiKey, 'read', true);
     await requireMailbox(store, owner, mailboxId);
     const { rows } = await store.pool.query(`SELECT folder,count(*)::integer AS total,count(*) FILTER (WHERE seen_at IS NULL)::integer AS unread FROM postry_inbound_messages
     WHERE mailbox_id=$1 AND tenant_id=$2 AND project_id=$3 GROUP BY folder ORDER BY folder`, [mailboxId, owner.tenantId, owner.projectId]);

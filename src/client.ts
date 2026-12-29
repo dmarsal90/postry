@@ -85,6 +85,15 @@ export class PostryClient {
     return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?${page(limit, before, beforeId)}${wanted}`);
   }
 
+  // Trades an email and password for a user token; build the client for that user with the token.
+  static signIn(options: Omit<ClientOptions, 'apiKey'>, credentials: { projectId: string; email: string; password: string }) {
+    return new PostryClient({ ...options, apiKey: 'none' }).#request('/api/v1/sessions', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(credentials) });
+  }
+
+  signOut() {
+    return this.#request('/api/v1/sessions', { method: 'DELETE' });
+  }
+
   listRules() {
     return this.#request('/api/v1/rules');
   }
