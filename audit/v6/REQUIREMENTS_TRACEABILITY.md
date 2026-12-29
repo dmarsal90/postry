@@ -110,7 +110,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | I03 | /domains, /mailboxes, /aliases, /messages, /drafts, /threads, /templates, /events, /health | IMPLEMENTED_VERIFIED | v3 gaps.audit |
 | I04 | /messages/:id, /messages/:id/events, /providers, /webhooks, /deliveries, /keys, /audit, /ready, /metrics | PARTIAL | rutas de mensajes, proveedores, entregas, claves, auditoría, ready y metrics (`operations.audit.mjs`); falta `/webhooks` |
 | I05 | Webhooks HMAC con timestamp, event ID, anti-replay, reintentos | IMPLEMENTED_VERIFIED | webhook.js; v3 audit |
-| I06 | Webhooks HTTPS externos, rotación de secreto, DLQ, bloqueo SSRF, varios destinos | PARTIAL | un destino loopback por proceso |
+| I06 | Webhooks HTTPS externos, rotación de secreto, DLQ, bloqueo SSRF, varios destinos | IMPLEMENTED_VERIFIED | `src/webhook.ts`, `audit/v6/tests/webhooks.audit.mjs`; probado solo contra receptores locales |
 | I07 | Ejemplo Node embebido / SDK | IMPLEMENTED_VERIFIED | clean-install |
 | I08 | Ejemplos Express/Hono, curl, Laravel/Symfony, Spring Boot | NOT_IMPLEMENTED | - |
 | I09 | Configuraciones de ejemplo local, native, connected, enterprise; tutorial sin contenedores | PARTIAL | README |

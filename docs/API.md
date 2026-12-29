@@ -236,6 +236,12 @@ El worker revalida cada dominio una vez al día; tras 3 comprobaciones seguidas 
 
 Cada petición lleva `x-postry-timestamp` (segundos Unix) y `x-postry-signature: sha256=HMAC(secreto, "<timestamp>.<cuerpo>")`. El receptor usa `verifyWebhookSignature({ secret, timestamp, body, signature })` de `postry/webhook` (rechaza firmas de más de 5 minutos) y deduplica por `x-postry-event-id`. Ambos backends aceptan la opción `webhook` (solo HTTP loopback, un destino).
 
+Además, cada proyecto registra hasta 10 destinos HTTPS. `POST /api/v1/webhooks` con `{ "url" }` devuelve el secreto una sola vez; `GET /api/v1/webhooks` los lista sin secretos; `POST /webhooks/{id}/rotate` da un secreto nuevo (durante 24 h la cabecera lleva las firmas del nuevo y del anterior, separadas por comas); `DELETE /webhooks/{id}` elimina el destino y sus entregas pendientes. Añadir, rotar, borrar y reintentar exigen `read` y `manage`.
+
+Cada evento creado después del alta genera una entrega por destino. Es correcta solo con respuesta 2xx en 5 s; no se siguen redirecciones ni se lee el cuerpo. No se conecta a direcciones privadas, loopback ni reservadas, y la conexión va a la dirección ya comprobada. Tras 8 intentos (30 s, 2 min, 8 min, 32 min, ~2 h y luego cada 6 h) queda en `failed`: se consulta con `GET /webhooks/{id}/deliveries?status=failed` y se reencola con `POST /webhooks/{id}/deliveries/{eventId}/retry`. Las entregas salen con el worker (o `dispatchEvents()`); un proceso que solo sirve la API no las envía. La entrega es al menos una vez: deduplica por `x-postry-event-id`.
+
+La opción `webhookDestinations: { allowPrivate, ca }` permite destinos internos o una CA propia; `allowPrivate: true` desactiva la protección SSRF para todos los proyectos.
+
 Send acepta `from`, `to`, `subject`, `text` o `html`, y `idempotencyKey`. También acepta `Idempotency-Key`. Límite actual: 1 MiB por contenido, 100 destinatarios. Conflicto 409 si la misma clave idempotente se reutiliza con payload distinto. Los errores usan `{ error: { code, message }, requestId }`.
 
 Antes de `createMailbox`, `createAlias` y `send`, el proyecto debe registrar su dominio y demostrar control de `_postry-verification.<dominio>` con el valor `postry-verification=<token>` devuelto al crearlo. Postry persiste solo SHA-256 del token y lo compara en tiempo constante. El dominio es globalmente único entre proyectos; los recursos y remitentes quedan limitados al proyecto autenticado. `PostryClient` expone `createDomain(domain)`, `verifyDomain(domain)` y `listDomains()`.

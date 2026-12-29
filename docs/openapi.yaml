@@ -106,6 +106,67 @@ paths:
       responses:
         '200': { description: Entregas, de la más reciente a la más antigua }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/webhooks:
+    get:
+      summary: Destinos HTTPS del proyecto, sin secretos; requiere read
+      responses:
+        '200': { description: Destinos }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      summary: Añade un destino; el secreto solo aparece en esta respuesta
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [url], properties: { url: { type: string, format: uri } } }
+      responses:
+        '201': { description: Destino creado }
+        '400': { description: URL no válida }
+        '409': { description: URL repetida }
+        '429': { description: Límite de destinos alcanzado }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/webhooks/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: Elimina el destino y sus entregas
+      responses:
+        '200': { description: Eliminado }
+        '404': { description: No existe }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/webhooks/{id}/rotate:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Cambia el secreto; el anterior firma 24 h más
+      responses:
+        '200': { description: Secreto nuevo }
+        '404': { description: No existe }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/webhooks/{id}/deliveries:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Entregas del destino, filtrables por estado
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Before'
+        - $ref: '#/components/parameters/BeforeId'
+        - { name: status, in: query, schema: { type: string, enum: [queued, sending, sent, failed] } }
+      responses:
+        '200': { description: Entregas }
+        '404': { description: No existe }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/webhooks/{id}/deliveries/{eventId}/retry:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+      - { name: eventId, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Reencola una entrega fallida
+      responses:
+        '200': { description: Reencolada }
+        '404': { description: No hay entrega fallida }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/keys:
     get:
       summary: Claves del proyecto, sin secretos; requiere manage
