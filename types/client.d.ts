@@ -1,4 +1,4 @@
-import type { ForwardInput, ImapConnectionInput, InboundChanges, InboundFilters, ReplyInput, RoutingInput, RuleInput, SmtpConnectionInput } from './common.js';
+import type { CreateKeyInput, ForwardInput, ImapConnectionInput, InboundChanges, InboundFilters, ReplyInput, RoutingInput, RuleInput, SmtpConnectionInput } from './common.js';
 export declare class PostryClient {
   constructor(options: { apiKey: string; baseUrl?: string; fetchImpl?: typeof fetch; timeoutMs?: number });
   send(message: Record<string, unknown>, options?: { idempotencyKey?: string }): Promise<any>;
@@ -6,6 +6,13 @@ export declare class PostryClient {
   listDomains(): Promise<any>;
   verifyDomain(domain: string): Promise<any>;
   listMessages(options?: Page): Promise<any>;
+  getMessage(id: string): Promise<any>;
+  listMessageEvents(id: string, options?: Page): Promise<any>;
+  listDeliveries(options?: Page & { status?: string }): Promise<any>;
+  listKeys(options?: Page): Promise<any>;
+  createKey(input: Omit<CreateKeyInput, 'apiKey'>): Promise<any>;
+  rotateKey(id: string): Promise<any>;
+  revokeKey(id: string): Promise<any>;
   createMailbox(address: string): Promise<any>;
   listMailboxes(options?: Page): Promise<any>;
   createMailboxAlias(mailboxId: string, address: string): Promise<any>;

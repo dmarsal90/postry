@@ -57,6 +57,108 @@ paths:
                 properties:
                   status: { const: ok }
                   mode: { type: string, enum: [local, postgres] }
+  /api/v1/ready:
+    get:
+      summary: Indica si la base de datos responde
+      security: []
+      responses:
+        '200': { description: Disponible }
+        '503': { description: La base de datos no responde }
+  /api/v1/metrics:
+    get:
+      summary: Recuentos del proyecto en formato Prometheus
+      responses:
+        '200':
+          description: Métricas
+          content:
+            text/plain: { schema: { type: string } }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/messages/{messageId}:
+    parameters:
+      - { name: messageId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Un mensaje enviado del proyecto
+      responses:
+        '200': { description: Mensaje }
+        '404': { description: No existe en este proyecto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/messages/{messageId}/events:
+    parameters:
+      - { name: messageId, in: path, required: true, schema: { type: string } }
+    get:
+      summary: Eventos de un mensaje
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Before'
+        - $ref: '#/components/parameters/BeforeId'
+      responses:
+        '200': { description: Eventos, del más reciente al más antiguo }
+        '404': { description: No existe en este proyecto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/deliveries:
+    get:
+      summary: Estado de entrega por destinatario
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Before'
+        - $ref: '#/components/parameters/BeforeId'
+        - { name: status, in: query, schema: { type: string } }
+      responses:
+        '200': { description: Entregas, de la más reciente a la más antigua }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/keys:
+    get:
+      summary: Claves del proyecto, sin secretos; requiere manage
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Before'
+        - $ref: '#/components/parameters/BeforeId'
+      responses:
+        '200': { description: Claves }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+    post:
+      summary: Crea una clave; solo con una clave completa sin restricciones ni caducidad, o un administrador
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name]
+              properties:
+                name: { type: string }
+                scopes: { type: array, items: { type: string, enum: [read, send, manage] } }
+                expiresAt: { type: [string, 'null'], format: date-time }
+                allowedSenders: { type: array, items: { type: string } }
+                allowedIps: { type: array, items: { type: string } }
+      responses:
+        '201': { description: Clave creada; el secreto solo se muestra aquí }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: La clave no puede gestionar claves }
+  /api/v1/keys/{id}/rotate:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    post:
+      summary: Sustituye una clave y revoca la anterior
+      responses:
+        '201': { description: Clave nueva con su secreto }
+        '404': { description: No existe }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/keys/{id}:
+    parameters:
+      - { name: id, in: path, required: true, schema: { type: string } }
+    delete:
+      summary: Revoca una clave
+      responses:
+        '200': { description: Revocada }
+        '404': { description: No existe }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/providers:
+    get:
+      summary: Cuentas conectadas (igual que /connections)
+      responses:
+        '200': { description: Conexiones }
+        '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/messages/{messageId}/cancel:
     post:
       summary: Cancela un mensaje que todavía no se ha empezado a entregar

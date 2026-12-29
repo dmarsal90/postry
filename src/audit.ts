@@ -25,6 +25,7 @@ export const AUDITED: Record<string, Pick> = {
   syncConnection: id, verifyConnection: id, removeConnection: id,
   purge: (input) => input?.before,
   createApiKey: made, rotateApiKey: keyId, revokeApiKey: keyId,
+  issueKey: made, rotateKey: id, revokeKey: id,
 };
 
 type Maybe<T> = T | Promise<T>;

@@ -48,6 +48,11 @@ export interface Keyed { apiKey?: string }
 export interface ById extends Keyed { id: string }
 export interface Paging extends Keyed { limit?: number; before?: string; beforeId?: string }
 export interface MailboxPaging extends Paging { mailboxId: string }
+export interface CreateKeyInput extends Keyed, KeyRestrictions { name: string; scopes?: Scope[]; expiresAt?: string | null }
+export interface KeyInfo extends KeyRestrictions { id: string; name: string; scopes: Scope[]; createdAt: string | Date; expiresAt: string | Date | null; revokedAt: string | Date | null }
+export interface DeliveryPaging extends Paging { status?: string }
+export interface Delivery { id: string; messageId: string; recipient: string; status: string; responseCode: number | null; updatedAt: string | Date }
+export interface Metrics { queue: Record<string, number>; deliveries: Record<string, number>; webhooks: Record<string, number> }
 
 // Optional parts of a message. bcc is delivered to but never written into the headers.
 export interface Envelope {
@@ -202,7 +207,14 @@ export interface MessageStore {
   queueStats(input: Keyed): Awaitable<Record<string, number>>;
 }
 export interface EventStore {
-  listEvents(input: Paging): Awaitable<Array<{ id: string; type: string }>>;
+  listEvents(input: Paging & { messageId?: string }): Awaitable<Array<{ id: string; type: string }>>;
+  listKeys(input: Paging): Awaitable<KeyInfo[]>;
+  issueKey(input: CreateKeyInput): Awaitable<ApiKey>;
+  rotateKey(input: ById): Awaitable<ApiKey>;
+  revokeKey(input: ById): Awaitable<{ revoked: boolean }>;
+  listDeliveries(input: DeliveryPaging): Awaitable<Delivery[]>;
+  metrics(input: Keyed): Awaitable<Metrics>;
+  ready(): Awaitable<{ ready: boolean }>;
   dispatchEvents(options?: DispatchOptions): Promise<number>;
 }
 export interface AuditEvent { id: string; keyId: string | null; action: string; target: string | null; outcome: 'ok' | 'denied' | 'failed'; createdAt: string | Date }

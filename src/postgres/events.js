@@ -3,12 +3,17 @@ import { randomUUID } from 'node:crypto';
 import { httpError, pageCursor, validateLimit } from '../rules.js';
 import { postWebhook, webhookRetryDelay } from '../webhook.js';
 import { requireOwner, transaction } from './context.js';
-export async function listEvents(store, { apiKey, limit = 50, before, beforeId } = {}) {
+export async function listEvents(store, { apiKey, limit = 50, before, beforeId, messageId } = {}) {
     const owner = await requireOwner(store, apiKey, 'read');
     validateLimit(limit);
     const { time, id } = pageCursor(before, beforeId);
+    const about = messageId === undefined ? null : String(messageId);
+    if (about !== null && !(await store.pool.query('SELECT 1 FROM postry_messages WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3', [about, owner.tenantId, owner.projectId])).rowCount) {
+        throw httpError('message not found', 404);
+    }
     const result = await store.pool.query(`SELECT id,event_type AS type,payload,webhook_status AS status,webhook_attempts AS attempts,created_at AS "createdAt" FROM postry_events
-    WHERE tenant_id=$1 AND project_id=$2 AND ($4::timestamptz IS NULL OR created_at<$4 OR (created_at=$4 AND id::text COLLATE "C"<$5)) ORDER BY created_at DESC, id::text COLLATE "C" DESC LIMIT $3`, [owner.tenantId, owner.projectId, limit, time, id]);
+    WHERE tenant_id=$1 AND project_id=$2 AND ($6::text IS NULL OR message_id::text=$6)
+      AND ($4::timestamptz IS NULL OR created_at<$4 OR (created_at=$4 AND id::text COLLATE "C"<$5)) ORDER BY created_at DESC, id::text COLLATE "C" DESC LIMIT $3`, [owner.tenantId, owner.projectId, limit, time, id, about]);
     return result.rows.map((row) => ({ ...row, data: row.payload.data }));
 }
 // Claim rows briefly, then perform HTTP without holding a database transaction.

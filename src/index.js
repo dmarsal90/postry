@@ -22,6 +22,7 @@ import * as suppressionsOps from './sqlite/suppressions.js';
 import * as templatesOps from './sqlite/templates.js';
 import * as attachmentsOps from './sqlite/attachments.js';
 import * as connectionOps from './connections.js';
+import * as operationsOps from './sqlite/operations.js';
 import * as userOps from './sqlite/users.js';
 import * as routingOps from './sqlite/routing.js';
 import * as forwardingOps from './sqlite/forwarding.js';
@@ -200,6 +201,13 @@ export class Postry {
     startWorker(...args) { return queueOps.startWorker(this, ...args); }
     queueStats(...args) { return queueOps.queueStats(this, ...args); }
     listAuditEvents(...args) { return auditOps.listAuditEvents(this, ...args); }
+    listKeys(...args) { return operationsOps.listKeys(this, ...args); }
+    issueKey(...args) { return operationsOps.issueKey(this, ...args); }
+    rotateKey(...args) { return operationsOps.rotateKey(this, ...args); }
+    revokeKey(...args) { return operationsOps.revokeKey(this, ...args); }
+    listDeliveries(...args) { return operationsOps.listDeliveries(this, ...args); }
+    metrics(...args) { return operationsOps.metrics(this, ...args); }
+    ready(...args) { return operationsOps.ready(this, ...args); }
     listEvents(...args) { return eventsOps.listEvents(this, ...args); }
     dispatchEvents(...args) { return eventsOps.dispatchEvents(this, ...args); }
     createUser(...args) { return userOps.createUser(this, ...args); }

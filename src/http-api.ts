@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http';
 import type { AddressInfo } from 'node:net';
-import type { Listener, ListenOptions, MailStore, RenderInput, SuppressionInput } from '../types/common.js';
+import type { Listener, ListenOptions, MailStore, Metrics, RenderInput, SuppressionInput } from '../types/common.js';
 import { httpError, MAX_MESSAGE_BYTES } from './rules.js';
 import { failureLimiter } from './access.js';
 
@@ -35,6 +35,12 @@ const filters = ({ query }: Context) => {
 };
 const listOf = async (data: unknown) => ({ data: await data });
 
+// Prometheus text format. Label values are Postry's own status names.
+function exposition(metrics: Metrics): string {
+  return ([['postry_queue_jobs', metrics.queue], ['postry_delivery_recipients', metrics.deliveries], ['postry_webhook_events', metrics.webhooks]] as const)
+    .map(([name, counts]) => [`# TYPE ${name} gauge`, ...Object.entries(counts).map(([status, count]) => `${name}{status="${status}"} ${count}`)].join('\n')).join('\n') + '\n';
+}
+
 // [method, path, handler, success status, body limit]
 const ROUTES: Route[] = [
   ['GET', /^domains$/, (s, c) => listOf(s.listDomains({ apiKey: c.apiKey }))],
@@ -62,6 +68,14 @@ const ROUTES: Route[] = [
   ['POST', /^inbound\/([^/]+)\/forward$/, async (s, c) => { const { from, to, text, idempotencyKey } = await c.body(); return s.forwardMessage({ apiKey: c.apiKey, id: c.params[0]!, from, to, text, idempotencyKey: (c.idempotencyKey ?? idempotencyKey) as string | undefined }); }, 202, SEND_LIMIT],
   ['GET', /^mailboxes\/([^/]+)\/threads$/, (s, c) => listOf(s.listThreads({ apiKey: c.apiKey, mailboxId: c.params[0], limit: paging(c).limit }))],
   ['POST', /^mailboxes\/([^/]+)\/aliases$/, async (s, c) => s.createAlias({ apiKey: c.apiKey, mailboxId: c.params[0], address: (await c.body()).address }), 201],
+  ['GET', /^keys$/, (s, c) => listOf(s.listKeys({ apiKey: c.apiKey, ...paging(c) }))],
+  ['POST', /^keys$/, async (s, c) => { const { name, scopes, expiresAt, allowedSenders, allowedIps } = await c.body(); return s.issueKey({ apiKey: c.apiKey, name, scopes, expiresAt, allowedSenders, allowedIps }); }, 201, 16_384],
+  ['POST', /^keys\/([^/]+)\/rotate$/, (s, c) => s.rotateKey({ apiKey: c.apiKey, id: c.params[0]! }), 201],
+  ['DELETE', /^keys\/([^/]+)$/, (s, c) => s.revokeKey({ apiKey: c.apiKey, id: c.params[0]! })],
+  ['GET', /^deliveries$/, (s, c) => listOf(s.listDeliveries({ apiKey: c.apiKey, ...paging(c), status: c.query.get('status') ?? undefined }))],
+  ['GET', /^metrics$/, async (s, c) => exposition(await s.metrics({ apiKey: c.apiKey }))],
+  ['GET', /^messages\/([^/]+)$/, (s, c) => s.getMessage({ apiKey: c.apiKey, id: c.params[0]! })],
+  ['GET', /^messages\/([^/]+)\/events$/, (s, c) => listOf(s.listEvents({ apiKey: c.apiKey, ...paging(c), messageId: c.params[0]! }))],
   ['GET', /^messages$/, (s, c) => listOf(s.listMessages({ apiKey: c.apiKey, ...paging(c) }))],
   ['POST', /^messages$/, async (s, c) => {
     const input = await c.body();
@@ -77,7 +91,7 @@ const ROUTES: Route[] = [
   ['POST', /^messages\/([^/]+)\/resolve$/, async (s, c) => s.resolveDelivery({ apiKey: c.apiKey, id: c.params[0], action: (await c.body()).action }), 200, 1024],
   ['POST', /^messages\/([^/]+)\/replay$/, (s, c) => s.replay({ apiKey: c.apiKey, id: c.params[0] }), 202],
   ['GET', /^audit-events$/, (s, c) => listOf(s.listAuditEvents({ apiKey: c.apiKey, ...paging(c) }))],
-  ['GET', /^connections$/, (s, c) => listOf(s.listConnections({ apiKey: c.apiKey }))],
+  ['GET', /^(?:connections|providers)$/, (s, c) => listOf(s.listConnections({ apiKey: c.apiKey }))],
   ['POST', /^connections$/, async (s, c) => { const { provider, redirectUri } = await c.body(); return s.startConnection({ apiKey: c.apiKey, provider, redirectUri }); }, 201, 2048],
   ['POST', /^connections\/smtp$/, async (s, c) => { const { address, host, port, secure, username, password, oauth2 } = await c.body(); return s.addSmtpConnection({ apiKey: c.apiKey, address, host, port, secure, username, password, oauth2 }); }, 201, 8192],
   ['POST', /^connections\/imap$/, async (s, c) => { const { address, host, port, secure, username, password, oauth2, folder, mailboxId } = await c.body(); return s.addImapConnection({ apiKey: c.apiKey, address, host, port, secure, username, password, oauth2, folder, mailboxId }); }, 201, 8192],
@@ -139,6 +153,11 @@ function matchRoute(method: string | undefined, pathname: string) {
 
 async function respond(store: MailStore, { mode, authorize }: ApiOptions, failures: ReturnType<typeof failureLimiter>, request: IncomingMessage, url: URL, requestId: string): Promise<[number, unknown]> {
   if (request.method === 'GET' && url.pathname === '/api/v1/health') return [200, { status: 'ok', mode }];
+  // Says only whether the database answers; like health, it needs no key.
+  if (request.method === 'GET' && url.pathname === '/api/v1/ready') {
+    try { await store.ready(); return [200, { status: 'ready' }]; }
+    catch { return [503, { status: 'unavailable' }]; }
+  }
   const header = request.headers.authorization ?? '';
   const apiKey = header.startsWith('Bearer ') ? header.slice(7) : undefined;
   const ip = request.socket.remoteAddress ?? 'unknown';
@@ -160,8 +179,10 @@ export function createApiServer(store: MailStore, options: ApiOptions): Server {
   return createServer(async (request: IncomingMessage, response: ServerResponse) => {
     const requestId = randomUUID();
     const sendJson = (status: number, body: unknown) => {
-      response.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-request-id': requestId });
-      response.end(JSON.stringify(body));
+      // Only the metrics are text.
+      const text = typeof body === 'string';
+      response.writeHead(status, { 'content-type': text ? 'text/plain; version=0.0.4; charset=utf-8' : 'application/json; charset=utf-8', 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'x-request-id': requestId });
+      response.end(text ? body : JSON.stringify(body));
     };
     try {
       const url = URL.parse(request.url ?? '/', 'http://127.0.0.1');

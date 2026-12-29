@@ -46,6 +46,27 @@ export class PostryClient {
     listDomains() {
         return this.#request('/api/v1/domains');
     }
+    getMessage(id) {
+        return this.#request(`/api/v1/messages/${encodeURIComponent(id)}`);
+    }
+    listMessageEvents(id, { limit = 50, before, beforeId } = {}) {
+        return this.#request(`/api/v1/messages/${encodeURIComponent(id)}/events?${page(limit, before, beforeId)}`);
+    }
+    listDeliveries({ limit = 50, before, beforeId, status } = {}) {
+        return this.#request(`/api/v1/deliveries?${page(limit, before, beforeId)}${status ? `&status=${encodeURIComponent(status)}` : ''}`);
+    }
+    listKeys({ limit = 50, before, beforeId } = {}) {
+        return this.#request(`/api/v1/keys?${page(limit, before, beforeId)}`);
+    }
+    createKey(input) {
+        return this.#request('/api/v1/keys', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
+    }
+    rotateKey(id) {
+        return this.#request(`/api/v1/keys/${encodeURIComponent(id)}/rotate`, { method: 'POST' });
+    }
+    revokeKey(id) {
+        return this.#delete('keys', id);
+    }
     listMessages({ limit = 50, before, beforeId } = {}) {
         return this.#request(`/api/v1/messages?${page(limit, before, beforeId)}`);
     }

@@ -92,7 +92,8 @@ for (const backend of ['sqlite', 'postgres']) {
     for (const [method, route] of operations) {
       const response = await fetch(`http://127.0.0.1:${server.port}${route}`, { method, headers: { authorization: `Bearer ${secret}` },
         ...(method === 'POST' ? { body: '{}' } : {}) });
-      const body = await response.json();
+      // The metrics are Prometheus text; everything else is JSON.
+      const body = response.headers.get('content-type').startsWith('text/plain') ? {} : await response.json();
       assert.ok(response.status < 500, `${method} ${route} -> ${response.status}`);
       assert.notEqual(body.error?.message, 'route not found', `${method} ${route}`);
       assert.notEqual(body.error?.message, 'not found', `${method} ${route}`);
