@@ -53,11 +53,11 @@ export async function createMailbox(store, { apiKey, address: mailboxAddress, te
     }
 }
 export async function listMailboxes(store, { apiKey, limit = 50, before, beforeId } = {}) {
-    const owner = await requireOwner(store, apiKey, 'read');
+    const owner = await requireOwner(store, apiKey, 'read', true);
     validateLimit(limit);
     const { time, id } = pageCursor(before, beforeId);
     const result = await store.pool.query(`SELECT id,tenant_id AS "tenantId",project_id AS "projectId",address,created_at AS "createdAt"
-    FROM postry_mailboxes WHERE tenant_id=$1 AND project_id=$2 AND ($4::timestamptz IS NULL OR created_at<$4 OR (created_at=$4 AND id::text COLLATE "C"<$5)) ORDER BY created_at DESC, id::text COLLATE "C" DESC LIMIT $3`, [owner.tenantId, owner.projectId, limit, time, id]);
+    FROM postry_mailboxes WHERE tenant_id=$1 AND project_id=$2 AND ($6::text[] IS NULL OR id=ANY($6)) AND ($4::timestamptz IS NULL OR created_at<$4 OR (created_at=$4 AND id::text COLLATE "C"<$5)) ORDER BY created_at DESC, id::text COLLATE "C" DESC LIMIT $3`, [owner.tenantId, owner.projectId, limit, time, id, owner.member?.mailboxIds ?? null]);
     return result.rows;
 }
 export async function createAlias(store, { apiKey, mailboxId, address: aliasAddress }) {

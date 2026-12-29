@@ -21,6 +21,7 @@ import * as suppressionsOps from './sqlite/suppressions.js';
 import * as templatesOps from './sqlite/templates.js';
 import * as attachmentsOps from './sqlite/attachments.js';
 import * as connectionOps from './connections.js';
+import * as userOps from './sqlite/users.js';
 import * as routingOps from './sqlite/routing.js';
 import * as readingOps from './sqlite/reading.js';
 import { audit } from './audit.js';
@@ -199,6 +200,16 @@ export class Postry {
     listAuditEvents(...args) { return auditOps.listAuditEvents(this, ...args); }
     listEvents(...args) { return eventsOps.listEvents(this, ...args); }
     dispatchEvents(...args) { return eventsOps.dispatchEvents(this, ...args); }
+    createUser(...args) { return userOps.createUser(this, ...args); }
+    listUsers(...args) { return userOps.listUsers(this, ...args); }
+    deleteUser(...args) { return userOps.deleteUser(this, ...args); }
+    setPassword(...args) { return userOps.setPassword(this, ...args); }
+    setMembership(...args) { return userOps.setMembership(this, ...args); }
+    setMailboxAccess(...args) { return userOps.setMailboxAccess(this, ...args); }
+    createUserToken(...args) { return userOps.createUserToken(this, ...args); }
+    revokeUserTokens(...args) { return userOps.revokeUserTokens(this, ...args); }
+    signIn(...args) { return userOps.signIn(this, ...args); }
+    signOut(...args) { return userOps.signOut(this, ...args); }
     createRule(...args) { return routingOps.createRule(this, ...args); }
     listRules(...args) { return routingOps.listRules(this, ...args); }
     deleteRule(...args) { return routingOps.deleteRule(this, ...args); }
@@ -218,7 +229,7 @@ export class Postry {
         if (!['127.0.0.1', '::1', 'localhost'].includes(host))
             throw new Error('HTTP API can only bind to loopback in this release');
         const server = createApiServer(this, { mode: 'local', maxAuthFailuresPerMinute, authorize: (apiKey, ip) => {
-                const key = authenticate(this, apiKey);
+                const key = authenticate(this, apiKey, undefined, true);
                 return Boolean(key) && ipAllowed(restrictionsOf(key), ip);
             } });
         return listenServer(server, { host, port }, this.listeners);

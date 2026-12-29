@@ -4,9 +4,14 @@ import { validateLimit } from '../rules.js';
 import { authenticate, now, page, requireOwner } from './context.js';
 export const auditSink = (store) => ({
     actor(input) {
+        // A sign-in names only the project.
+        if (input?.apiKey === undefined && input?.password !== undefined) {
+            const project = store.db.prepare('SELECT tenant_id FROM projects WHERE id=?').get(String(input.projectId));
+            return project ? { tenantId: project.tenant_id, projectId: input.projectId, keyId: null } : null;
+        }
         if (input?.apiKey === undefined)
             return input?.tenantId && input?.projectId ? { tenantId: input.tenantId, projectId: input.projectId, keyId: null } : null;
-        const key = authenticate(store, input.apiKey);
+        const key = authenticate(store, input.apiKey, undefined, true);
         return key && { tenantId: key.tenant_id, projectId: key.project_id, keyId: key.id };
     },
     record({ tenantId, projectId, keyId, action, target, outcome }) {

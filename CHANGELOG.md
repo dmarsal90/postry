@@ -4,6 +4,7 @@
 
 - Autorización de cuentas Google y Microsoft con OAuth2 y PKCE: tokens cifrados, renovación y revocación, por proyecto. Todavía sin sincronización.
 - Envío opcional (`providerSending`) por Gmail API o Microsoft Graph para mensajes cuyo remitente es una cuenta conectada.
+- Usuarios con rol `admin` o `member` por proyecto, tokens limitados a sus buzones e inicio de sesión opcional con contraseña. SQLite pasa al esquema 17 y PostgreSQL al 15.
 - Recepción: reglas, catch-all opcional, liberación de cuarentena e interfaz `scanner`. **Cambio de comportamiento:** `postmaster@` y `abuse@` de un dominio verificado con buzón se aceptan aunque no exista esa dirección. SQLite pasa al esquema 16 y PostgreSQL al 14.
 - Buzones: leído, carpetas, etiquetas, búsqueda por remitente, asunto y fecha, responder y reenviar. **Cambio de comportamiento:** cada mensaje recibido trae `mailboxId`, `headerFrom`, `read`, `folder` y `labels`. SQLite pasa al esquema 15 y PostgreSQL al 13.
 - Auditoría por proyecto (`listAuditEvents`), claves restringidas por remitente o IP y límite de fallos de autenticación en la API (429). **Cambio de comportamiento:** una clave con `allowedIps` fuera de rango recibe 401. PostgreSQL pasa al esquema 12; SQLite al 14.

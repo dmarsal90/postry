@@ -8,8 +8,13 @@ import type { PostgresStore } from '../postgres-store.js';
 
 export const auditSink = (store: PostgresStore): AuditSink => ({
   async actor(input) {
+    // A sign-in names only the project.
+    if (input?.apiKey === undefined && input?.password !== undefined) {
+      const { rows: [project] } = await store.pool.query('SELECT tenant_id AS "tenantId" FROM postry_projects WHERE id=$1', [String(input.projectId)]);
+      return project ? { tenantId: project.tenantId, projectId: input.projectId, keyId: null } : null;
+    }
     if (input?.apiKey === undefined) return input?.tenantId && input?.projectId ? { tenantId: input.tenantId, projectId: input.projectId, keyId: null } : null;
-    const key = await authenticate(store, input.apiKey);
+    const key = await authenticate(store, input.apiKey, undefined, true);
     return key && { tenantId: key.tenantId, projectId: key.projectId, keyId: key.keyId! };
   },
   async record({ tenantId, projectId, keyId, action, target, outcome }) {

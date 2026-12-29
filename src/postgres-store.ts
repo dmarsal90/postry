@@ -24,6 +24,7 @@ import * as suppressionsOps from './postgres/suppressions.js';
 import * as templatesOps from './postgres/templates.js';
 import * as attachmentsOps from './postgres/attachments.js';
 import * as connectionOps from './connections.js';
+import * as userOps from './postgres/users.js';
 import * as routingOps from './postgres/routing.js';
 import * as readingOps from './postgres/reading.js';
 import { audit } from './audit.js';
@@ -127,6 +128,16 @@ export class PostgresStore {
   storeInbound(...args: Args<typeof inboundOps.storeInbound>) { return inboundOps.storeInbound(this, ...args); }
   listenSmtp(...args: Args<typeof inboundOps.listenSmtp>) { return inboundOps.listenSmtp(this, ...args); }
   startWorker(...args: Args<typeof queueOps.startWorker>) { return queueOps.startWorker(this, ...args); }
+  createUser(...args: Args<typeof userOps.createUser>) { return userOps.createUser(this, ...args); }
+  listUsers(...args: Args<typeof userOps.listUsers>) { return userOps.listUsers(this, ...args); }
+  deleteUser(...args: Args<typeof userOps.deleteUser>) { return userOps.deleteUser(this, ...args); }
+  setPassword(...args: Args<typeof userOps.setPassword>) { return userOps.setPassword(this, ...args); }
+  setMembership(...args: Args<typeof userOps.setMembership>) { return userOps.setMembership(this, ...args); }
+  setMailboxAccess(...args: Args<typeof userOps.setMailboxAccess>) { return userOps.setMailboxAccess(this, ...args); }
+  createUserToken(...args: Args<typeof userOps.createUserToken>) { return userOps.createUserToken(this, ...args); }
+  revokeUserTokens(...args: Args<typeof userOps.revokeUserTokens>) { return userOps.revokeUserTokens(this, ...args); }
+  signIn(...args: Args<typeof userOps.signIn>) { return userOps.signIn(this, ...args); }
+  signOut(...args: Args<typeof userOps.signOut>) { return userOps.signOut(this, ...args); }
   createRule(...args: Args<typeof routingOps.createRule>) { return routingOps.createRule(this, ...args); }
   listRules(...args: Args<typeof routingOps.listRules>) { return routingOps.listRules(this, ...args); }
   deleteRule(...args: Args<typeof routingOps.deleteRule>) { return routingOps.deleteRule(this, ...args); }
@@ -171,7 +182,7 @@ export class PostgresStore {
   listenApi({ host = '127.0.0.1', port = 0, maxAuthFailuresPerMinute }: HttpListenOptions = {}) {
     if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('PostgreSQL API can only bind to loopback in this release');
     const server = createApiServer(this, { mode: 'postgres', maxAuthFailuresPerMinute, authorize: async (apiKey, ip) => {
-      const key = await authenticate(this, apiKey);
+      const key = await authenticate(this, apiKey, undefined, true);
       return Boolean(key) && ipAllowed(key!.restrictions ?? {}, ip);
     } });
     return listenServer(server, { host, port }, this.listeners);

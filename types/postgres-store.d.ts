@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder, RuleInput, InboundRule, RoutingInput, DomainRouting, Scanner } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder, RuleInput, InboundRule, RoutingInput, DomainRouting, Scanner, MemberInput, User, UserToken, SignInInput } from './common.js';
 
 export type * from './common.js';
 
@@ -50,6 +50,16 @@ export declare class PostgresStore {
   getInboundMessage(input: ById): Promise<InboundMessage>;
   updateInboundMessage(input: ById & InboundChanges): Promise<InboundMessage>;
   listFolders(input: Keyed & { mailboxId: string }): Promise<Folder[]>;
+  createUser(input: { tenantId: string; email: string; name: string; password?: string | null }): Promise<User>;
+  listUsers(input: { tenantId: string }): Promise<User[]>;
+  deleteUser(input: { tenantId: string; userId: string }): Promise<{ deleted: boolean }>;
+  setPassword(input: { tenantId: string; userId: string; password: string | null }): Promise<{ updated: boolean }>;
+  setMembership(input: MemberInput & { role: 'admin' | 'member' | null }): Promise<{ userId: string; projectId: string; role: 'admin' | 'member' | null }>;
+  setMailboxAccess(input: MemberInput & { mailboxIds: string[] }): Promise<{ userId: string; projectId: string; mailboxIds: string[] }>;
+  createUserToken(input: MemberInput & { expiresAt?: string }): Promise<UserToken>;
+  revokeUserTokens(input: { tenantId: string; userId: string }): Promise<{ revoked: number }>;
+  signIn(input: SignInInput): Promise<UserToken>;
+  signOut(input: { apiKey?: string }): Promise<{ signedOut: boolean }>;
   createRule(input: Keyed & RuleInput & { mailboxId?: string | null }): Promise<InboundRule>;
   listRules(input: Keyed): Promise<InboundRule[]>;
   deleteRule(input: ById): Promise<{ deleted: boolean }>;

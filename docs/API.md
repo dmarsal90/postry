@@ -164,6 +164,19 @@ HTTP: `GET /api/v1/mailboxes/{id}/folders`, `GET` y `PATCH /api/v1/inbound/{id}`
 
 HTTP: `GET|POST /api/v1/rules`, `DELETE /api/v1/rules/{id}`, `GET|POST /api/v1/domain-routing`, `POST /api/v1/inbound/{id}/release`.
 
+## Usuarios, roles y tokens de usuario
+
+El operador gestiona los usuarios desde la librería (como las claves): `createUser({ tenantId, email, name, password })`, `listUsers`, `deleteUser`, `setPassword`, `setMembership({ tenantId, projectId, userId, role })`, `setMailboxAccess({ …, mailboxIds })`, `createUserToken({ …, expiresAt })` y `revokeUserTokens`. No hay API HTTP ni CLI para administrarlos.
+
+- **`admin`:** su token puede lo mismo que una clave del proyecto con todos los permisos.
+- **`member`:** solo sus buzones asignados: listarlos, leer, buscar, marcar y organizar el correo, descargar adjuntos recibidos, responder, reenviar y enviar **desde las direcciones y alias de esos buzones**. Todo lo demás responde 403. No puede consultar el estado de lo enviado ni usar borradores o plantillas.
+- El rol y los buzones se comprueban en cada petición. Quitar la pertenencia, cambiar la contraseña o borrar al usuario invalida sus tokens.
+- **Tokens:** empiezan por `ptru_`, se guarda solo su digest. `createUserToken` caduca a los 30 días por defecto (máximo 365); una sesión de `signIn`, a las 12 horas.
+- **Contraseñas (opcionales):** 12 a 200 caracteres, con los mínimos de OWASP: Argon2id (19 MiB, 2 pasadas) si Node lo ofrece (24.7 o superior), si no scrypt (N=2^17, r=8, p=1). Un hash se actualiza al iniciar sesión. **Un hash Argon2id no se puede verificar en Node 22:** si bajas de versión, hay que volver a fijar las contraseñas.
+- **Límites:** 10 intentos fallidos por cuenta y minuto (429), además del límite por IP; cuatro verificaciones de contraseña a la vez. Quien conozca un correo puede provocar ese bloqueo temporal. Los contadores son de cada proceso. No hay segundo factor ni recuperación de contraseña.
+
+HTTP: `POST /api/v1/sessions` (`projectId`, `email`, `password`; sin clave) y `DELETE /api/v1/sessions`. Cliente: `PostryClient.signIn(...)` y `signOut()`. La API solo escucha en loopback; si la publicas detrás de un proxy, exige HTTPS.
+
 ## Auditoría
 
 `listAuditEvents({ apiKey, limit, before, beforeId })` (permiso `manage`; `GET /api/v1/audit-events`) devuelve quién (`keyId`, `null` si lo hizo el operador desde la librería), qué (`action`, el nombre del método), sobre qué (`target`, un identificador o dirección) y el resultado: `ok`, `denied` (401 o 403) o `failed`. Se registran los envíos, los cambios de configuración y las lecturas de contenido (`getMessage`, `getAttachment`, `listMailboxMessages`, `getInboundMessage`); nunca cuerpos ni secretos.

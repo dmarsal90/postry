@@ -79,6 +79,22 @@ export interface InboundFilters { folder?: string; label?: string; unread?: bool
 export interface InboundChanges { read?: boolean; folder?: string; labels?: string[] }
 export interface ReplyInput extends ById { from?: string; text?: string; html?: string; replyAll?: boolean; idempotencyKey?: string | null }
 export interface ForwardInput extends ById { from?: string; to: string[]; text?: string; idempotencyKey?: string | null }
+export interface MemberInput { tenantId: string; projectId: string; userId: string }
+export interface User { id: string; tenantId: string; email: string; name: string; createdAt?: string | Date }
+export interface UserToken { token: string; expiresAt: string; userId: string; role: 'admin' | 'member' }
+export interface SignInInput { projectId: string; email: string; password: string }
+export interface UserStore {
+  createUser(input: { tenantId: string; email: string; name: string; password?: string | null }): Promise<User>;
+  listUsers(input: { tenantId: string }): Awaitable<User[]>;
+  deleteUser(input: { tenantId: string; userId: string }): Awaitable<{ deleted: boolean }>;
+  setPassword(input: { tenantId: string; userId: string; password: string | null }): Promise<{ updated: boolean }>;
+  setMembership(input: MemberInput & { role: 'admin' | 'member' | null }): Awaitable<{ userId: string; projectId: string; role: 'admin' | 'member' | null }>;
+  setMailboxAccess(input: MemberInput & { mailboxIds: string[] }): Awaitable<{ userId: string; projectId: string; mailboxIds: string[] }>;
+  createUserToken(input: MemberInput & { expiresAt?: string }): Awaitable<UserToken>;
+  revokeUserTokens(input: { tenantId: string; userId: string }): Awaitable<{ revoked: number }>;
+  signIn(input: SignInInput): Promise<UserToken>;
+  signOut(input: { apiKey?: string }): Awaitable<{ signedOut: boolean }>;
+}
 export interface Scanner { scan(rawMime: Buffer): { verdict: 'clean' | 'spam' | 'infected' } | Promise<{ verdict: 'clean' | 'spam' | 'infected' }> }
 export interface RuleInput { from?: string | null; subject?: string | null; folder?: string | null; labels?: string[]; read?: boolean; quarantine?: boolean }
 export interface InboundRule { id: string; mailboxId: string | null; from: string | null; subject: string | null; folder: string | null; labels: string[]; read: boolean; quarantine: boolean }
@@ -225,4 +241,4 @@ export interface ConnectionStore {
   addImapConnection(input: ImapConnectionInput): Promise<Connection>;
   syncConnection(input: SyncInput): Promise<SyncResult>;
 }
-export interface MailStore extends ConnectionStore, AttachmentStore, SuppressionStore, AccountStore, DomainStore, MailboxStore, ContentStore, MessageStore, EventStore, AuditStore, MaintenanceStore, StoreRuntime {}
+export interface MailStore extends ConnectionStore, AttachmentStore, SuppressionStore, AccountStore, DomainStore, MailboxStore, ContentStore, MessageStore, EventStore, AuditStore, MaintenanceStore, StoreRuntime, UserStore {}
