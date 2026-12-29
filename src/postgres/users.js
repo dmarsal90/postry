@@ -110,6 +110,9 @@ export async function signIn(store, { projectId, email, password }) {
     return transaction(store, async (client) => {
         // Read again: access may have been taken away while the password was being checked.
         const role = await requireMembership(client, { tenantId: user.tenantId, projectId, userId: user.userId });
+        // A password changed while this one was being checked must not leave a session behind. The lock holds off a change until the token exists.
+        if (!(await client.query('SELECT 1 FROM postry_users WHERE id=$1 AND password_hash=$2 FOR UPDATE', [user.userId, user.hash])).rowCount)
+            throw badSignIn();
         if (replacement)
             await client.query('UPDATE postry_users SET password_hash=$2 WHERE id=$1 AND password_hash=$3', [user.userId, replacement, user.hash]);
         return { ...await issue(client, { tenantId: user.tenantId, projectId, userId: user.userId }, new Date(Date.now() + SESSION_MS).toISOString()), role };

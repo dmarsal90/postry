@@ -120,6 +120,9 @@ export async function signIn(store, { projectId, email, password }) {
     return transaction(store, () => {
         // Read again: access may have been taken away while the password was being checked.
         const role = requireMembership(store, { tenantId: user.tenantId, projectId, userId: user.userId });
+        // A password changed while this one was being checked must not leave a session behind.
+        if (!store.db.prepare('SELECT 1 FROM users WHERE id=? AND password_hash=?').get(user.userId, user.hash))
+            throw badSignIn();
         if (replacement)
             store.db.prepare('UPDATE users SET password_hash=? WHERE id=? AND password_hash=?').run(replacement, user.userId, user.hash);
         return { ...issue(store, { tenantId: user.tenantId, projectId, userId: user.userId }, new Date(Date.now() + SESSION_MS).toISOString()), role };
