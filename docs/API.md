@@ -211,6 +211,15 @@ Con `smtpTransport.direct: true`, antes de entregar se consulta la política MTA
 
 La política se guarda en la base de datos hasta `max_age`, se refresca a diario o cuando cambia su `id`, y un fallo al consultarla no borra la guardada. Se desactiva con `smtpTransport.mtaSts: false`. No se aplica a relés (`host`), a `mxHost` ni a conexiones SMTP propias. No hay DANE ni informes TLSRPT.
 
+## Operación: mensajes, entregas, claves y métricas
+
+- `GET /api/v1/messages/{id}` y `GET /api/v1/messages/{id}/events` (cliente: `getMessage`, `listMessageEvents`).
+- `GET /api/v1/deliveries?status=`: estado por destinatario, paginado con `before` y `beforeId` (`updatedAt` e `id` de la última fila).
+- `/api/v1/keys`: listar (`manage`), crear (`POST`), rotar (`POST /keys/{id}/rotate`) y revocar (`DELETE`). Crear, rotar y revocar exigen una clave con `read`, `send` y `manage`, sin restricciones ni caducidad, o el token de un administrador; así ninguna clave genera otra más amplia ni más duradera que ella. El secreto solo aparece en la respuesta de creación o rotación.
+- `GET /api/v1/providers` es lo mismo que `GET /api/v1/connections`.
+- `GET /api/v1/ready` responde 200 o 503 según conteste la base de datos; como `/health`, no pide clave.
+- `GET /api/v1/metrics` (`read`): recuentos de cola, destinatarios y webhooks del proyecto en formato Prometheus.
+
 ## Estados de entrega
 
 `delivery_uncertain` significa que la conexión se perdió después de `DATA`: el destinatario puede haber recibido el mensaje, así que Postry no lo reenvía solo. Decide con `resolveDelivery` / la ruta `resolve`.
