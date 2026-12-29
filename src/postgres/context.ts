@@ -2,15 +2,15 @@
 import { createHash, randomUUID } from 'node:crypto';
 import type { Route } from '../connections.js';
 import type { PoolClient, Queryable } from 'pg';
-import { forbidden, limitReached } from '../access.js';
+import { forbidden, limitReached, requireAllowedSender } from '../access.js';
 import { domainOfAddress } from '../domain-verification.js';
 import type { QueueJob } from '../postgres-queue.js';
 import { httpError } from '../rules.js';
 import { encryptionContext } from '../vault.js';
-import type { Limits, Scope } from '../../types/common.js';
+import type { Limits, Scope, KeyRestrictions } from '../../types/common.js';
 import type { PostgresStore } from '../postgres-store.js';
 
-export interface Owner { tenantId: string; projectId: string }
+export interface Owner { tenantId: string; projectId: string; keyId?: string; restrictions?: KeyRestrictions }
 
 export interface EventInput extends Owner { messageId?: string | null; type: string; data: unknown }
 
@@ -31,12 +31,12 @@ export function assertInteger(name: string, value: number, min: number, max: num
 
 export async function authenticate(store: PostgresStore, apiKey: unknown, scope?: Scope): Promise<Owner | null> {
   if (typeof apiKey !== 'string' || apiKey.length < 20 || apiKey.length > 256) return null;
-  const result = await store.pool.query(`SELECT tenant_id AS "tenantId",project_id AS "projectId",scopes FROM postry_api_keys
+  const result = await store.pool.query(`SELECT id AS "keyId",tenant_id AS "tenantId",project_id AS "projectId",scopes,restrictions FROM postry_api_keys
     WHERE digest=$1 AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>clock_timestamp())`, [keyDigest(apiKey)]);
   const key = result.rows[0];
   if (!key) return null;
   if (scope && !key.scopes.split(',').includes(scope)) throw forbidden(scope);
-  return { tenantId: key.tenantId, projectId: key.projectId };
+  return { tenantId: key.tenantId, projectId: key.projectId, keyId: key.keyId, restrictions: key.restrictions };
 }
 
 export function openBodies(store: PostgresStore, row: any, table: string, id: string = row.id, tenantId: string = row.tenant_id ?? row.tenantId, projectId: string = row.project_id ?? row.projectId): any {
@@ -87,6 +87,7 @@ export async function senderRoute(store: PostgresStore, { tenantId, projectId }:
 }
 
 export async function requireVerifiedDomain(store: PostgresStore, owner: Owner, value: string, resource: string, client: Queryable = store.pool): Promise<void> {
+  if (resource === 'sender') requireAllowedSender(owner.restrictions ?? {}, value);
   // Mail for a connected account leaves only through that account's server, which decides what it may send as; Postry never signs it.
   if (resource === 'sender' && await senderRoute(store, owner, value, client)) return;
   const domain = domainOfAddress(value);

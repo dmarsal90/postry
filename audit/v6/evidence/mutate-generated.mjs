@@ -16,6 +16,9 @@ source = patch(source, 'const count = original.split(find).length - 1;',
 source = patch(source, 'original.replace(find, () => replace)', 'original.replace(pattern, () => replace)');
 // This one also changed its expression when the module was typed.
 source = patch(source, "error.code === 'SPF_LOOKUP_LIMIT'", "errorCode(error) === 'SPF_LOOKUP_LIMIT'");
+// And this one since keys can be limited to source addresses.
+source = patch(source, "if (request.method !== 'GET' && url.pathname.startsWith('/api/v1/') && !await authorize(apiKey))",
+  "if ((route || request.method !== 'GET') && url.pathname.startsWith('/api/v1/') && !await authorize(apiKey, ip))");
 // The facades were split by responsibility: find the one module that now holds the mutated code.
 // In those modules the facade is the `store` argument and private methods are functions.
 const moved = (text) => text.replace(/this\.#require\(/g, 'requireOwner(store, ').replace(/this\.#(\w+)\(\)/g, '$1(store)').replace(/this\.#(\w+)\(/g, '$1(store, ').replace(/\bthis\b/g, 'store');

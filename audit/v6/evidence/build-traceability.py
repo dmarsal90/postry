@@ -101,15 +101,15 @@ G01|Threat model STRIDE, activos, riesgos, propietarios|P|sin propietarios ni cr
 G02|Deny by default, scopes y aislamiento por tenant|V|v2/v3/v5 audit
 G03|RBAC/ABAC y separación administrador/usuario|N|solo scopes de API key
 G04|API keys: aleatorias, hash, expiración, rotación, revocación|V|access.audit
-G05|Allowlists por clave|N|-
+G05|Allowlists por clave|V|`allowedSenders` y `allowedIps` por clave (`audit-limits.audit.mjs`)
 G06|AEAD con AAD por registro y rotación|V|contract.audit
 G07|Envelope encryption y cifrado siempre en producción|P|optativo; clave del integrador
-G08|Fuerza bruta y abuso por cuenta/IP en API|N|solo tasa SMTP por IP
+G08|Fuerza bruta y abuso por cuenta/IP en API|P|límite de fallos por IP en la API y tasa SMTP por IP; sin límite por cuenta hasta que haya usuarios
 G09|Validación, SQL parametrizado, CRLF, smuggling, CSP|V|v1-v3 audit
 G10|SSRF con IP fijada y excepción administrativa|V|v3 transport.audit
 G11|Adjuntos: límites, nombres, scanner, content-disposition|P|límites, nombre validado y `Content-Disposition: attachment`; sin scanner
 G12|Puertos Scanner/SpamClassifier con estado not_scanned|N|-
-G13|Auditoría de uso y administración|N|solo eventos de entrega
+G13|Auditoría de uso y administración|V|`listAuditEvents`: acciones, lecturas de contenido y rechazos (`audit-limits.audit.mjs`)
 G14|Exportación, borrado y retención por tenant|P|purge manual; sin exportación
 G15|Backups consistentes y cifrados, restore drill, RPO/RTO|P|backup SQLite con checksum; sin cifrado ni RPO
 G16|Health/readiness, shutdown ordenado, límites|P|sin readiness

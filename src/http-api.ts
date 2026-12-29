@@ -6,6 +6,7 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { AddressInfo } from 'node:net';
 import type { Listener, ListenOptions, MailStore, RenderInput, SuppressionInput } from '../types/common.js';
 import { httpError, MAX_MESSAGE_BYTES } from './rules.js';
+import { failureLimiter } from './access.js';
 
 const DASHBOARD_FILES = new Map<string, [string, string]>([
   ['/dashboard', ['../dashboard/index.html', 'text/html; charset=utf-8']],
@@ -18,7 +19,7 @@ const BODY_LIMIT = MAX_MESSAGE_BYTES + 8192;
 const SEND_LIMIT = BODY_LIMIT + Math.ceil(MAX_ATTACHMENTS_BYTES / 3) * 4;
 
 export type Closer = () => Promise<void>;
-interface ApiOptions { mode: string; authorize: (apiKey: string | undefined) => unknown }
+interface ApiOptions { mode: string; maxAuthFailuresPerMinute?: number; authorize: (apiKey: string | undefined, ip: string) => unknown }
 interface Context { apiKey: any; query: URLSearchParams; params: string[]; idempotencyKey: any; body: () => Promise<any> }
 type Route = [string, RegExp, (store: MailStore, context: Context) => unknown, (number | ((result: any) => number))?, number?];
 
@@ -53,6 +54,7 @@ const ROUTES: Route[] = [
   ['POST', /^messages\/([^/]+)\/cancel$/, (s, c) => s.cancel({ apiKey: c.apiKey, id: c.params[0] })],
   ['POST', /^messages\/([^/]+)\/resolve$/, async (s, c) => s.resolveDelivery({ apiKey: c.apiKey, id: c.params[0], action: (await c.body()).action }), 200, 1024],
   ['POST', /^messages\/([^/]+)\/replay$/, (s, c) => s.replay({ apiKey: c.apiKey, id: c.params[0] }), 202],
+  ['GET', /^audit-events$/, (s, c) => listOf(s.listAuditEvents({ apiKey: c.apiKey, ...paging(c) }))],
   ['GET', /^connections$/, (s, c) => listOf(s.listConnections({ apiKey: c.apiKey }))],
   ['POST', /^connections$/, async (s, c) => { const { provider, redirectUri } = await c.body(); return s.startConnection({ apiKey: c.apiKey, provider, redirectUri }); }, 201, 2048],
   ['POST', /^connections\/smtp$/, async (s, c) => { const { address, host, port, secure, username, password, oauth2 } = await c.body(); return s.addSmtpConnection({ apiKey: c.apiKey, address, host, port, secure, username, password, oauth2 }); }, 201, 8192],
@@ -113,13 +115,15 @@ function matchRoute(method: string | undefined, pathname: string) {
   return null;
 }
 
-async function respond(store: MailStore, { mode, authorize }: ApiOptions, request: IncomingMessage, url: URL, requestId: string): Promise<[number, unknown]> {
+async function respond(store: MailStore, { mode, authorize }: ApiOptions, failures: ReturnType<typeof failureLimiter>, request: IncomingMessage, url: URL, requestId: string): Promise<[number, unknown]> {
   if (request.method === 'GET' && url.pathname === '/api/v1/health') return [200, { status: 'ok', mode }];
   const header = request.headers.authorization ?? '';
   const apiKey = header.startsWith('Bearer ') ? header.slice(7) : undefined;
-  // Writes are authenticated before any body is read.
-  if (request.method !== 'GET' && url.pathname.startsWith('/api/v1/') && !await authorize(apiKey)) return failure(httpError('unauthorized', 401), requestId);
+  const ip = request.socket.remoteAddress ?? 'unknown';
+  if (failures.blocked(ip)) return failure(httpError('too many failed sign-ins from this address', 429), requestId);
   const route = matchRoute(request.method, url.pathname);
+  // Writes are authenticated before any body is read, and every route also checks where the key may be used from.
+  if ((route || request.method !== 'GET') && url.pathname.startsWith('/api/v1/') && !await authorize(apiKey, ip)) return failure(httpError('unauthorized', 401), requestId);
   if (!route) return [404, { error: { code: 'not_found', message: 'route not found' }, requestId }];
   const result = await route.run(store, {
     apiKey, query: url.searchParams, params: route.raw.map(decodeURIComponent),
@@ -129,6 +133,7 @@ async function respond(store: MailStore, { mode, authorize }: ApiOptions, reques
 }
 
 export function createApiServer(store: MailStore, options: ApiOptions): Server {
+  const failures = failureLimiter(options.maxAuthFailuresPerMinute ?? 30);
   return createServer(async (request: IncomingMessage, response: ServerResponse) => {
     const requestId = randomUUID();
     const sendJson = (status: number, body: unknown) => {
@@ -143,8 +148,11 @@ export function createApiServer(store: MailStore, options: ApiOptions): Server {
         response.writeHead(200, { 'content-type': dashboard[1], 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': DASHBOARD_CSP });
         return response.end(readFileSync(new URL(dashboard[0], import.meta.url)));
       }
-      sendJson(...await respond(store, options, request, url, requestId));
-    } catch (error) {
+      const [status, body] = await respond(store, options, failures, request, url, requestId);
+      if (status === 401) failures.record(request.socket.remoteAddress ?? 'unknown');
+      sendJson(status, body);
+    } catch (error: any) {
+      if (error.statusCode === 401) failures.record(request.socket.remoteAddress ?? 'unknown');
       sendJson(...failure(error, requestId));
     }
   });

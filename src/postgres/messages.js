@@ -3,6 +3,7 @@ import { randomUUID } from 'node:crypto';
 import { recipientsOf, suppressedError, dueAt, envelopeOf, withEnvelope, httpError, pageCursor, payloadHash, validateIdempotencyKey, validateLimit, validateMessage } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import { timestamp, openBodies, requireOwner, requireVerifiedDomain, transaction, senderRoute } from './context.js';
+import { requireAllowedSender } from '../access.js';
 import { storeAttachments } from './attachments.js';
 import { suppressedAmong } from './suppressions.js';
 export async function send(store, input) {
@@ -99,9 +100,10 @@ export async function replay(store, { apiKey, id }) {
     const owner = await requireOwner(store, apiKey, 'send');
     const scope = [owner.tenantId, owner.projectId, String(id)];
     return transaction(store, async (client) => {
-        const message = await client.query('SELECT status FROM postry_messages WHERE tenant_id=$1 AND project_id=$2 AND id::text=$3 FOR UPDATE', scope);
+        const message = await client.query('SELECT status,from_address FROM postry_messages WHERE tenant_id=$1 AND project_id=$2 AND id::text=$3 FOR UPDATE', scope);
         if (!message.rowCount)
             throw httpError('message not found', 404);
+        requireAllowedSender(owner.restrictions ?? {}, message.rows[0].from_address);
         if (!['failed', 'bounced', 'partial_bounce'].includes(message.rows[0].status))
             throw httpError('only a failed or bounced message can be replayed', 409);
         const pending = await client.query(`SELECT count(*)::integer AS count FROM postry_jobs WHERE tenant_id=$1 AND project_id=$2 AND status IN ('queued','processing')`, [owner.tenantId, owner.projectId]);

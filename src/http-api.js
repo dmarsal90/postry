@@ -4,6 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
 import { httpError, MAX_MESSAGE_BYTES } from './rules.js';
+import { failureLimiter } from './access.js';
 const DASHBOARD_FILES = new Map([
     ['/dashboard', ['../dashboard/index.html', 'text/html; charset=utf-8']],
     ['/dashboard.js', ['../dashboard/dashboard.js', 'text/javascript; charset=utf-8']],
@@ -44,6 +45,7 @@ const ROUTES = [
     ['POST', /^messages\/([^/]+)\/cancel$/, (s, c) => s.cancel({ apiKey: c.apiKey, id: c.params[0] })],
     ['POST', /^messages\/([^/]+)\/resolve$/, async (s, c) => s.resolveDelivery({ apiKey: c.apiKey, id: c.params[0], action: (await c.body()).action }), 200, 1024],
     ['POST', /^messages\/([^/]+)\/replay$/, (s, c) => s.replay({ apiKey: c.apiKey, id: c.params[0] }), 202],
+    ['GET', /^audit-events$/, (s, c) => listOf(s.listAuditEvents({ apiKey: c.apiKey, ...paging(c) }))],
     ['GET', /^connections$/, (s, c) => listOf(s.listConnections({ apiKey: c.apiKey }))],
     ['POST', /^connections$/, async (s, c) => { const { provider, redirectUri } = await c.body(); return s.startConnection({ apiKey: c.apiKey, provider, redirectUri }); }, 201, 2048],
     ['POST', /^connections\/smtp$/, async (s, c) => { const { address, host, port, secure, username, password, oauth2 } = await c.body(); return s.addSmtpConnection({ apiKey: c.apiKey, address, host, port, secure, username, password, oauth2 }); }, 201, 8192],
@@ -103,15 +105,18 @@ function matchRoute(method, pathname) {
     }
     return null;
 }
-async function respond(store, { mode, authorize }, request, url, requestId) {
+async function respond(store, { mode, authorize }, failures, request, url, requestId) {
     if (request.method === 'GET' && url.pathname === '/api/v1/health')
         return [200, { status: 'ok', mode }];
     const header = request.headers.authorization ?? '';
     const apiKey = header.startsWith('Bearer ') ? header.slice(7) : undefined;
-    // Writes are authenticated before any body is read.
-    if (request.method !== 'GET' && url.pathname.startsWith('/api/v1/') && !await authorize(apiKey))
-        return failure(httpError('unauthorized', 401), requestId);
+    const ip = request.socket.remoteAddress ?? 'unknown';
+    if (failures.blocked(ip))
+        return failure(httpError('too many failed sign-ins from this address', 429), requestId);
     const route = matchRoute(request.method, url.pathname);
+    // Writes are authenticated before any body is read, and every route also checks where the key may be used from.
+    if ((route || request.method !== 'GET') && url.pathname.startsWith('/api/v1/') && !await authorize(apiKey, ip))
+        return failure(httpError('unauthorized', 401), requestId);
     if (!route)
         return [404, { error: { code: 'not_found', message: 'route not found' }, requestId }];
     const result = await route.run(store, {
@@ -121,6 +126,7 @@ async function respond(store, { mode, authorize }, request, url, requestId) {
     return [typeof route.status === 'function' ? route.status(result) : route.status, result];
 }
 export function createApiServer(store, options) {
+    const failures = failureLimiter(options.maxAuthFailuresPerMinute ?? 30);
     return createServer(async (request, response) => {
         const requestId = randomUUID();
         const sendJson = (status, body) => {
@@ -136,9 +142,14 @@ export function createApiServer(store, options) {
                 response.writeHead(200, { 'content-type': dashboard[1], 'cache-control': 'no-store', 'x-content-type-options': 'nosniff', 'content-security-policy': DASHBOARD_CSP });
                 return response.end(readFileSync(new URL(dashboard[0], import.meta.url)));
             }
-            sendJson(...await respond(store, options, request, url, requestId));
+            const [status, body] = await respond(store, options, failures, request, url, requestId);
+            if (status === 401)
+                failures.record(request.socket.remoteAddress ?? 'unknown');
+            sendJson(status, body);
         }
         catch (error) {
+            if (error.statusCode === 401)
+                failures.record(request.socket.remoteAddress ?? 'unknown');
             sendJson(...failure(error, requestId));
         }
     });

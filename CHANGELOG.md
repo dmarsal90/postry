@@ -4,6 +4,7 @@
 
 - Autorización de cuentas Google y Microsoft con OAuth2 y PKCE: tokens cifrados, renovación y revocación, por proyecto. Todavía sin sincronización.
 - Envío opcional (`providerSending`) por Gmail API o Microsoft Graph para mensajes cuyo remitente es una cuenta conectada.
+- Auditoría por proyecto (`listAuditEvents`), claves restringidas por remitente o IP y límite de fallos de autenticación en la API (429). **Cambio de comportamiento:** una clave con `allowedIps` fuera de rango recibe 401. PostgreSQL pasa al esquema 12; SQLite al 14.
 - Recepción por IMAP (dependencia opcional `imapflow`): conexión de solo lectura, sincronización incremental manual y deduplicación; PostgreSQL pasa al esquema 11.
 - Conexiones SMTP propias con contraseña de aplicación u OAuth2 (XOAUTH2), TLS verificado y bloqueo de destinos privados.
 - Configuración `mode`/`database`/`queue`/`storage` validada antes de crear nada; `restore` valida antes de copiar. `dataDir` o `databaseFile` vacíos ahora son un error.

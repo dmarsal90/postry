@@ -358,6 +358,17 @@ paths:
                 properties:
                   data: { type: object, additionalProperties: { type: integer, minimum: 0 } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/audit-events:
+    get:
+      summary: Auditoría del proyecto; requiere el permiso manage
+      parameters:
+        - $ref: '#/components/parameters/Limit'
+        - $ref: '#/components/parameters/Before'
+        - $ref: '#/components/parameters/BeforeId'
+      responses:
+        '200': { description: Entradas, de la más reciente a la más antigua }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '403': { description: La clave no tiene el permiso manage }
   /api/v1/events:
     get:
       summary: Lista eventos del proyecto autenticado

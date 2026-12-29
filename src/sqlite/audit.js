@@ -1,0 +1,24 @@
+// SQLite: storage of the audit trail.
+import { randomUUID } from 'node:crypto';
+import { validateLimit } from '../rules.js';
+import { authenticate, now, page, requireOwner } from './context.js';
+export const auditSink = (store) => ({
+    actor(input) {
+        if (input?.apiKey === undefined)
+            return input?.tenantId && input?.projectId ? { tenantId: input.tenantId, projectId: input.projectId, keyId: null } : null;
+        const key = authenticate(store, input.apiKey);
+        return key && { tenantId: key.tenant_id, projectId: key.project_id, keyId: key.id };
+    },
+    record({ tenantId, projectId, keyId, action, target, outcome }) {
+        // An action on a project that does not exist has no trail to join.
+        store.db.prepare(`INSERT INTO audit_events(id,tenant_id,project_id,key_id,action,target,outcome,created_at)
+      SELECT ?,tenant_id,id,?,?,?,?,? FROM projects WHERE tenant_id=? AND id=?`).run(randomUUID(), keyId, action, target, outcome, now(), tenantId, projectId);
+    },
+});
+export function listAuditEvents(store, { apiKey, limit = 50, before, beforeId } = {}) {
+    const cursor = page(before, beforeId, 'created_at');
+    const owner = requireOwner(store, apiKey, 'manage');
+    validateLimit(limit);
+    return store.db.prepare(`SELECT id,key_id AS keyId,action,target,outcome,created_at AS createdAt FROM audit_events
+    WHERE tenant_id=? AND project_id=? ${cursor.sql} ${cursor.order} LIMIT ?`).all(owner.tenant_id, owner.project_id, ...cursor.args, limit);
+}

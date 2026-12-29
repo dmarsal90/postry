@@ -6,10 +6,10 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 
 | Estado | Requisitos |
 |---|---|
-| IMPLEMENTED_VERIFIED | 44 |
+| IMPLEMENTED_VERIFIED | 46 |
 | IMPLEMENTED_NOT_VERIFIED | 5 |
-| PARTIAL | 37 |
-| NOT_IMPLEMENTED | 24 |
+| PARTIAL | 38 |
+| NOT_IMPLEMENTED | 21 |
 | Total | 110 |
 
 ## §3 Modos y distribución
@@ -124,15 +124,15 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | G02 | Deny by default, scopes y aislamiento por tenant | IMPLEMENTED_VERIFIED | v2/v3/v5 audit |
 | G03 | RBAC/ABAC y separación administrador/usuario | NOT_IMPLEMENTED | solo scopes de API key |
 | G04 | API keys: aleatorias, hash, expiración, rotación, revocación | IMPLEMENTED_VERIFIED | access.audit |
-| G05 | Allowlists por clave | NOT_IMPLEMENTED | - |
+| G05 | Allowlists por clave | IMPLEMENTED_VERIFIED | `allowedSenders` y `allowedIps` por clave (`audit-limits.audit.mjs`) |
 | G06 | AEAD con AAD por registro y rotación | IMPLEMENTED_VERIFIED | contract.audit |
 | G07 | Envelope encryption y cifrado siempre en producción | PARTIAL | optativo; clave del integrador |
-| G08 | Fuerza bruta y abuso por cuenta/IP en API | NOT_IMPLEMENTED | solo tasa SMTP por IP |
+| G08 | Fuerza bruta y abuso por cuenta/IP en API | PARTIAL | límite de fallos por IP en la API y tasa SMTP por IP; sin límite por cuenta hasta que haya usuarios |
 | G09 | Validación, SQL parametrizado, CRLF, smuggling, CSP | IMPLEMENTED_VERIFIED | v1-v3 audit |
 | G10 | SSRF con IP fijada y excepción administrativa | IMPLEMENTED_VERIFIED | v3 transport.audit |
 | G11 | Adjuntos: límites, nombres, scanner, content-disposition | PARTIAL | límites, nombre validado y `Content-Disposition: attachment`; sin scanner |
 | G12 | Puertos Scanner/SpamClassifier con estado not_scanned | NOT_IMPLEMENTED | - |
-| G13 | Auditoría de uso y administración | NOT_IMPLEMENTED | solo eventos de entrega |
+| G13 | Auditoría de uso y administración | IMPLEMENTED_VERIFIED | `listAuditEvents`: acciones, lecturas de contenido y rechazos (`audit-limits.audit.mjs`) |
 | G14 | Exportación, borrado y retención por tenant | PARTIAL | purge manual; sin exportación |
 | G15 | Backups consistentes y cifrados, restore drill, RPO/RTO | PARTIAL | backup SQLite con checksum; sin cifrado ni RPO |
 | G16 | Health/readiness, shutdown ordenado, límites | PARTIAL | sin readiness |

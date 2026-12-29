@@ -16,6 +16,7 @@ export declare class PostryClient {
   sendDraft(id: string, options?: { idempotencyKey?: string }): Promise<any>;
   saveTemplate(template: Record<string, unknown>): Promise<any>;
   renderTemplate(name: string, variables?: Record<string, unknown>): Promise<any>;
+  listAuditEvents(options?: Page): Promise<any>;
   listEvents(options?: Page): Promise<any>;
   queueStats(): Promise<any>;
   replayMessage(id: string): Promise<any>;

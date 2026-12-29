@@ -1,14 +1,14 @@
 import { resolveTxt } from 'node:dns/promises';
 import { Pool } from 'pg';
 import type { PoolClient } from 'pg';
-import { normalizeLimits } from './access.js';
+import { normalizeLimits, ipAllowed } from './access.js';
 import { DEFAULT_MAX_ATTEMPTS, DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
 import { createApiServer, listenServer } from './http-api.js';
 import { PostgresQueue } from './postgres-queue.js';
 import { createVault } from './vault.js';
 import { assertKnownOptions } from './rules.js';
 import { validateWebhook } from './webhook.js';
-import type { Limits, ListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, BlobStore, OAuthClients, SmtpConnectionOptions } from '../types/common.js';
+import type { Limits, HttpListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, BlobStore, OAuthClients, SmtpConnectionOptions } from '../types/common.js';
 import type { PostgresStoreOptions } from '../types/postgres-store.js';
 import type { Closer } from './http-api.js';
 import { assertInteger, authenticate } from './postgres/context.js';
@@ -24,6 +24,8 @@ import * as suppressionsOps from './postgres/suppressions.js';
 import * as templatesOps from './postgres/templates.js';
 import * as attachmentsOps from './postgres/attachments.js';
 import * as connectionOps from './connections.js';
+import { audit } from './audit.js';
+import * as auditOps from './postgres/audit.js';
 import { environment } from './postgres/connections.js';
 import { validateSmtpOptions } from './smtp-connection.js';
 import { validateOAuthClients } from './oauth.js';
@@ -88,6 +90,7 @@ export class PostgresStore {
     this.smtpConnections = validateSmtpOptions(options.smtpConnections);
     this.revalidatedAt = 0;
     this.webhook = validateWebhook(webhook);
+    audit(this, auditOps.auditSink(this));
   }
   migrate(...args: Args<typeof maintenanceOps.migrate>) { return maintenanceOps.migrate(this, ...args); }
   createTenant(...args: Args<typeof accountsOps.createTenant>) { return accountsOps.createTenant(this, ...args); }
@@ -121,6 +124,7 @@ export class PostgresStore {
   startWorker(...args: Args<typeof queueOps.startWorker>) { return queueOps.startWorker(this, ...args); }
   listMailboxMessages(...args: Args<typeof mailboxesOps.listMailboxMessages>) { return mailboxesOps.listMailboxMessages(this, ...args); }
   listThreads(...args: Args<typeof mailboxesOps.listThreads>) { return mailboxesOps.listThreads(this, ...args); }
+  listAuditEvents(...args: Args<typeof auditOps.listAuditEvents>) { return auditOps.listAuditEvents(this, ...args); }
   listEvents(...args: Args<typeof eventsOps.listEvents>) { return eventsOps.listEvents(this, ...args); }
   send(...args: Args<typeof messagesOps.send>) { return messagesOps.send(this, ...args); }
   listMessages(...args: Args<typeof messagesOps.listMessages>) { return messagesOps.listMessages(this, ...args); }
@@ -148,12 +152,15 @@ export class PostgresStore {
   failMessage(...args: Args<typeof queueOps.failMessage>) { return queueOps.failMessage(this, ...args); }
   dispatchEvents(...args: Args<typeof eventsOps.dispatchEvents>) { return eventsOps.dispatchEvents(this, ...args); }
   queueStats(...args: Args<typeof queueOps.queueStats>) { return queueOps.queueStats(this, ...args); }
-  listenApi({ host = '127.0.0.1', port = 0 }: ListenOptions = {}) {
+  listenApi({ host = '127.0.0.1', port = 0, maxAuthFailuresPerMinute }: HttpListenOptions = {}) {
     if (!['127.0.0.1', '::1', 'localhost'].includes(host)) throw new Error('PostgreSQL API can only bind to loopback in this release');
-    const server = createApiServer(this, { mode: 'postgres', authorize: async (apiKey) => Boolean(await authenticate(this, apiKey)) });
+    const server = createApiServer(this, { mode: 'postgres', maxAuthFailuresPerMinute, authorize: async (apiKey, ip) => {
+      const key = await authenticate(this, apiKey);
+      return Boolean(key) && ipAllowed(key!.restrictions ?? {}, ip);
+    } });
     return listenServer(server, { host, port }, this.listeners);
   }
-  listen(options?: ListenOptions) { return this.listenApi(options); }
+  listen(options?: HttpListenOptions) { return this.listenApi(options); }
   async close() {
     await Promise.all([...this.workers].map((worker) => worker.close()));
     await Promise.all([...this.listeners].map((close) => close()));

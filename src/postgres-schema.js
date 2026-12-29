@@ -22,6 +22,7 @@ export async function applyPostgresSchema(pool) {
       created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
       FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
     ALTER TABLE postry_api_keys ADD COLUMN IF NOT EXISTS expires_at TIMESTAMPTZ;
+    ALTER TABLE postry_api_keys ADD COLUMN IF NOT EXISTS restrictions JSONB NOT NULL DEFAULT '{}';
     DO $$ BEGIN
       IF EXISTS (SELECT 1 FROM pg_constraint WHERE conrelid='postry_verified_domains'::regclass AND contype='p'
         AND pg_get_constraintdef(oid)='PRIMARY KEY (domain)') THEN
@@ -125,6 +126,10 @@ export async function applyPostgresSchema(pool) {
     CREATE TABLE IF NOT EXISTS postry_imported_messages (tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT NOT NULL, source_hash CHAR(64) NOT NULL,
       created_at TIMESTAMPTZ(3) NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY(tenant_id,project_id,mailbox_id,source_hash),
       FOREIGN KEY(tenant_id,project_id,mailbox_id) REFERENCES postry_mailboxes(tenant_id,project_id,id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_audit_events (id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, key_id TEXT, action TEXT NOT NULL,
+      target TEXT, outcome TEXT NOT NULL, created_at TIMESTAMPTZ(3) NOT NULL DEFAULT clock_timestamp(),
+      FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);
+    CREATE INDEX IF NOT EXISTS postry_audit_scope_created ON postry_audit_events(tenant_id,project_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS postry_suppressions (tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, address TEXT NOT NULL, reason TEXT NOT NULL,
       created_at TIMESTAMPTZ(3) NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY(tenant_id,project_id,address),
       FOREIGN KEY(tenant_id,project_id) REFERENCES postry_projects(tenant_id,id) ON DELETE CASCADE);

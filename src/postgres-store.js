@@ -1,6 +1,6 @@
 import { resolveTxt } from 'node:dns/promises';
 import { Pool } from 'pg';
-import { normalizeLimits } from './access.js';
+import { normalizeLimits, ipAllowed } from './access.js';
 import { DEFAULT_MAX_ATTEMPTS, DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
 import { createApiServer, listenServer } from './http-api.js';
 import { PostgresQueue } from './postgres-queue.js';
@@ -20,6 +20,8 @@ import * as suppressionsOps from './postgres/suppressions.js';
 import * as templatesOps from './postgres/templates.js';
 import * as attachmentsOps from './postgres/attachments.js';
 import * as connectionOps from './connections.js';
+import { audit } from './audit.js';
+import * as auditOps from './postgres/audit.js';
 import { environment } from './postgres/connections.js';
 import { validateSmtpOptions } from './smtp-connection.js';
 import { validateOAuthClients } from './oauth.js';
@@ -82,6 +84,7 @@ export class PostgresStore {
         this.smtpConnections = validateSmtpOptions(options.smtpConnections);
         this.revalidatedAt = 0;
         this.webhook = validateWebhook(webhook);
+        audit(this, auditOps.auditSink(this));
     }
     migrate(...args) { return maintenanceOps.migrate(this, ...args); }
     createTenant(...args) { return accountsOps.createTenant(this, ...args); }
@@ -115,6 +118,7 @@ export class PostgresStore {
     startWorker(...args) { return queueOps.startWorker(this, ...args); }
     listMailboxMessages(...args) { return mailboxesOps.listMailboxMessages(this, ...args); }
     listThreads(...args) { return mailboxesOps.listThreads(this, ...args); }
+    listAuditEvents(...args) { return auditOps.listAuditEvents(this, ...args); }
     listEvents(...args) { return eventsOps.listEvents(this, ...args); }
     send(...args) { return messagesOps.send(this, ...args); }
     listMessages(...args) { return messagesOps.listMessages(this, ...args); }
@@ -142,10 +146,13 @@ export class PostgresStore {
     failMessage(...args) { return queueOps.failMessage(this, ...args); }
     dispatchEvents(...args) { return eventsOps.dispatchEvents(this, ...args); }
     queueStats(...args) { return queueOps.queueStats(this, ...args); }
-    listenApi({ host = '127.0.0.1', port = 0 } = {}) {
+    listenApi({ host = '127.0.0.1', port = 0, maxAuthFailuresPerMinute } = {}) {
         if (!['127.0.0.1', '::1', 'localhost'].includes(host))
             throw new Error('PostgreSQL API can only bind to loopback in this release');
-        const server = createApiServer(this, { mode: 'postgres', authorize: async (apiKey) => Boolean(await authenticate(this, apiKey)) });
+        const server = createApiServer(this, { mode: 'postgres', maxAuthFailuresPerMinute, authorize: async (apiKey, ip) => {
+                const key = await authenticate(this, apiKey);
+                return Boolean(key) && ipAllowed(key.restrictions ?? {}, ip);
+            } });
         return listenServer(server, { host, port }, this.listeners);
     }
     listen(options) { return this.listenApi(options); }

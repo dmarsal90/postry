@@ -116,6 +116,10 @@ export class PostryClient {
     return this.#request('/api/v1/queue');
   }
 
+  listAuditEvents({ limit = 50, before, beforeId }: Page = {}) {
+    return this.#request(`/api/v1/audit-events?${page(limit, before, beforeId)}`);
+  }
+
   listEvents({ limit = 50, before, beforeId }: Page = {}) {
     return this.#request(`/api/v1/events?${page(limit, before, beforeId)}`);
   }

@@ -2,10 +2,11 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
-import { forbidden, limitReached } from '../access.js';
+import { forbidden, limitReached, requireAllowedSender } from '../access.js';
 import { domainOfAddress } from '../domain-verification.js';
 import { httpError, pageCursor } from '../rules.js';
 import { encryptionContext } from '../vault.js';
+export const restrictionsOf = (owner) => JSON.parse(owner.restrictions_json);
 export const now = () => new Date().toISOString();
 export const digest = (secret) => createHash('sha256').update(secret).digest();
 export const json = (value) => JSON.stringify(value);
@@ -44,6 +45,8 @@ export function senderRoute(store, { tenant_id: tenantId, project_id: projectId 
         .get(tenantId, projectId, from.toLowerCase());
 }
 export function requireVerifiedDomain(store, owner, address, resource) {
+    if (resource === 'sender')
+        requireAllowedSender(restrictionsOf(owner), address);
     // Mail for a connected account leaves only through that account's server, which decides what it may send as; Postry never signs it.
     if (resource === 'sender' && senderRoute(store, owner, address))
         return;
@@ -58,7 +61,7 @@ export function requireVerifiedDomain(store, owner, address, resource) {
 export function authenticate(store, secret, scope) {
     if (typeof secret !== 'string' || secret.length < 20 || secret.length > 256)
         return null;
-    const key = store.db.prepare('SELECT tenant_id,project_id,scopes FROM api_keys WHERE digest=? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>?)')
+    const key = store.db.prepare('SELECT id,tenant_id,project_id,scopes,restrictions_json FROM api_keys WHERE digest=? AND revoked_at IS NULL AND (expires_at IS NULL OR expires_at>?)')
         .get(digest(secret), now());
     if (!key)
         return null;
