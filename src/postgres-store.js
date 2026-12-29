@@ -2,6 +2,7 @@ import { resolveTxt } from 'node:dns/promises';
 import { Pool } from 'pg';
 import { normalizeLimits, ipAllowed } from './access.js';
 import { DEFAULT_MAX_ATTEMPTS, DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
+import { startSubmission } from './inbound-smtp.js';
 import { createApiServer, listenServer } from './http-api.js';
 import { PostgresQueue } from './postgres-queue.js';
 import { createVault } from './vault.js';
@@ -121,6 +122,14 @@ export class PostgresStore {
     renderTemplate(...args) { return templatesOps.renderTemplate(this, ...args); }
     storeInbound(...args) { return inboundOps.storeInbound(this, ...args); }
     listenSmtp(...args) { return inboundOps.listenSmtp(this, ...args); }
+    // Ports 587 (STARTTLS) and 465 (implicitTls) are the caller's choice; the password is a key or user token.
+    listenSubmission(options = {}) {
+        return startSubmission({ ...options, allowRemote: false, listeners: this.listeners, send: (input) => this.send(input),
+            authorize: async (secret, ip) => {
+                const owner = await authenticate(this, secret, 'send', true);
+                return Boolean(owner) && ipAllowed(owner.restrictions ?? {}, ip);
+            } });
+    }
     startWorker(...args) { return queueOps.startWorker(this, ...args); }
     createUser(...args) { return userOps.createUser(this, ...args); }
     listUsers(...args) { return userOps.listUsers(this, ...args); }

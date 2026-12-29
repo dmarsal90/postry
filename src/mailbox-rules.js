@@ -30,7 +30,7 @@ export function validateChanges({ read, folder, labels }) {
         ...(labels === undefined ? {} : { labels: [...new Set(labels.map((item) => label(item, 'labels[]')))] }) };
 }
 // What arrived may carry names and types Postry would not send; the bytes travel unchanged.
-function sendable({ filename, contentType, content }) {
+export function sendable({ filename, contentType, content }) {
     let name = filename.replace(/[\\/\u0000-\u001f\u007f]/g, '_');
     while (Buffer.byteLength(name) > 100)
         name = name.slice(1);

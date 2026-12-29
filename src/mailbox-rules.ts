@@ -35,7 +35,7 @@ export function validateChanges({ read, folder, labels }: InboundChanges): { rea
 export interface Source { raw: Buffer; status: string; mailboxAddress: string }
 
 // What arrived may carry names and types Postry would not send; the bytes travel unchanged.
-function sendable({ filename, contentType, content }: Attachment) {
+export function sendable({ filename, contentType, content }: Pick<Attachment, 'filename' | 'contentType' | 'content'>) {
   let name = filename.replace(/[\\/\u0000-\u001f\u007f]/g, '_');
   while (Buffer.byteLength(name) > 100) name = name.slice(1);
   return { filename: name === '.' || name === '..' ? 'attachment' : name,

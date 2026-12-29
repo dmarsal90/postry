@@ -1,13 +1,15 @@
-// SMTP receiving adapter shared by both backends: protocol, limits and sender authentication.
+// The SMTP server adapter shared by both backends: receiving (protocol, limits, sender authentication) and submission.
 // Storage is supplied by the backend: findRecipient, countMessage and store.
 import { simpleParser } from 'mailparser';
 import { SMTPServer } from 'smtp-server';
-import { connectionLimiter } from './access.js';
+import { connectionLimiter, failureLimiter } from './access.js';
+import { toMessage } from './submission.js';
 import { verifyDkim } from './dkim.js';
 import { evaluateDmarc, evaluateSpf } from './domain-auth.js';
 import { parseDeliveryStatusReport } from './dsn.js';
 import { httpError } from './rules.js';
 import { scanMessage } from './mailbox-rules.js';
+export const MAX_SUBMISSION_BYTES = 15 * 1024 * 1024;
 const LOOPBACK_PEERS = ['127.0.0.1', '::1', '::ffff:127.0.0.1'];
 const smtpError = (message, responseCode) => Object.assign(new Error(message), { responseCode });
 const domainOf = (value) => value.split('@').at(-1)?.toLowerCase() ?? '';
@@ -87,6 +89,35 @@ async function receive(stream, session, { maxMessageBytes, maxMessagesPerMinuteP
         report: sender ? null : parseDeliveryStatusReport(raw.toString('utf8')),
     });
 }
+function listenOn(smtp, { host, port, listeners, onError }) {
+    smtp.on('error', (error) => {
+        try {
+            onError({ code: safeCode(error, 'smtp_server_error') });
+        }
+        catch { /* observers must not crash the listener */ }
+    });
+    return new Promise((resolveListen, reject) => {
+        smtp.once('error', reject);
+        smtp.listen(port, host, () => {
+            smtp.removeListener('error', reject);
+            let closed = false;
+            const close = () => new Promise((resolveClose, rejectClose) => {
+                if (closed)
+                    return resolveClose();
+                closed = true;
+                smtp.close((error) => {
+                    listeners.delete(close);
+                    if (error)
+                        rejectClose(error);
+                    else
+                        resolveClose();
+                });
+            });
+            listeners.add(close);
+            resolveListen({ host, port: smtp.server.address().port, close });
+        });
+    });
+}
 export async function startInboundSmtp({ host, port, key, cert, requireTls = false, maxMessageBytes, maxMessagesPerMinutePerIp, maxConnectionsPerIp, domainAuth = {}, scanner, allowRemote = false, onError = () => { }, findRecipient, countMessage, store, listeners }) {
     const connections = connectionLimiter(maxConnectionsPerIp);
     const smtp = new SMTPServer({
@@ -129,31 +160,58 @@ export async function startInboundSmtp({ host, port, key, cert, requireTls = fal
                 .catch((error) => callback(error.responseCode ? error : smtpError('temporary storage error', 451)));
         },
     });
-    smtp.on('error', (error) => {
-        try {
-            onError({ code: safeCode(error, 'smtp_server_error') });
-        }
-        catch { /* observers must not crash the listener */ }
-    });
-    return new Promise((resolveListen, reject) => {
-        smtp.once('error', reject);
-        smtp.listen(port, host, () => {
-            smtp.removeListener('error', reject);
-            let closed = false;
-            const close = () => new Promise((resolveClose, rejectClose) => {
-                if (closed)
-                    return resolveClose();
-                closed = true;
-                smtp.close((error) => {
-                    listeners.delete(close);
-                    if (error)
-                        rejectClose(error);
-                    else
-                        resolveClose();
+    return listenOn(smtp, { host, port, listeners, onError });
+}
+export async function startSubmission({ host = '127.0.0.1', port = 0, key, cert, implicitTls = false, maxConnectionsPerIp = 10, maxAuthFailuresPerMinute = 10, allowRemote, listeners, authorize, send, onError = () => { } }) {
+    if (!['127.0.0.1', '::1', 'localhost'].includes(host) && !allowRemote)
+        throw new Error('public submission listener requires allowPublicSmtp: true');
+    if (!key || !cert)
+        throw new Error('submission requires a TLS key and cert: passwords never travel in clear text');
+    const connections = connectionLimiter(maxConnectionsPerIp);
+    const failures = failureLimiter(maxAuthFailuresPerMinute);
+    const smtp = new SMTPServer({
+        name: 'localhost', key, cert, secure: implicitTls, authMethods: ['PLAIN', 'LOGIN'], allowInsecureAuth: false, authOptional: false,
+        size: MAX_SUBMISSION_BYTES, maxClients: 100, maxRecipients: 100, disableReverseLookup: true, logger: false,
+        onConnect: (session, callback) => callback(connections.admit(session) ? undefined : smtpError('too many connections from this address', 421)),
+        onClose: (session) => connections.release(session),
+        // The password is an API key or a user token. The user name is not used: the secret alone says who is calling.
+        onAuth: (auth, session, callback) => {
+            const ip = session.remoteAddress ?? 'unknown';
+            if (failures.blocked(ip))
+                return callback(smtpError('too many failed sign-ins from this address', 421));
+            void (async () => authorize(auth.password ?? '', ip))().catch(() => false).then((allowed) => {
+                if (!allowed) {
+                    failures.record(ip);
+                    return callback(smtpError('authentication failed', 535));
+                }
+                callback(null, { user: auth.password });
+            });
+        },
+        onData: (stream, session, callback) => {
+            const chunks = [];
+            let size = 0;
+            stream.on('data', (chunk) => { size += chunk.length; if (size <= MAX_SUBMISSION_BYTES)
+                chunks.push(chunk); });
+            stream.once('error', () => callback(smtpError('message stream failed', 451)));
+            stream.once('end', () => {
+                if (size > MAX_SUBMISSION_BYTES || stream.sizeExceeded)
+                    return callback(smtpError('message too large', 552));
+                const { mailFrom, rcptTo } = session.envelope;
+                void (async () => {
+                    const parsed = await simpleParser(Buffer.concat(chunks)).catch(() => { throw smtpError('message parsing failed', 554); });
+                    const message = toMessage(parsed, mailFrom ? mailFrom.address : '', rcptTo.map((item) => item.address));
+                    return send({ ...message, apiKey: session.user });
+                })().then((result) => callback(null, `Queued as ${result.id}`)).catch((error) => {
+                    if (error.responseCode)
+                        return callback(error);
+                    const status = error.statusCode ?? 500;
+                    // Refusals are final and explained; anything unexpected asks the client to try again, saying nothing.
+                    if (status >= 500)
+                        return callback(smtpError('temporary failure, try again later', 451));
+                    callback(smtpError(error.message, status === 429 ? 452 : status === 413 ? 552 : 554));
                 });
             });
-            listeners.add(close);
-            resolveListen({ host, port: smtp.server.address().port, close });
-        });
+        },
     });
+    return listenOn(smtp, { host, port, listeners, onError });
 }

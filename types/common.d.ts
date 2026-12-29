@@ -95,6 +95,10 @@ export interface UserStore {
   signIn(input: SignInInput): Promise<UserToken>;
   signOut(input: { apiKey?: string }): Awaitable<{ signedOut: boolean }>;
 }
+export interface SubmissionListenOptions {
+  host?: string; port?: number; key?: string | Buffer; cert?: string | Buffer; implicitTls?: boolean;
+  maxConnectionsPerIp?: number; maxAuthFailuresPerMinute?: number; onError?: (error: { code: string }) => void;
+}
 export interface Scanner { scan(rawMime: Buffer): { verdict: 'clean' | 'spam' | 'infected' } | Promise<{ verdict: 'clean' | 'spam' | 'infected' }> }
 export interface RuleInput { from?: string | null; subject?: string | null; folder?: string | null; labels?: string[]; read?: boolean; quarantine?: boolean }
 export interface InboundRule { id: string; mailboxId: string | null; from: string | null; subject: string | null; folder: string | null; labels: string[]; read: boolean; quarantine: boolean }
@@ -203,6 +207,7 @@ export interface StoreRuntime {
   deliverNext(options?: ClaimOptions): Promise<unknown>;
   listen(options?: HttpListenOptions): Promise<Listener>;
   listenSmtp(options?: SmtpListenOptions): Promise<Listener>;
+  listenSubmission(options?: SubmissionListenOptions): Promise<Listener>;
   startWorker(options?: WorkerOptions): Worker;
   close(): Promise<void>;
 }

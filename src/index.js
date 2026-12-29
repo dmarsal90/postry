@@ -6,6 +6,7 @@ import { LocalBlobStore } from './attachments.js';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeLimits, ipAllowed } from './access.js';
 import { DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
+import { startSubmission } from './inbound-smtp.js';
 import { createApiServer, listenServer } from './http-api.js';
 import { migrateSqlite } from './sqlite-schema.js';
 import { createVault } from './vault.js';
@@ -235,6 +236,15 @@ export class Postry {
         return listenServer(server, { host, port }, this.listeners);
     }
     listenSmtp(...args) { return inboundOps.listenSmtp(this, ...args); }
+    // Ports 587 (STARTTLS) and 465 (implicitTls) are the caller's choice; the password is a key or user token.
+    listenSubmission(options = {}) {
+        assertOpen(this);
+        return startSubmission({ ...options, allowRemote: this.allowPublicSmtp, listeners: this.listeners, send: (input) => this.send(input),
+            authorize: (secret, ip) => {
+                const owner = authenticate(this, secret, 'send', true);
+                return Boolean(owner) && ipAllowed(restrictionsOf(owner), ip);
+            } });
+    }
     backup(...args) { return maintenanceOps.backup(this, ...args); }
     async close() {
         if (this.closed)

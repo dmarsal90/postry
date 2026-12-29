@@ -177,6 +177,16 @@ El operador gestiona los usuarios desde la librería (como las claves): `createU
 
 HTTP: `POST /api/v1/sessions` (`projectId`, `email`, `password`; sin clave) y `DELETE /api/v1/sessions`. Cliente: `PostryClient.signIn(...)` y `signOut()`. La API solo escucha en loopback; si la publicas detrás de un proxy, exige HTTPS.
 
+## Envío desde un cliente de correo (submission)
+
+`listenSubmission({ host, port, key, cert, implicitTls })` abre un servidor de envío autenticado: con STARTTLS (puerto 587) o, con `implicitTls: true`, TLS desde el principio (465). El puerto lo eliges tú (por defecto, uno libre). Exige `key` y `cert`, escucha en loopback y una dirección pública necesita `allowPublicSmtp: true` (`PostgresStore` solo loopback).
+
+- **Contraseña:** una clave con permiso `send` o un token de usuario. El nombre de usuario se ignora. Se respetan remitentes e IP permitidos; un `member` solo envía desde sus buzones.
+- El mensaje pasa por `send`: dominio verificado, supresiones, límites, cola y auditoría. `From` debe ser una sola dirección igual a `MAIL FROM`, y al menos un destinatario debe figurar en `To`. Los destinatarios que no estén en `To` ni `Cc` van como copia oculta.
+- **Postry vuelve a componer el mensaje:** conserva destinatarios, `Reply-To`, asunto, texto, HTML, adjuntos, `In-Reply-To` y `References`. Se pierden el nombre visible del remitente, otras cabeceras, las imágenes incrustadas por `cid` (llegan como adjuntos) y cualquier firma S/MIME o PGP.
+- Límites: 15 MiB, 100 destinatarios, 10 conexiones por IP y 10 autenticaciones fallidas por IP y minuto. Un reintento con el mismo `Message-ID` y destinatarios no duplica el envío.
+- **Configura el cliente con TLS obligatorio.** La librería anuncia `AUTH` antes de STARTTLS y lo rechaza (538), pero un cliente mal configurado habría enviado ya la contraseña en claro. En una red que no controles usa `implicitTls`.
+
 ## Auditoría
 
 `listAuditEvents({ apiKey, limit, before, beforeId })` (permiso `manage`; `GET /api/v1/audit-events`) devuelve quién (`keyId`, `null` si lo hizo el operador desde la librería), qué (`action`, el nombre del método), sobre qué (`target`, un identificador o dirección) y el resultado: `ok`, `denied` (401 o 403) o `failed`. Se registran los envíos, los cambios de configuración y las lecturas de contenido (`getMessage`, `getAttachment`, `listMailboxMessages`, `getInboundMessage`); nunca cuerpos ni secretos.
