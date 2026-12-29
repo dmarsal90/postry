@@ -2,8 +2,16 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { PostryClient } from '../../../src/client.js';
+import { PostgresStore } from '../../../src/postgres-store.js';
 import { message, sink } from '../../v2/tests/helpers.mjs';
 import { both } from '../../v5/tests/helpers.mjs';
+
+test('closing a PostgreSQL store twice is harmless', async () => {
+  // No server is needed: nothing connects before the first query.
+  const store = new PostgresStore({ connectionString: 'postgres://postgres@127.0.0.1:1/none' });
+  await Promise.all([store.close(), store.close()]);
+  await store.close();
+});
 
 const call = (work) => new Promise((resolve) => resolve(work()));
 

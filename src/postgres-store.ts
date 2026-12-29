@@ -54,6 +54,7 @@ export class PostgresStore {
   listeners: Set<Closer>;
   workers: Set<Worker>;
   smtpTransport: SmtpTransport | null;
+  closing?: Promise<void>;
   domainResolver: TxtResolver;
   limits: Required<Limits>;
   vault: ReturnType<typeof createVault>;
@@ -211,10 +212,14 @@ export class PostgresStore {
     return listenServer(server, { host, port }, this.listeners);
   }
   listen(options?: HttpListenOptions) { return this.listenApi(options); }
-  async close() {
-    await Promise.all([...this.workers].map((worker) => worker.close()));
-    await Promise.all([...this.listeners].map((close) => close()));
-    this.pool.removeListener('error', this.onPoolError);
-    if (this.ownsPool) await this.pool.end();
+  close() {
+    // A pool can only be ended once; a second close waits for the first.
+    this.closing ??= (async () => {
+      await Promise.all([...this.workers].map((worker) => worker.close()));
+      await Promise.all([...this.listeners].map((close) => close()));
+      this.pool.removeListener('error', this.onPoolError);
+      if (this.ownsPool) await this.pool.end();
+    })();
+    return this.closing;
   }
 }
