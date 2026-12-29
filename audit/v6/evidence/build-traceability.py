@@ -46,7 +46,7 @@ A09|Modelo: identidades remitentes, folders/labels, attachments, inbound routes,
 section('§5 Correo y entrega', '''
 C01|Dominios con prueba DNS y revalidación|V|v2/v3 audit
 C02|Buzones y alias|V|contract.audit
-C03|Reglas de recepción|N|-
+C03|Reglas de recepción|V|`createRule`: filtros por remitente y asunto (`inbound-rules.audit.mjs`)
 C04|Envío from, to, asunto, texto, HTML, idempotency key|V|contract.audit
 C05|cc, bcc, replyTo, headers permitidos|V|`messaging.audit.mjs`, ambos backends
 C06|Adjuntos en envío y lectura|V|envío y lectura (enviados y recibidos), `messaging.audit.mjs`; drafts sin adjuntos
@@ -68,11 +68,11 @@ C21|DLQ y replay auditado|P|`replay` con evento; no registra quién lo pidió
 C22|Cuotas por proyecto, tamaño, destinatarios y tasa|P|sin cuota por cuenta/dominio ni concurrencia saliente
 C23|Receptor sin relay, 250 tras persistir, límites|V|suite y v3 audit
 C24|Submission autenticado 587/465|N|AUTH deshabilitado en el receptor
-C25|Gestión de postmaster/abuse|N|-
+C25|Gestión de postmaster/abuse|V|se aceptan en dominios verificados con buzón (`inbound-rules.audit.mjs`)
 C26|Bandeja: MIME original, hilos, paginación|V|contract.audit
 C27|Leído, folders/labels, búsqueda, respuesta/reenvío|V|`listMailboxMessages` con filtros, `updateInboundMessage`, `replyToMessage`, `forwardMessage` (`mailbox-reading.audit.mjs`)
-C28|Catch-all opt-in|N|-
-C29|Cuarentena con liberación auditada|P|se marca; sin API de liberación
+C28|Catch-all opt-in|V|`setDomainRouting`, desactivado por defecto (`inbound-rules.audit.mjs`)
+C29|Cuarentena con liberación auditada|V|`releaseMessage`, queda en la auditoría (`inbound-rules.audit.mjs`)
 C30|Drafts|V|contract.audit
 ''')
 section('§5 Proveedores', '''
@@ -108,7 +108,7 @@ G08|Fuerza bruta y abuso por cuenta/IP en API|P|límite de fallos por IP en la A
 G09|Validación, SQL parametrizado, CRLF, smuggling, CSP|V|v1-v3 audit
 G10|SSRF con IP fijada y excepción administrativa|V|v3 transport.audit
 G11|Adjuntos: límites, nombres, scanner, content-disposition|P|límites, nombre validado y `Content-Disposition: attachment`; sin scanner
-G12|Puertos Scanner/SpamClassifier con estado not_scanned|N|-
+G12|Puertos Scanner/SpamClassifier con estado not_scanned|V|opción `scanner`, un solo puerto para ambos; sin motor incluido (`inbound-rules.audit.mjs`)
 G13|Auditoría de uso y administración|V|`listAuditEvents`: acciones, lecturas de contenido y rechazos (`audit-limits.audit.mjs`)
 G14|Exportación, borrado y retención por tenant|P|purge manual; sin exportación
 G15|Backups consistentes y cifrados, restore drill, RPO/RTO|P|backup SQLite con checksum; sin cifrado ni RPO

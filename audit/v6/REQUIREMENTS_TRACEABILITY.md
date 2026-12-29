@@ -6,10 +6,10 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 
 | Estado | Requisitos |
 |---|---|
-| IMPLEMENTED_VERIFIED | 47 |
+| IMPLEMENTED_VERIFIED | 52 |
 | IMPLEMENTED_NOT_VERIFIED | 5 |
-| PARTIAL | 38 |
-| NOT_IMPLEMENTED | 20 |
+| PARTIAL | 37 |
+| NOT_IMPLEMENTED | 16 |
 | Total | 110 |
 
 ## §3 Modos y distribución
@@ -60,7 +60,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 |---|---|---|---|
 | C01 | Dominios con prueba DNS y revalidación | IMPLEMENTED_VERIFIED | v2/v3 audit |
 | C02 | Buzones y alias | IMPLEMENTED_VERIFIED | contract.audit |
-| C03 | Reglas de recepción | NOT_IMPLEMENTED | - |
+| C03 | Reglas de recepción | IMPLEMENTED_VERIFIED | `createRule`: filtros por remitente y asunto (`inbound-rules.audit.mjs`) |
 | C04 | Envío from, to, asunto, texto, HTML, idempotency key | IMPLEMENTED_VERIFIED | contract.audit |
 | C05 | cc, bcc, replyTo, headers permitidos | IMPLEMENTED_VERIFIED | `messaging.audit.mjs`, ambos backends |
 | C06 | Adjuntos en envío y lectura | IMPLEMENTED_VERIFIED | envío y lectura (enviados y recibidos), `messaging.audit.mjs`; drafts sin adjuntos |
@@ -82,11 +82,11 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | C22 | Cuotas por proyecto, tamaño, destinatarios y tasa | PARTIAL | sin cuota por cuenta/dominio ni concurrencia saliente |
 | C23 | Receptor sin relay, 250 tras persistir, límites | IMPLEMENTED_VERIFIED | suite y v3 audit |
 | C24 | Submission autenticado 587/465 | NOT_IMPLEMENTED | AUTH deshabilitado en el receptor |
-| C25 | Gestión de postmaster/abuse | NOT_IMPLEMENTED | - |
+| C25 | Gestión de postmaster/abuse | IMPLEMENTED_VERIFIED | se aceptan en dominios verificados con buzón (`inbound-rules.audit.mjs`) |
 | C26 | Bandeja: MIME original, hilos, paginación | IMPLEMENTED_VERIFIED | contract.audit |
 | C27 | Leído, folders/labels, búsqueda, respuesta/reenvío | IMPLEMENTED_VERIFIED | `listMailboxMessages` con filtros, `updateInboundMessage`, `replyToMessage`, `forwardMessage` (`mailbox-reading.audit.mjs`) |
-| C28 | Catch-all opt-in | NOT_IMPLEMENTED | - |
-| C29 | Cuarentena con liberación auditada | PARTIAL | se marca; sin API de liberación |
+| C28 | Catch-all opt-in | IMPLEMENTED_VERIFIED | `setDomainRouting`, desactivado por defecto (`inbound-rules.audit.mjs`) |
+| C29 | Cuarentena con liberación auditada | IMPLEMENTED_VERIFIED | `releaseMessage`, queda en la auditoría (`inbound-rules.audit.mjs`) |
 | C30 | Drafts | IMPLEMENTED_VERIFIED | contract.audit |
 
 ## §5 Proveedores
@@ -131,7 +131,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | G09 | Validación, SQL parametrizado, CRLF, smuggling, CSP | IMPLEMENTED_VERIFIED | v1-v3 audit |
 | G10 | SSRF con IP fijada y excepción administrativa | IMPLEMENTED_VERIFIED | v3 transport.audit |
 | G11 | Adjuntos: límites, nombres, scanner, content-disposition | PARTIAL | límites, nombre validado y `Content-Disposition: attachment`; sin scanner |
-| G12 | Puertos Scanner/SpamClassifier con estado not_scanned | NOT_IMPLEMENTED | - |
+| G12 | Puertos Scanner/SpamClassifier con estado not_scanned | IMPLEMENTED_VERIFIED | opción `scanner`, un solo puerto para ambos; sin motor incluido (`inbound-rules.audit.mjs`) |
 | G13 | Auditoría de uso y administración | IMPLEMENTED_VERIFIED | `listAuditEvents`: acciones, lecturas de contenido y rechazos (`audit-limits.audit.mjs`) |
 | G14 | Exportación, borrado y retención por tenant | PARTIAL | purge manual; sin exportación |
 | G15 | Backups consistentes y cifrados, restore drill, RPO/RTO | PARTIAL | backup SQLite con checksum; sin cifrado ni RPO |
