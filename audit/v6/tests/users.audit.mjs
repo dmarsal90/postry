@@ -161,6 +161,14 @@ both(test, 'signing in checks the password, limits guesses and upgrades old hash
   await assert.rejects(call(() => store.setMailboxAccess({ ...scope, mailboxIds: ['nope'] })), /mailbox not found/);
 });
 
+both(test, 'a password changed during a sign-in leaves no session behind', async (t, start, backend) => {
+  const { store, projectId, tenantId, user } = await setup(start, backend);
+  const pending = call(() => store.signIn({ projectId, email: 'ana@example.test', password: PASSWORD }));
+  const rejected = assert.rejects(pending, /email or password is wrong/);
+  await store.setPassword({ tenantId, userId: user.id, password: null });
+  await rejected;
+});
+
 both(test, 'a session opens and closes over HTTP', async (t, start, backend) => {
   const { store, projectId } = await setup(start, backend);
   const server = await store.listen();

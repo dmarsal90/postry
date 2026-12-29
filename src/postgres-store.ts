@@ -3,12 +3,13 @@ import { Pool } from 'pg';
 import type { PoolClient } from 'pg';
 import { normalizeLimits, ipAllowed } from './access.js';
 import { DEFAULT_MAX_ATTEMPTS, DEFAULT_RETRY_WINDOW_MS } from './delivery.js';
+import { startSubmission } from './inbound-smtp.js';
 import { createApiServer, listenServer } from './http-api.js';
 import { PostgresQueue } from './postgres-queue.js';
 import { createVault } from './vault.js';
 import { assertKnownOptions } from './rules.js';
 import { validateWebhook } from './webhook.js';
-import type { Limits, HttpListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, BlobStore, OAuthClients, SmtpConnectionOptions, Scanner } from '../types/common.js';
+import type { Limits, HttpListenOptions, SmtpTransport, TxtResolver, Webhook, Worker, BlobStore, OAuthClients, SmtpConnectionOptions, Scanner, SubmissionListenOptions } from '../types/common.js';
 import type { PostgresStoreOptions } from '../types/postgres-store.js';
 import type { Closer } from './http-api.js';
 import { assertInteger, authenticate } from './postgres/context.js';
@@ -127,6 +128,14 @@ export class PostgresStore {
   renderTemplate(...args: Args<typeof templatesOps.renderTemplate>) { return templatesOps.renderTemplate(this, ...args); }
   storeInbound(...args: Args<typeof inboundOps.storeInbound>) { return inboundOps.storeInbound(this, ...args); }
   listenSmtp(...args: Args<typeof inboundOps.listenSmtp>) { return inboundOps.listenSmtp(this, ...args); }
+  // Ports 587 (STARTTLS) and 465 (implicitTls) are the caller's choice; the password is a key or user token.
+  listenSubmission(options: SubmissionListenOptions = {}) {
+    return startSubmission({ ...options, allowRemote: false, listeners: this.listeners, send: (input) => this.send(input),
+      authorize: async (secret, ip) => {
+        const owner = await authenticate(this, secret, 'send', true);
+        return Boolean(owner) && ipAllowed(owner!.restrictions ?? {}, ip);
+      } });
+  }
   startWorker(...args: Args<typeof queueOps.startWorker>) { return queueOps.startWorker(this, ...args); }
   createUser(...args: Args<typeof userOps.createUser>) { return userOps.createUser(this, ...args); }
   listUsers(...args: Args<typeof userOps.listUsers>) { return userOps.listUsers(this, ...args); }

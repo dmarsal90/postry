@@ -67,7 +67,7 @@ C20|Reintentos con backoff, jitter, ventana máxima|V|delivery.js; delivery.audi
 C21|DLQ y replay auditado|P|`replay` con evento; no registra quién lo pidió
 C22|Cuotas por proyecto, tamaño, destinatarios y tasa|P|sin cuota por cuenta/dominio ni concurrencia saliente
 C23|Receptor sin relay, 250 tras persistir, límites|V|suite y v3 audit
-C24|Submission autenticado 587/465|N|AUTH deshabilitado en el receptor
+C24|Submission autenticado 587/465|V|`listenSubmission`: AUTH solo sobre TLS y remitente limitado (`submission.audit.mjs`)
 C25|Gestión de postmaster/abuse|V|se aceptan en dominios verificados con buzón (`inbound-rules.audit.mjs`)
 C26|Bandeja: MIME original, hilos, paginación|V|contract.audit
 C27|Leído, folders/labels, búsqueda, respuesta/reenvío|V|`listMailboxMessages` con filtros, `updateInboundMessage`, `replyToMessage`, `forwardMessage` (`mailbox-reading.audit.mjs`)
