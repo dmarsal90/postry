@@ -11,10 +11,16 @@ import type { MessageContent } from '../rules.js';
 import type { Owner } from './context.js';
 import { storeAttachments } from './attachments.js';
 import { suppressedAmong } from './suppressions.js';
+import { withholdCode } from '../forwarding-rules.js';
 import type { PostgresStore } from '../postgres-store.js';
 
 export async function send(store: PostgresStore, input: SendInput) {
   const owner = await requireOwner(store, input?.apiKey, 'send', true);
+  return sendFrom(store, owner, input);
+}
+
+// The send itself, for callers that already know who is sending: the API and the forwarding worker.
+export async function sendFrom(store: PostgresStore, owner: Owner, input: Omit<SendInput, 'apiKey'>) {
   const message = { ...validateMessage(input), idempotencyKey: scopedKey(owner.member, validateIdempotencyKey(input.idempotencyKey)) };
   await requireVerifiedDomain(store, owner, message.from, 'sender');
   const hash = payloadHash(message);
@@ -129,7 +135,8 @@ export async function listMessages(store: PostgresStore, { apiKey, limit = 50, b
 export async function getMessage(store: PostgresStore, { apiKey, id }: ById) {
   const owner = await requireOwner(store, apiKey, 'read');
   const result = await store.pool.query(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra,status,
-    created_at AS "createdAt" FROM postry_messages WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3`, [String(id), owner.tenantId, owner.projectId]);
+    created_at AS "createdAt",idempotency_key AS key FROM postry_messages WHERE id::text=$1 AND tenant_id=$2 AND project_id=$3`, [String(id), owner.tenantId, owner.projectId]);
   if (!result.rowCount) throw httpError('message not found', 404);
-  return withEnvelope(openBodies(store, result.rows[0], 'messages', result.rows[0].id, owner.tenantId, owner.projectId));
+  const { key, ...message } = result.rows[0];
+  return withholdCode(key, withEnvelope(openBodies(store, message, 'messages', message.id, owner.tenantId, owner.projectId)));
 }

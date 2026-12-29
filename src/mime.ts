@@ -25,7 +25,7 @@ function foldedHeader(name: string, value: string): string {
   const lines: string[] = [];
   let line = `${name}:`;
   for (const part of value.split(/(, | )/).filter(Boolean)) {
-    const candidate = line + (line.endsWith(':') ? ' ' : '') + part;
+    const candidate = line + (line === `${name}:` ? ' ' : '') + part;
     if (Buffer.byteLength(candidate, 'utf8') > 78 && line !== `${name}:`) {
       lines.push(line);
       line = ` ${part.trimStart()}`;

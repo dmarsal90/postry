@@ -23,6 +23,7 @@ import * as attachmentsOps from './postgres/attachments.js';
 import * as connectionOps from './connections.js';
 import * as userOps from './postgres/users.js';
 import * as routingOps from './postgres/routing.js';
+import * as forwardingOps from './postgres/forwarding.js';
 import * as readingOps from './postgres/reading.js';
 import { audit } from './audit.js';
 import * as auditOps from './postgres/audit.js';
@@ -147,6 +148,11 @@ export class PostgresStore {
     setDomainRouting(...args) { return routingOps.setDomainRouting(this, ...args); }
     listDomainRouting(...args) { return routingOps.listDomainRouting(this, ...args); }
     releaseMessage(...args) { return routingOps.releaseMessage(this, ...args); }
+    createForwarding(...args) { return forwardingOps.createForwarding(this, ...args); }
+    confirmForwarding(...args) { return forwardingOps.confirmForwarding(this, ...args); }
+    listForwardings(...args) { return forwardingOps.listForwardings(this, ...args); }
+    deleteForwarding(...args) { return forwardingOps.deleteForwarding(this, ...args); }
+    forwardPending(...args) { return forwardingOps.forwardPending(this, ...args); }
     listMailboxMessages(...args) { return readingOps.listMailboxMessages(this, ...args); }
     getInboundMessage(...args) { return readingOps.getInboundMessage(this, ...args); }
     updateInboundMessage(...args) { return readingOps.updateInboundMessage(this, ...args); }

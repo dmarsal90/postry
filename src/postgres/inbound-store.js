@@ -4,6 +4,7 @@ import { httpError } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import { timestamp } from './context.js';
 import { rulesFor } from './routing.js';
+import { queueForwards } from './forwarding.js';
 import { settle } from '../mailbox-rules.js';
 export async function insertInbound(store, client, { tenantId, projectId, mailboxId, envelopeFrom = null, subject = '', text = '', html = '', rawMime, status = 'accepted', authResults = {}, messageId = null, inReplyTo = null, references = [], recipient, sender = null, scan = 'not_scanned' }) {
     if (!['not_scanned', 'clean', 'spam', 'infected'].includes(scan))
@@ -23,6 +24,7 @@ export async function insertInbound(store, client, { tenantId, projectId, mailbo
         throw httpError('mailbox not found', 404);
     const payload = { id: eventId, type: 'inbound.received', createdAt: timestamp(), data: { mailboxId, status: settled.status, ...(recipient ? { recipient, authResults } : {}) } };
     await client.query('INSERT INTO postry_events(id,tenant_id,project_id,event_type,payload) VALUES($1,$2,$3,$4,$5::jsonb)', [eventId, tenantId, projectId, 'inbound.received', JSON.stringify(payload)]);
+    await queueForwards(client, { tenantId, projectId, restrictions: {} }, mailboxId, id, envelopeFrom, settled.status);
     return { id, mailboxId, status: settled.status };
 }
 export async function storedBytes(store, client, tenantId, projectId) {

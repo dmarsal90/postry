@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder, RuleInput, InboundRule, RoutingInput, DomainRouting, Scanner, MemberInput, User, UserToken, SignInInput, SubmissionListenOptions } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder, RuleInput, InboundRule, RoutingInput, DomainRouting, Scanner, MemberInput, User, UserToken, SignInInput, SubmissionListenOptions, Forwarding } from './common.js';
 
 export type * from './common.js';
 
@@ -66,6 +66,11 @@ export declare class Postry {
   setDomainRouting(input: RoutingInput): DomainRouting;
   listDomainRouting(input: Keyed): DomainRouting[];
   releaseMessage(input: ById): { id: string; status: string };
+  createForwarding(input: Keyed & { mailboxId: string; address: string }): Forwarding;
+  confirmForwarding(input: ById & { code: string }): { id: string; confirmed: boolean };
+  listForwardings(input?: Keyed): Forwarding[];
+  deleteForwarding(input: ById): { deleted: boolean };
+  forwardPending(input?: { limit?: number }): number;
   replyToMessage(input: ReplyInput): Promise<SendResult>;
   forwardMessage(input: ForwardInput): Promise<SendResult>;
   listThreads(input: Keyed & { mailboxId: string; limit?: number }): Thread[];

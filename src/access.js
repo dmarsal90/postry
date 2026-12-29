@@ -1,7 +1,7 @@
 // Authorization and resource rules shared by both backends.
 import { BlockList, isIP } from 'node:net';
 export const SCOPES = ['read', 'send', 'manage'];
-export const DEFAULT_LIMITS = { domains: 100, mailboxes: 1000, aliases: 5000, drafts: 1000, templates: 1000, rules: 100, storedBytes: 1024 ** 3 };
+export const DEFAULT_LIMITS = { domains: 100, mailboxes: 1000, aliases: 5000, drafts: 1000, templates: 1000, rules: 100, forwardings: 100, storedBytes: 1024 ** 3 };
 export const REVALIDATE_AFTER_MS = 24 * 60 * 60 * 1000;
 export const REVALIDATE_MISSES = 3;
 const fail = (message, statusCode) => Object.assign(new Error(message), { statusCode });

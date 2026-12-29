@@ -117,6 +117,17 @@ export async function applyPostgresSchema(pool: Pool): Promise<void> {
       id TEXT PRIMARY KEY, user_id TEXT NOT NULL, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, digest TEXT NOT NULL UNIQUE,
       expires_at TIMESTAMPTZ NOT NULL, revoked_at TIMESTAMPTZ, created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
       FOREIGN KEY(user_id,project_id) REFERENCES postry_memberships(user_id,project_id) ON DELETE CASCADE);
+    CREATE TABLE IF NOT EXISTS postry_forwardings (
+      id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, mailbox_id TEXT NOT NULL REFERENCES postry_mailboxes(id) ON DELETE CASCADE,
+      address TEXT NOT NULL, code_digest TEXT, attempts INTEGER NOT NULL DEFAULT 0, expires_at TIMESTAMPTZ NOT NULL, confirmed_at TIMESTAMPTZ,
+      created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), UNIQUE(mailbox_id,address));
+    CREATE TABLE IF NOT EXISTS postry_forward_jobs (
+      inbound_id UUID NOT NULL REFERENCES postry_inbound_messages(id) ON DELETE CASCADE,
+      forwarding_id TEXT NOT NULL REFERENCES postry_forwardings(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
+      state TEXT NOT NULL DEFAULT 'pending', attempts INTEGER NOT NULL DEFAULT 0, available_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(),
+      created_at TIMESTAMPTZ NOT NULL DEFAULT clock_timestamp(), PRIMARY KEY(inbound_id,forwarding_id));
+    CREATE INDEX IF NOT EXISTS postry_forward_jobs_due ON postry_forward_jobs(state,available_at);
+    CREATE INDEX IF NOT EXISTS postry_forward_jobs_rate ON postry_forward_jobs(forwarding_id,created_at);
     CREATE INDEX IF NOT EXISTS postry_inbound_scope_created ON postry_inbound_messages(tenant_id,project_id,mailbox_id,created_at DESC);
     CREATE TABLE IF NOT EXISTS postry_events (
       id UUID PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL, message_id UUID,

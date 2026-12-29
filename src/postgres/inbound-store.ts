@@ -6,6 +6,7 @@ import { encryptionContext } from '../vault.js';
 import type { InboundInput } from './context.js';
 import { timestamp } from './context.js';
 import { rulesFor } from './routing.js';
+import { queueForwards } from './forwarding.js';
 import { settle } from '../mailbox-rules.js';
 import type { PostgresStore } from '../postgres-store.js';
 
@@ -27,6 +28,7 @@ export async function insertInbound(store: PostgresStore, client: PoolClient, { 
   const payload = { id: eventId, type: 'inbound.received', createdAt: timestamp(), data: { mailboxId, status: settled.status, ...(recipient ? { recipient, authResults } : {}) } };
   await client.query('INSERT INTO postry_events(id,tenant_id,project_id,event_type,payload) VALUES($1,$2,$3,$4,$5::jsonb)',
     [eventId, tenantId, projectId, 'inbound.received', JSON.stringify(payload)]);
+  await queueForwards(client, { tenantId, projectId, restrictions: {} }, mailboxId, id, envelopeFrom, settled.status);
   return { id, mailboxId, status: settled.status };
 }
 

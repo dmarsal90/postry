@@ -14,6 +14,7 @@ export const AUDITED: Record<string, Pick> = {
   send: made, sendDraft: id, replay: id, cancel: id, resolveDelivery: id, deleteDraft: id,
   getMessage: id, getAttachment: id, listMailboxMessages: (input) => input?.mailboxId,
   createRule: (input) => input?.mailboxId, deleteRule: id, setDomainRouting: (input) => input?.domain, releaseMessage: id,
+  createForwarding: (input) => input?.mailboxId, confirmForwarding: id, deleteForwarding: id,
   setMembership: (input) => input?.userId, setMailboxAccess: (input) => input?.userId, createUserToken: (input) => input?.userId, signIn: (input) => input?.email, signOut: () => undefined,
   getInboundMessage: id, updateInboundMessage: id, replyToMessage: (input) => input?.id, forwardMessage: (input) => input?.id,
   addSuppression: address, removeSuppression: address,

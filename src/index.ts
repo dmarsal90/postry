@@ -28,6 +28,7 @@ import * as attachmentsOps from './sqlite/attachments.js';
 import * as connectionOps from './connections.js';
 import * as userOps from './sqlite/users.js';
 import * as routingOps from './sqlite/routing.js';
+import * as forwardingOps from './sqlite/forwarding.js';
 import * as readingOps from './sqlite/reading.js';
 import { audit } from './audit.js';
 import * as auditOps from './sqlite/audit.js';
@@ -207,6 +208,11 @@ export class Postry {
   setDomainRouting(...args: Args<typeof routingOps.setDomainRouting>) { return routingOps.setDomainRouting(this, ...args); }
   listDomainRouting(...args: Args<typeof routingOps.listDomainRouting>) { return routingOps.listDomainRouting(this, ...args); }
   releaseMessage(...args: Args<typeof routingOps.releaseMessage>) { return routingOps.releaseMessage(this, ...args); }
+  createForwarding(...args: Args<typeof forwardingOps.createForwarding>) { return forwardingOps.createForwarding(this, ...args); }
+  confirmForwarding(...args: Args<typeof forwardingOps.confirmForwarding>) { return forwardingOps.confirmForwarding(this, ...args); }
+  listForwardings(...args: Args<typeof forwardingOps.listForwardings>) { return forwardingOps.listForwardings(this, ...args); }
+  deleteForwarding(...args: Args<typeof forwardingOps.deleteForwarding>) { return forwardingOps.deleteForwarding(this, ...args); }
+  forwardPending(...args: Args<typeof forwardingOps.forwardPending>) { return forwardingOps.forwardPending(this, ...args); }
   listMailboxMessages(...args: Args<typeof readingOps.listMailboxMessages>) { return readingOps.listMailboxMessages(this, ...args); }
   getInboundMessage(...args: Args<typeof readingOps.getInboundMessage>) { return readingOps.getInboundMessage(this, ...args); }
   updateInboundMessage(...args: Args<typeof readingOps.updateInboundMessage>) { return readingOps.updateInboundMessage(this, ...args); }

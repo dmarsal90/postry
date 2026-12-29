@@ -24,6 +24,10 @@ export declare class PostryClient {
   listDomainRouting(): Promise<any>;
   setDomainRouting(input: Omit<RoutingInput, 'apiKey'>): Promise<any>;
   releaseMessage(id: string): Promise<any>;
+  listForwardings(): Promise<any>;
+  createForwarding(input: { mailboxId: string; address: string }): Promise<any>;
+  confirmForwarding(id: string, code: string): Promise<any>;
+  deleteForwarding(id: string): Promise<any>;
   listFolders(mailboxId: string): Promise<any>;
   getInboundMessage(id: string): Promise<any>;
   updateInboundMessage(id: string, changes: InboundChanges): Promise<any>;

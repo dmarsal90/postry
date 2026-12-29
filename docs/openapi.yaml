@@ -505,6 +505,46 @@ paths:
       responses:
         '200': { description: Correcto }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/forwardings:
+    get:
+      summary: List forwarding addresses
+      responses:
+        '200': { description: Forwarding addresses of the project }
+    post:
+      summary: Ask to forward a mailbox; the destination receives a confirmation code
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [mailboxId, address]
+              properties: { mailboxId: { type: string }, address: { type: string, format: email } }
+      responses:
+        '201': { description: Created, not yet confirmed }
+        '409': { description: Already forwarding to this address }
+        '429': { description: Limit reached }
+  /api/v1/forwardings/{id}/confirm:
+    post:
+      summary: Confirm a forwarding address with the code sent to it
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [code], properties: { code: { type: string } } }
+      responses:
+        '200': { description: Confirmed }
+        '400': { description: Wrong code }
+        '429': { description: Code expired or tried too often }
+  /api/v1/forwardings/{id}:
+    delete:
+      summary: Stop forwarding
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Deleted }
   /api/v1/audit-events:
     get:
       summary: Auditoría del proyecto; requiere el permiso manage

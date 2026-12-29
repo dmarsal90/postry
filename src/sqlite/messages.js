@@ -7,19 +7,25 @@ import { now, json, page, assertOpen, requireVerifiedDomain, authenticate, requi
 import { requireAllowedSender } from '../access.js';
 import { storeAttachments } from './attachments.js';
 import { suppressedAmong } from './suppressions.js';
+import { withholdCode } from '../forwarding-rules.js';
 export function getMessage(store, { apiKey, id }) {
     const owner = requireOwner(store, apiKey, 'read');
-    const row = store.db.prepare('SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra,status,created_at AS createdAt FROM messages WHERE id=? AND tenant_id=? AND project_id=?')
+    const row = store.db.prepare('SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra,status,created_at AS createdAt,idempotency_key AS key FROM messages WHERE id=? AND tenant_id=? AND project_id=?')
         .get(String(id), owner.tenant_id, owner.project_id);
     if (!row)
         throw httpError('message not found', 404);
-    return withEnvelope({ ...openBodies(store, row, 'messages', row.id, owner.tenant_id, owner.project_id), to: JSON.parse(row.to) });
+    const { key, ...message } = row;
+    return withholdCode(key, withEnvelope({ ...openBodies(store, message, 'messages', row.id, owner.tenant_id, owner.project_id), to: JSON.parse(row.to) }));
 }
 export function send(store, input) {
     assertOpen(store);
     const owner = authenticate(store, input?.apiKey, 'send', true);
     if (!owner)
         throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
+    return sendFrom(store, owner, input);
+}
+// The send itself, for callers that already know who is sending: the API and the forwarding worker.
+export function sendFrom(store, owner, input) {
     const message = validateMessage(input);
     const idempotencyKey = scopedKey(owner.member, validateIdempotencyKey(input.idempotencyKey));
     requireVerifiedDomain(store, owner, message.from, 'sender');

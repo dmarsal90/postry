@@ -114,6 +114,22 @@ export class PostryClient {
     return this.#request('/api/v1/domain-routing', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
   }
 
+  listForwardings() {
+    return this.#request('/api/v1/forwardings');
+  }
+
+  createForwarding(input: { mailboxId: string; address: string }) {
+    return this.#request('/api/v1/forwardings', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(input) });
+  }
+
+  confirmForwarding(id: string, code: string) {
+    return this.#request(`/api/v1/forwardings/${encodeURIComponent(id)}/confirm`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ code }) });
+  }
+
+  deleteForwarding(id: string) {
+    return this.#request(`/api/v1/forwardings/${encodeURIComponent(id)}`, { method: 'DELETE' });
+  }
+
   releaseMessage(id: string) {
     return this.#request(`/api/v1/inbound/${encodeURIComponent(id)}/release`, { method: 'POST' });
   }

@@ -187,6 +187,18 @@ HTTP: `POST /api/v1/sessions` (`projectId`, `email`, `password`; sin clave) y `D
 - Límites: 15 MiB, 100 destinatarios, 10 conexiones por IP y 10 autenticaciones fallidas por IP y minuto. Un reintento con el mismo `Message-ID` y destinatarios no duplica el envío.
 - **Configura el cliente con TLS obligatorio.** La librería anuncia `AUTH` antes de STARTTLS y lo rechaza (538), pero un cliente mal configurado habría enviado ya la contraseña en claro. En una red que no controles usa `implicitTls`.
 
+## Reenvío automático
+
+`createForwarding({ mailboxId, address })`, `confirmForwarding({ id, code })`, `listForwardings`, `deleteForwarding`, o `/api/v1/forwardings` y `/api/v1/forwardings/{id}/confirm`. Crear, confirmar y borrar exigen `manage`.
+
+1. Al crearlo sale desde el buzón un correo con un código a la dirección de destino. No se reenvía nada hasta que ese código se entrega en `confirm`. Caduca en 24 horas y admite 5 intentos. El cuerpo de ese correo no se puede leer por la API.
+2. Cada mensaje recibido en el buzón sale como **mensaje nuevo desde el buzón** (`Fwd: …`), con el original citado y sus adjuntos. Así pasa SPF, DKIM y DMARC como correo tuyo; el destinatario ve como remitente tu buzón, no el original.
+3. No se reenvían rebotes, respuestas automáticas (`Auto-Submitted`), correo en cuarentena ni mensajes con `X-Loop`.
+
+Lo envía el proceso de `startWorker` (o `forwardPending()` desde la librería), con 5 intentos; el fallo final emite `forwarding.failed`. Límites: 5 destinos por buzón, 100 por proyecto, 100 mensajes por destino y hora (el exceso no se reenvía), 3 confirmaciones por dirección y día. No se admiten destinos que reciba este mismo sistema.
+
+Si el servidor de destino rechaza el correo de confirmación y lo devuelve entero, el código puede acabar en el rebote que recibe tu buzón.
+
 ## Auditoría
 
 `listAuditEvents({ apiKey, limit, before, beforeId })` (permiso `manage`; `GET /api/v1/audit-events`) devuelve quién (`keyId`, `null` si lo hizo el operador desde la librería), qué (`action`, el nombre del método), sobre qué (`target`, un identificador o dirección) y el resultado: `ok`, `denied` (401 o 403) o `failed`. Se registran los envíos, los cambios de configuración y las lecturas de contenido (`getMessage`, `getAttachment`, `listMailboxMessages`, `getInboundMessage`); nunca cuerpos ni secretos.

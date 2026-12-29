@@ -32,6 +32,7 @@ export function startWorker(store: PostgresStore, { workerId = randomUUID(), pol
         if (store.smtpTransport || store.providerSending) await store.deliverClaimed(job);
         else await store.completeMessage({ tenantId: job.tenant_id, projectId: job.project_id, jobId: job.id, workerId: job.workerId });
       }
+      if (!stopped) await store.forwardPending();
       if (!stopped) await store.dispatchEvents();
     })().catch((error) => {
       try { onError({ code: safeCode(error, 'worker_error') }); } catch {}
