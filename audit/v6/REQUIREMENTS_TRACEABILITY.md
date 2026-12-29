@@ -6,10 +6,10 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 
 | Estado | Requisitos |
 |---|---|
-| IMPLEMENTED_VERIFIED | 52 |
+| IMPLEMENTED_VERIFIED | 56 |
 | IMPLEMENTED_NOT_VERIFIED | 5 |
-| PARTIAL | 37 |
-| NOT_IMPLEMENTED | 16 |
+| PARTIAL | 36 |
+| NOT_IMPLEMENTED | 13 |
 | Total | 110 |
 
 ## §3 Modos y distribución
@@ -24,7 +24,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | M06 | CLI init, doctor, start, keys, version | IMPLEMENTED_VERIFIED | clean-install; access.audit |
 | M07 | CLI stop, config validate, migrate, backup, restore, domains, mailboxes, queue, health | NOT_IMPLEMENTED | solo existe domain-check; backup y restore son API |
 | M08 | SDK HTTP tipado sin secretos en navegador | IMPLEMENTED_NOT_VERIFIED | client.js + types; sin errores tipados ni reintentos |
-| M09 | Cliente de buzón con token de usuario separado | NOT_IMPLEMENTED | solo API keys de proyecto |
+| M09 | Cliente de buzón con token de usuario separado | IMPLEMENTED_VERIFIED | token de usuario limitado a sus buzones; `PostryClient.signIn` (`users.audit.mjs`) |
 | M10 | Dashboard opcional | PARTIAL | buzones y cola de solo lectura |
 | M11 | Modo local/sandbox | IMPLEMENTED_VERIFIED | suite y clean-install |
 | M12 | Modo native (MX directo y recepción pública) | PARTIAL | existe vía `smtpTransport`/`allowPublicSmtp`; sin `mode`; sin infraestructura real |
@@ -51,7 +51,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | A05 | Framework HTTP (Hono) y esquemas (Zod) o equivalente | IMPLEMENTED_VERIFIED | equivalente justificado: `node:http` y validación central (ADR 0004) |
 | A06 | ORM (Drizzle) o alternativa justificada por ADR | IMPLEMENTED_VERIFIED | SQL directo justificado (ADR 0004) |
 | A07 | Modelo: tenants, projects, API keys, dominios, mailboxes, alias, mensajes, destinatarios, hilos, outbox, eventos | IMPLEMENTED_VERIFIED | DATA_SCHEMA; contract.audit |
-| A08 | Modelo: users, memberships, roles/permissions | NOT_IMPLEMENTED | - |
+| A08 | Modelo: users, memberships, roles/permissions | IMPLEMENTED_VERIFIED | usuarios, pertenencias y roles `admin`/`member`; los permisos se derivan del rol (`users.audit.mjs`) |
 | A09 | Modelo: identidades remitentes, folders/labels, attachments, inbound routes, provider connections, sync cursors, suppressions, quarantines, audit events, key versions | NOT_IMPLEMENTED | `quarantined` es solo un estado por DMARC |
 
 ## §5 Correo y entrega
@@ -122,12 +122,12 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 |---|---|---|---|
 | G01 | Threat model STRIDE, activos, riesgos, propietarios | PARTIAL | sin propietarios ni criterios de aceptación |
 | G02 | Deny by default, scopes y aislamiento por tenant | IMPLEMENTED_VERIFIED | v2/v3/v5 audit |
-| G03 | RBAC/ABAC y separación administrador/usuario | NOT_IMPLEMENTED | solo scopes de API key |
+| G03 | RBAC/ABAC y separación administrador/usuario | IMPLEMENTED_VERIFIED | un `member` solo opera sus buzones; todo lo demás responde 403 (`users.audit.mjs`) |
 | G04 | API keys: aleatorias, hash, expiración, rotación, revocación | IMPLEMENTED_VERIFIED | access.audit |
 | G05 | Allowlists por clave | IMPLEMENTED_VERIFIED | `allowedSenders` y `allowedIps` por clave (`audit-limits.audit.mjs`) |
 | G06 | AEAD con AAD por registro y rotación | IMPLEMENTED_VERIFIED | contract.audit |
 | G07 | Envelope encryption y cifrado siempre en producción | PARTIAL | optativo; clave del integrador |
-| G08 | Fuerza bruta y abuso por cuenta/IP en API | PARTIAL | límite de fallos por IP en la API y tasa SMTP por IP; sin límite por cuenta hasta que haya usuarios |
+| G08 | Fuerza bruta y abuso por cuenta/IP en API | IMPLEMENTED_VERIFIED | límite por cuenta en el inicio de sesión y por IP en la API (`users.audit.mjs`) |
 | G09 | Validación, SQL parametrizado, CRLF, smuggling, CSP | IMPLEMENTED_VERIFIED | v1-v3 audit |
 | G10 | SSRF con IP fijada y excepción administrativa | IMPLEMENTED_VERIFIED | v3 transport.audit |
 | G11 | Adjuntos: límites, nombres, scanner, content-disposition | PARTIAL | límites, nombre validado y `Content-Disposition: attachment`; sin scanner |

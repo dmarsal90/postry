@@ -16,7 +16,7 @@ M05|Docker opcional para standalone|N|no hay Dockerfile
 M06|CLI init, doctor, start, keys, version|V|clean-install; access.audit
 M07|CLI stop, config validate, migrate, backup, restore, domains, mailboxes, queue, health|N|solo existe domain-check; backup y restore son API
 M08|SDK HTTP tipado sin secretos en navegador|U|client.js + types; sin errores tipados ni reintentos
-M09|Cliente de buzón con token de usuario separado|N|solo API keys de proyecto
+M09|Cliente de buzón con token de usuario separado|V|token de usuario limitado a sus buzones; `PostryClient.signIn` (`users.audit.mjs`)
 M10|Dashboard opcional|P|buzones y cola de solo lectura
 M11|Modo local/sandbox|V|suite y clean-install
 M12|Modo native (MX directo y recepción pública)|P|existe vía `smtpTransport`/`allowPublicSmtp`; sin `mode`; sin infraestructura real
@@ -40,7 +40,7 @@ A04|Contratos MailTransport, MailReceiver, MailboxSync, *Repository, JobQueue, B
 A05|Framework HTTP (Hono) y esquemas (Zod) o equivalente|V|equivalente justificado: `node:http` y validación central (ADR 0004)
 A06|ORM (Drizzle) o alternativa justificada por ADR|V|SQL directo justificado (ADR 0004)
 A07|Modelo: tenants, projects, API keys, dominios, mailboxes, alias, mensajes, destinatarios, hilos, outbox, eventos|V|DATA_SCHEMA; contract.audit
-A08|Modelo: users, memberships, roles/permissions|N|-
+A08|Modelo: users, memberships, roles/permissions|V|usuarios, pertenencias y roles `admin`/`member`; los permisos se derivan del rol (`users.audit.mjs`)
 A09|Modelo: identidades remitentes, folders/labels, attachments, inbound routes, provider connections, sync cursors, suppressions, quarantines, audit events, key versions|N|`quarantined` es solo un estado por DMARC
 ''')
 section('§5 Correo y entrega', '''
@@ -99,12 +99,12 @@ I10|Dashboard claro/oscuro, accesible, responsive, completo|P|sin verificación 
 section('§6 Seguridad', '''
 G01|Threat model STRIDE, activos, riesgos, propietarios|P|sin propietarios ni criterios de aceptación
 G02|Deny by default, scopes y aislamiento por tenant|V|v2/v3/v5 audit
-G03|RBAC/ABAC y separación administrador/usuario|N|solo scopes de API key
+G03|RBAC/ABAC y separación administrador/usuario|V|un `member` solo opera sus buzones; todo lo demás responde 403 (`users.audit.mjs`)
 G04|API keys: aleatorias, hash, expiración, rotación, revocación|V|access.audit
 G05|Allowlists por clave|V|`allowedSenders` y `allowedIps` por clave (`audit-limits.audit.mjs`)
 G06|AEAD con AAD por registro y rotación|V|contract.audit
 G07|Envelope encryption y cifrado siempre en producción|P|optativo; clave del integrador
-G08|Fuerza bruta y abuso por cuenta/IP en API|P|límite de fallos por IP en la API y tasa SMTP por IP; sin límite por cuenta hasta que haya usuarios
+G08|Fuerza bruta y abuso por cuenta/IP en API|V|límite por cuenta en el inicio de sesión y por IP en la API (`users.audit.mjs`)
 G09|Validación, SQL parametrizado, CRLF, smuggling, CSP|V|v1-v3 audit
 G10|SSRF con IP fijada y excepción administrativa|V|v3 transport.audit
 G11|Adjuntos: límites, nombres, scanner, content-disposition|P|límites, nombre validado y `Content-Disposition: attachment`; sin scanner
