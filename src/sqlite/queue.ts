@@ -195,6 +195,7 @@ export function startWorker(store: Postry, { workerId = randomUUID(), pollInterv
           processed += 1;
           await store.dispatchEvents();
         }
+        if (!stopped) await store.forwardPending();
         // After the queue: the first tick must reach it synchronously.
         if (!stopped && Date.now() - store.revalidatedAt >= 60 * 60 * 1000) {
           store.revalidatedAt = Date.now();

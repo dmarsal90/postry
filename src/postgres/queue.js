@@ -32,6 +32,8 @@ export function startWorker(store, { workerId = randomUUID(), pollIntervalMs = 2
                     await store.completeMessage({ tenantId: job.tenant_id, projectId: job.project_id, jobId: job.id, workerId: job.workerId });
             }
             if (!stopped)
+                await store.forwardPending();
+            if (!stopped)
                 await store.dispatchEvents();
         })().catch((error) => {
             try {

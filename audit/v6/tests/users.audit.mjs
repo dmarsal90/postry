@@ -72,6 +72,7 @@ both(test, 'every other operation refuses a member', async (t, start, backend) =
   const keyed = ['createDomain', 'verifyDomain', 'listDomains', 'deleteDomain', 'createMailbox', 'deleteMailbox', 'createAlias', 'deleteAlias', 'saveDraft', 'getDraft', 'listDrafts', 'deleteDraft', 'sendDraft',
     'getMessage', 'listMessages', 'cancel', 'replay', 'resolveDelivery', 'listEvents', 'saveTemplate', 'listTemplates', 'getTemplate', 'deleteTemplate', 'listTemplateVersions', 'renderTemplate',
     'addSuppression', 'listSuppressions', 'removeSuppression', 'createRule', 'listRules', 'deleteRule', 'setDomainRouting', 'listDomainRouting', 'releaseMessage', 'listAuditEvents',
+    'createForwarding', 'confirmForwarding', 'listForwardings', 'deleteForwarding',
     'listConnections', 'startConnection', 'completeConnection', 'addSmtpConnection', 'addImapConnection', 'syncConnection', 'verifyConnection', 'removeConnection', 'purge', 'diagnoseDomain'];
   const present = keyed.filter((method) => source.includes(method));
   assert.ok(present.length > 30, `only ${present.length} operations were found`);

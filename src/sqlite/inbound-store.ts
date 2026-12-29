@@ -5,6 +5,7 @@ import type { ApiKeyOwner } from '../../types/common.js';
 import type { InboundDelivery } from '../inbound-smtp.js';
 import { now, json } from './context.js';
 import { rulesFor } from './routing.js';
+import { queueForwards } from './forwarding.js';
 import { settle, type ScanVerdict } from '../mailbox-rules.js';
 import type { Postry } from '../index.js';
 
@@ -21,5 +22,6 @@ export function insertInbound(store: Postry, { tenantId, projectId }: ApiKeyOwne
     store.vault.seal(content.text, context('text_body')), store.vault.seal(content.html, context('html_body')), sealedRaw, now(), settled.status, json(authResults),
     content.messageId, content.inReplyTo, json(content.references), content.sender ?? envelopeFrom,
     scan, settled.folder, json(settled.labels), settled.seen ? now() : null);
+  queueForwards(store, { tenantId, projectId }, mailboxId, id, envelopeFrom, settled.status);
   return settled.status;
 }

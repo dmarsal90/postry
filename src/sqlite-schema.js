@@ -210,6 +210,19 @@ export function migrateSqlite(db) {
       INSERT INTO schema_migrations(version,applied_at) VALUES (17,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
       COMMIT;`);
     }
+    if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=18').get()) {
+        db.exec(`BEGIN IMMEDIATE;
+      CREATE TABLE forwardings(id TEXT PRIMARY KEY, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
+        mailbox_id TEXT NOT NULL REFERENCES mailboxes(id) ON DELETE CASCADE, address TEXT NOT NULL, code_digest TEXT, attempts INTEGER NOT NULL DEFAULT 0,
+        expires_at TEXT NOT NULL, confirmed_at TEXT, created_at TEXT NOT NULL, UNIQUE(mailbox_id,address));
+      CREATE TABLE forward_jobs(inbound_id TEXT NOT NULL REFERENCES inbound_messages(id) ON DELETE CASCADE,
+        forwarding_id TEXT NOT NULL REFERENCES forwardings(id) ON DELETE CASCADE, tenant_id TEXT NOT NULL, project_id TEXT NOT NULL,
+        state TEXT NOT NULL, attempts INTEGER NOT NULL, available_at TEXT NOT NULL, created_at TEXT NOT NULL, PRIMARY KEY(inbound_id,forwarding_id));
+      CREATE INDEX forward_jobs_due ON forward_jobs(state,available_at);
+      CREATE INDEX forward_jobs_rate ON forward_jobs(forwarding_id,created_at);
+      INSERT INTO schema_migrations(version,applied_at) VALUES (18,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      COMMIT;`);
+    }
 }
 function markStoredLookalikes(db) {
     db.exec('BEGIN IMMEDIATE');

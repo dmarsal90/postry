@@ -24,7 +24,7 @@ export interface SmtpTransport {
   retryWindowMs?: number;
 }
 
-export interface Limits { domains?: number; mailboxes?: number; aliases?: number; drafts?: number; templates?: number; rules?: number; storedBytes?: number }
+export interface Limits { domains?: number; mailboxes?: number; aliases?: number; drafts?: number; templates?: number; rules?: number; forwardings?: number; storedBytes?: number }
 export interface Encryption { activeKey: string; keys: Record<string, Buffer> }
 export interface Webhook { url: string; secret: string; tenantId: string; projectId: string; maxAttempts?: number }
 export interface TxtResolver { resolveTxt(name: string): Promise<string[][]> }
@@ -99,6 +99,7 @@ export interface SubmissionListenOptions {
   host?: string; port?: number; key?: string | Buffer; cert?: string | Buffer; implicitTls?: boolean;
   maxConnectionsPerIp?: number; maxAuthFailuresPerMinute?: number; onError?: (error: { code: string }) => void;
 }
+export interface Forwarding { id: string; mailboxId: string; address: string; confirmed: boolean; createdAt?: string | Date }
 export interface Scanner { scan(rawMime: Buffer): { verdict: 'clean' | 'spam' | 'infected' } | Promise<{ verdict: 'clean' | 'spam' | 'infected' }> }
 export interface RuleInput { from?: string | null; subject?: string | null; folder?: string | null; labels?: string[]; read?: boolean; quarantine?: boolean }
 export interface InboundRule { id: string; mailboxId: string | null; from: string | null; subject: string | null; folder: string | null; labels: string[]; read: boolean; quarantine: boolean }
@@ -167,6 +168,11 @@ export interface MailboxStore {
   setDomainRouting(input: RoutingInput): Awaitable<DomainRouting>;
   listDomainRouting(input: Keyed): Awaitable<DomainRouting[]>;
   releaseMessage(input: ById): Awaitable<{ id: string; status: string }>;
+  createForwarding(input: Keyed & { mailboxId: string; address: string }): Awaitable<Forwarding>;
+  confirmForwarding(input: ById & { code: string }): Awaitable<{ id: string; confirmed: boolean }>;
+  listForwardings(input?: Keyed): Awaitable<Forwarding[]>;
+  deleteForwarding(input: ById): Awaitable<{ deleted: boolean }>;
+  forwardPending(input?: { limit?: number }): Awaitable<number>;
   replyToMessage(input: ReplyInput): Promise<SendResult>;
   forwardMessage(input: ForwardInput): Promise<SendResult>;
   listThreads(input: Keyed & { mailboxId: string; limit?: number }): Awaitable<Thread[]>;
