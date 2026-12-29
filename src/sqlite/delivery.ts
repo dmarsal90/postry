@@ -5,6 +5,7 @@ import { attemptDelivery, deliveryRetryDelay, retriesExhausted, finalStatus, val
 import type { ClaimOptions, ResolveInput } from '../../types/common.js';
 import type { DeliveryOutcome, StatusRow } from '../delivery.js';
 import type { DeliveryStatusReport } from '../dsn.js';
+import type { PolicyCache } from '../mta-sts.js';
 import type { Job } from './context.js';
 import { now, json, assertOpen, recordEvent, authenticate } from './context.js';
 import { connectionDelivery } from '../connections.js';
@@ -49,7 +50,7 @@ export async function deliverNext(store: Postry, options: ClaimOptions = {}) {
     for (const recipient of suppressed) { setRecipient(recipient, 'bounced', null, 0); event('delivery.suppressed', { recipient }); }
     const recipients = queued.filter((recipient) => !suppressed.has(recipient));
     const outcome = await attemptDelivery({
-      transport: store.smtpTransport, message: job.message,
+      transport: store.smtpTransport, message: job.message, policies: policyCache(store),
       ...(via ? await connectionDelivery(environment(store), job, via) : {}),
       messageId: job.messageId, reference: messageReference(store.dsnSecret, job.messageId), recipients,
       markSending: (list) => { for (const recipient of list) setRecipient(recipient, 'sending', null, 0); },
@@ -68,6 +69,18 @@ export async function deliverNext(store: Postry, options: ClaimOptions = {}) {
   } finally {
     clearInterval(leaseHeartbeat);
   }
+}
+
+// Public DNS data, shared by every tenant.
+function policyCache(store: Postry): PolicyCache {
+  return {
+    load: (domain) => {
+      const row = store.db.prepare('SELECT policy_id,mode,mx_json,max_age,fetched_at FROM mta_sts_policies WHERE domain=?').get(domain) as Record<string, any> | undefined;
+      return row ? { id: row.policy_id, mode: row.mode, mx: JSON.parse(row.mx_json), maxAge: row.max_age, fetchedAt: row.fetched_at } : null;
+    },
+    save: (domain, { id, mode, mx, maxAge, fetchedAt }) => store.db.prepare('INSERT OR REPLACE INTO mta_sts_policies(domain,policy_id,mode,mx_json,max_age,fetched_at) VALUES (?,?,?,?,?,?)')
+      .run(domain, id, mode, JSON.stringify(mx), maxAge, fetchedAt),
+  };
 }
 
 export function recipientRows(store: Postry, scope: string[]): StatusRow[] {

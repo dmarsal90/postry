@@ -22,7 +22,11 @@ export interface SmtpTransport {
   maxAttempts?: number;
   retryDelayMs?: number;
   retryWindowMs?: number;
+  // MTA-STS (RFC 8461) for direct delivery; on unless false. The functions replace DNS and HTTPS.
+  mtaSts?: false | MtaStsOptions;
 }
+
+export interface MtaStsOptions { resolveTxt?: (name: string) => Promise<string[][]>; fetchPolicy?: (domain: string) => Promise<string> }
 
 export interface Limits { domains?: number; mailboxes?: number; aliases?: number; drafts?: number; templates?: number; rules?: number; forwardings?: number; storedBytes?: number }
 export interface Encryption { activeKey: string; keys: Record<string, Buffer> }

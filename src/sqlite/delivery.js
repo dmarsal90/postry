@@ -51,7 +51,7 @@ export async function deliverNext(store, options = {}) {
         }
         const recipients = queued.filter((recipient) => !suppressed.has(recipient));
         const outcome = await attemptDelivery({
-            transport: store.smtpTransport, message: job.message,
+            transport: store.smtpTransport, message: job.message, policies: policyCache(store),
             ...(via ? await connectionDelivery(environment(store), job, via) : {}),
             messageId: job.messageId, reference: messageReference(store.dsnSecret, job.messageId), recipients,
             markSending: (list) => { for (const recipient of list)
@@ -73,6 +73,17 @@ export async function deliverNext(store, options = {}) {
     finally {
         clearInterval(leaseHeartbeat);
     }
+}
+// Public DNS data, shared by every tenant.
+function policyCache(store) {
+    return {
+        load: (domain) => {
+            const row = store.db.prepare('SELECT policy_id,mode,mx_json,max_age,fetched_at FROM mta_sts_policies WHERE domain=?').get(domain);
+            return row ? { id: row.policy_id, mode: row.mode, mx: JSON.parse(row.mx_json), maxAge: row.max_age, fetchedAt: row.fetched_at } : null;
+        },
+        save: (domain, { id, mode, mx, maxAge, fetchedAt }) => store.db.prepare('INSERT OR REPLACE INTO mta_sts_policies(domain,policy_id,mode,mx_json,max_age,fetched_at) VALUES (?,?,?,?,?,?)')
+            .run(domain, id, mode, JSON.stringify(mx), maxAge, fetchedAt),
+    };
 }
 export function recipientRows(store, scope) {
     return store.db.prepare('SELECT status,count(*) AS count FROM delivery_recipients WHERE tenant_id=? AND project_id=? AND message_id=? GROUP BY status').all(...scope);

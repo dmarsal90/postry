@@ -330,15 +330,27 @@ async function mailExchangers(domain, mxHost, mxResolver) {
         throw Object.assign(new Error('recipient domain has no mail exchanger'), { code: 'SMTP_MX_NOT_FOUND', retryable: false });
     return usable;
 }
-export async function sendDirectSmtp({ sender, recipient, message, mxResolver = resolveMx, mxHost, allowPrivateMx = false, ...options }) {
+// Under a policy the exchange must be listed and prove its own name over TLS.
+function enforcedTls(allowed, exchange, secure) {
+    if (!allowed)
+        return {};
+    // Never permanent: the policy or the MX records may be changing (RFC 8461 section 5.1).
+    if (!allowed(exchange))
+        throw smtpFailure('MX is not allowed by the MTA-STS policy', 'SMTP_MTA_STS_MX_MISMATCH', { retryable: true });
+    return { secure: secure === 'tls' ? 'tls' : 'required-starttls', rejectUnauthorized: true, servername: exchange };
+}
+export async function sendDirectSmtp({ sender, recipient, message, mxResolver = resolveMx, mxHost, allowPrivateMx = false, mxPolicy, ...options }) {
     const at = recipient.lastIndexOf('@');
     const recipientDomain = domainToASCII(recipient.slice(at + 1));
     if (at < 0 || !recipientDomain)
         throw new TypeError('recipient domain is invalid');
     const ordered = await mailExchangers(recipientDomain, mxHost, mxResolver);
+    // A pinned host is the operator's choice, not the recipient domain's.
+    const allowed = mxHost ? null : await mxPolicy?.(recipientDomain);
     let lastError;
     for (const record of ordered) {
         try {
+            const enforced = enforcedTls(allowed, record.exchange, options.secure);
             let host = record.exchange;
             const addresses = isIP(host) ? [{ address: host, family: isIP(host) }] : await lookup(host, { all: true, verbatim: true });
             if (!addresses.length || (!allowPrivateMx && addresses.some(({ address }) => blockedAddress(address))))
@@ -346,7 +358,7 @@ export async function sendDirectSmtp({ sender, recipient, message, mxResolver = 
             // Connect to the checked address so that DNS cannot change between policy and connect.
             host = (addresses.find(({ family }) => family === 4) ?? addresses[0]).address;
             return await sendSmtp({ ...options, host, sender, recipients: [recipient], message,
-                servername: options.servername ?? record.exchange });
+                servername: options.servername ?? record.exchange, ...enforced });
         }
         catch (thrown) {
             const error = thrown;

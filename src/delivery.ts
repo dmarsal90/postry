@@ -1,5 +1,6 @@
 // Delivery logic shared by the SQLite and PostgreSQL backends; each backend only persists the outcome.
 import { createHmac, timingSafeEqual } from 'node:crypto';
+import { enforcedMx, mxAllowed, type PolicyCache } from './mta-sts.js';
 import { createMimeMessage, type MimeInput } from './mime.js';
 import type { SendResult } from './provider-send.js';
 import { sendDirectSmtp, sendSmtp, type SmtpError } from './smtp-transport.js';
@@ -14,6 +15,16 @@ export interface DeliveryAttempt {
   // Set for a message that goes through a connected account instead of SMTP.
   provider?: (raw: string, beforeSend: () => Awaitable<unknown>) => Promise<SendResult>; messageId: string; reference?: string; recipients: string[];
   markSending: (recipients: string[]) => Awaitable<unknown>; markAccepted: (recipient: string) => Awaitable<unknown>;
+  policies: PolicyCache;
+}
+
+function mxPolicy(transport: SmtpTransport, cache: PolicyCache) {
+  if (transport.mtaSts === false) return undefined;
+  const options = { ...transport.mtaSts, timeoutMs: transport.timeoutMs, allowPrivate: transport.allowPrivateMx, ca: transport.ca };
+  return async (domain: string) => {
+    const patterns = await enforcedMx(domain, cache, options);
+    return patterns && ((exchange: string) => mxAllowed(patterns, exchange));
+  };
 }
 
 // Sent as Message-ID and ENVID; a delivery report is only believed if it returns it intact.
@@ -99,7 +110,7 @@ async function deliverThroughProvider(provider: NonNullable<DeliveryAttempt['pro
 }
 
 // markSending runs just before the bytes leave; markAccepted as soon as a peer confirms.
-export async function attemptDelivery({ transport, provider, message, messageId, reference, recipients, markSending, markAccepted }: DeliveryAttempt): Promise<DeliveryOutcome> {
+export async function attemptDelivery({ transport, provider, message, messageId, reference, recipients, markSending, markAccepted, policies }: DeliveryAttempt): Promise<DeliveryOutcome> {
   const accepted: string[] = [];
   const rejected: Rejection[] = [];
   const uncertain: string[] = [];
@@ -123,7 +134,7 @@ export async function attemptDelivery({ transport, provider, message, messageId,
       beforeData: async (list: string[]) => { await markSending(list); transmitting = list; } };
     try {
       const result = transport!.direct
-        ? await sendDirectSmtp({ ...options, recipient: group[0]! })
+        ? await sendDirectSmtp({ ...options, recipient: group[0]!, mxPolicy: mxPolicy(transport!, policies) })
         : await sendSmtp({ ...options, recipients: group });
       for (const recipient of result.accepted) { await markAccepted(recipient); accepted.push(recipient); }
       for (const item of result.rejected) refused(item.recipient, item.code);
