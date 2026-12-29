@@ -3,17 +3,17 @@ import { randomUUID } from 'node:crypto';
 import { httpError } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import { timestamp } from './context.js';
-export async function insertInbound(store, client, { tenantId, projectId, mailboxId, envelopeFrom = null, subject = '', text = '', html = '', rawMime, status = 'accepted', authResults = {}, messageId = null, inReplyTo = null, references = [], recipient }) {
+export async function insertInbound(store, client, { tenantId, projectId, mailboxId, envelopeFrom = null, subject = '', text = '', html = '', rawMime, status = 'accepted', authResults = {}, messageId = null, inReplyTo = null, references = [], recipient, sender = null }) {
     const id = randomUUID();
     const eventId = randomUUID();
     const inserted = await client.query(`INSERT INTO postry_inbound_messages(id,tenant_id,project_id,mailbox_id,envelope_from,subject,text_body,html_body,
-    raw_mime,status,auth_results,message_id_header,in_reply_to,references_json)
-    SELECT $1,$2,$3,id,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13::jsonb FROM postry_mailboxes
+    raw_mime,status,auth_results,message_id_header,in_reply_to,references_json,from_address)
+    SELECT $1,$2,$3,id,$4,$5,$6,$7,$8,$9,$10::jsonb,$11,$12,$13::jsonb,$15 FROM postry_mailboxes
     WHERE id=$14 AND tenant_id=$2 AND project_id=$3 RETURNING id`, [id, tenantId, projectId, envelopeFrom, subject,
         store.vault.seal(text, encryptionContext('inbound_messages', id, 'text_body', tenantId, projectId)),
         store.vault.seal(html, encryptionContext('inbound_messages', id, 'html_body', tenantId, projectId)),
         store.vault.sealBytes(rawMime, encryptionContext('inbound_messages', id, 'raw_mime', tenantId, projectId)), status, JSON.stringify(authResults), messageId, inReplyTo,
-        JSON.stringify(references), mailboxId]);
+        JSON.stringify(references), mailboxId, sender ?? envelopeFrom]);
     if (!inserted.rowCount)
         throw httpError('mailbox not found', 404);
     const payload = { id: eventId, type: 'inbound.received', createdAt: timestamp(), data: { mailboxId, status, ...(recipient ? { recipient, authResults } : {}) } };

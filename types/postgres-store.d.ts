@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder } from './common.js';
 
 export type * from './common.js';
 
@@ -45,7 +45,12 @@ export declare class PostgresStore {
   deleteMailbox(input: ById): Promise<{ deleted: boolean }>;
   createAlias(input: Keyed & { mailboxId: string; address: string }): Promise<Mailbox & { mailboxId: string }>;
   deleteAlias(input: ById): Promise<{ deleted: boolean }>;
-  listMailboxMessages(input: MailboxPaging): Promise<InboundMessage[]>;
+  listMailboxMessages(input: MailboxPaging & InboundFilters): Promise<InboundMessage[]>;
+  getInboundMessage(input: ById): Promise<InboundMessage>;
+  updateInboundMessage(input: ById & InboundChanges): Promise<InboundMessage>;
+  listFolders(input: Keyed & { mailboxId: string }): Promise<Folder[]>;
+  replyToMessage(input: ReplyInput): Promise<SendResult>;
+  forwardMessage(input: ForwardInput): Promise<SendResult>;
   listThreads(input: Keyed & { mailboxId: string; limit?: number }): Promise<Thread[]>;
   saveDraft(input: DraftInput): Promise<Draft>;
   getDraft(input: ById): Promise<Draft>;

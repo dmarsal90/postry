@@ -1,4 +1,4 @@
-import type { ImapConnectionInput, SmtpConnectionInput } from '../types/common.js';
+import type { ForwardInput, ImapConnectionInput, InboundChanges, InboundFilters, ReplyInput, SmtpConnectionInput } from '../types/common.js';
 interface Page { limit?: number; before?: string; beforeId?: string }
 interface ClientOptions { apiKey?: string; baseUrl?: string; fetchImpl?: typeof fetch; timeoutMs?: number }
 type Message = Record<string, unknown>;
@@ -80,8 +80,29 @@ export class PostryClient {
     });
   }
 
-  listMailboxMessages(mailboxId: string, { limit = 50, before, beforeId }: Page = {}) {
-    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?${page(limit, before, beforeId)}`);
+  listMailboxMessages(mailboxId: string, { limit = 50, before, beforeId, ...filters }: Page & InboundFilters = {}) {
+    const wanted = Object.entries(filters).flatMap(([name, value]) => (value === undefined ? [] : [`&${name}=${encodeURIComponent(String(value))}`])).join('');
+    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?${page(limit, before, beforeId)}${wanted}`);
+  }
+
+  listFolders(mailboxId: string) {
+    return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/folders`);
+  }
+
+  getInboundMessage(id: string) {
+    return this.#request(`/api/v1/inbound/${encodeURIComponent(id)}`);
+  }
+
+  updateInboundMessage(id: string, changes: InboundChanges) {
+    return this.#request(`/api/v1/inbound/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(changes) });
+  }
+
+  replyToMessage(id: string, reply: Omit<ReplyInput, 'apiKey' | 'id'>) {
+    return this.#request(`/api/v1/inbound/${encodeURIComponent(id)}/reply`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(reply) });
+  }
+
+  forwardMessage(id: string, forward: Omit<ForwardInput, 'apiKey' | 'id'>) {
+    return this.#request(`/api/v1/inbound/${encodeURIComponent(id)}/forward`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(forward) });
   }
 
   listThreads(mailboxId: string, { limit = 50 }: { limit?: number } = {}) {

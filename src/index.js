@@ -21,6 +21,7 @@ import * as suppressionsOps from './sqlite/suppressions.js';
 import * as templatesOps from './sqlite/templates.js';
 import * as attachmentsOps from './sqlite/attachments.js';
 import * as connectionOps from './connections.js';
+import * as readingOps from './sqlite/reading.js';
 import { audit } from './audit.js';
 import * as auditOps from './sqlite/audit.js';
 import { environment } from './sqlite/connections.js';
@@ -41,6 +42,8 @@ export class Postry {
         const db = new DatabaseSync(databasePath, { enableForeignKeyConstraints: true });
         const rows = db;
         migrateSqlite(db);
+        // SQLite's own lower() only folds ASCII; search must treat every alphabet alike.
+        db.function('casefold', { deterministic: true }, (value) => (typeof value === 'string' ? value.toLowerCase() : null));
         for (const file of [databasePath, `${databasePath}-wal`, `${databasePath}-shm`]) {
             try {
                 if (existsSync(file))
@@ -193,7 +196,12 @@ export class Postry {
     listAuditEvents(...args) { return auditOps.listAuditEvents(this, ...args); }
     listEvents(...args) { return eventsOps.listEvents(this, ...args); }
     dispatchEvents(...args) { return eventsOps.dispatchEvents(this, ...args); }
-    listMailboxMessages(...args) { return mailboxesOps.listMailboxMessages(this, ...args); }
+    listMailboxMessages(...args) { return readingOps.listMailboxMessages(this, ...args); }
+    getInboundMessage(...args) { return readingOps.getInboundMessage(this, ...args); }
+    updateInboundMessage(...args) { return readingOps.updateInboundMessage(this, ...args); }
+    listFolders(...args) { return readingOps.listFolders(this, ...args); }
+    replyToMessage(...args) { return readingOps.replyToMessage(this, ...args); }
+    forwardMessage(...args) { return readingOps.forwardMessage(this, ...args); }
     listThreads(...args) { return mailboxesOps.listThreads(this, ...args); }
     listMessages(...args) { return messagesOps.listMessages(this, ...args); }
     listen({ host = '127.0.0.1', port = 0, maxAuthFailuresPerMinute } = {}) {

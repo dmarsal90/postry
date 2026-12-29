@@ -15,7 +15,7 @@ export const safeCode = (error, fallback) => {
     return /^[A-Z0-9_]{1,50}$/.test(code ?? '') ? code : fallback;
 };
 export const referencesOf = (value) => (Array.isArray(value) ? value : (String(value ?? '').match(/<[^<>]+>/g) ?? []));
-export const contentOf = (parsed) => ({ subject: parsed.subject ?? '', text: parsed.text ?? '', html: typeof parsed.html === 'string' ? parsed.html : '',
+export const contentOf = (parsed) => ({ sender: parsed.from?.value[0]?.address ?? null, subject: parsed.subject ?? '', text: parsed.text ?? '', html: typeof parsed.html === 'string' ? parsed.html : '',
     messageId: parsed.messageId ?? null, inReplyTo: parsed.inReplyTo ?? null, references: referencesOf(parsed.references) });
 export function assertSmtpOptions({ maxMessageBytes, maxMessagesPerMinutePerIp, key, cert }) {
     if (!Number.isInteger(maxMessageBytes) || maxMessageBytes < 1024 || maxMessageBytes > 10 * 1024 * 1024)

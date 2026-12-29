@@ -24,6 +24,7 @@ import * as suppressionsOps from './postgres/suppressions.js';
 import * as templatesOps from './postgres/templates.js';
 import * as attachmentsOps from './postgres/attachments.js';
 import * as connectionOps from './connections.js';
+import * as readingOps from './postgres/reading.js';
 import { audit } from './audit.js';
 import * as auditOps from './postgres/audit.js';
 import { environment } from './postgres/connections.js';
@@ -122,7 +123,12 @@ export class PostgresStore {
   storeInbound(...args: Args<typeof inboundOps.storeInbound>) { return inboundOps.storeInbound(this, ...args); }
   listenSmtp(...args: Args<typeof inboundOps.listenSmtp>) { return inboundOps.listenSmtp(this, ...args); }
   startWorker(...args: Args<typeof queueOps.startWorker>) { return queueOps.startWorker(this, ...args); }
-  listMailboxMessages(...args: Args<typeof mailboxesOps.listMailboxMessages>) { return mailboxesOps.listMailboxMessages(this, ...args); }
+  listMailboxMessages(...args: Args<typeof readingOps.listMailboxMessages>) { return readingOps.listMailboxMessages(this, ...args); }
+  getInboundMessage(...args: Args<typeof readingOps.getInboundMessage>) { return readingOps.getInboundMessage(this, ...args); }
+  updateInboundMessage(...args: Args<typeof readingOps.updateInboundMessage>) { return readingOps.updateInboundMessage(this, ...args); }
+  listFolders(...args: Args<typeof readingOps.listFolders>) { return readingOps.listFolders(this, ...args); }
+  replyToMessage(...args: Args<typeof readingOps.replyToMessage>) { return readingOps.replyToMessage(this, ...args); }
+  forwardMessage(...args: Args<typeof readingOps.forwardMessage>) { return readingOps.forwardMessage(this, ...args); }
   listThreads(...args: Args<typeof mailboxesOps.listThreads>) { return mailboxesOps.listThreads(this, ...args); }
   listAuditEvents(...args: Args<typeof auditOps.listAuditEvents>) { return auditOps.listAuditEvents(this, ...args); }
   listEvents(...args: Args<typeof eventsOps.listEvents>) { return eventsOps.listEvents(this, ...args); }

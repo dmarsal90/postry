@@ -64,8 +64,24 @@ export class PostryClient {
             method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ address }),
         });
     }
-    listMailboxMessages(mailboxId, { limit = 50, before, beforeId } = {}) {
-        return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?${page(limit, before, beforeId)}`);
+    listMailboxMessages(mailboxId, { limit = 50, before, beforeId, ...filters } = {}) {
+        const wanted = Object.entries(filters).flatMap(([name, value]) => (value === undefined ? [] : [`&${name}=${encodeURIComponent(String(value))}`])).join('');
+        return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/messages?${page(limit, before, beforeId)}${wanted}`);
+    }
+    listFolders(mailboxId) {
+        return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/folders`);
+    }
+    getInboundMessage(id) {
+        return this.#request(`/api/v1/inbound/${encodeURIComponent(id)}`);
+    }
+    updateInboundMessage(id, changes) {
+        return this.#request(`/api/v1/inbound/${encodeURIComponent(id)}`, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify(changes) });
+    }
+    replyToMessage(id, reply) {
+        return this.#request(`/api/v1/inbound/${encodeURIComponent(id)}/reply`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(reply) });
+    }
+    forwardMessage(id, forward) {
+        return this.#request(`/api/v1/inbound/${encodeURIComponent(id)}/forward`, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(forward) });
     }
     listThreads(mailboxId, { limit = 50 } = {}) {
         return this.#request(`/api/v1/mailboxes/${encodeURIComponent(mailboxId)}/threads?limit=${encodeURIComponent(limit)}`);

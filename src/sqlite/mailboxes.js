@@ -1,7 +1,7 @@
 // SQLite: mailboxes, aliases and received mail.
 import { randomUUID } from 'node:crypto';
 import { groupThreads, validateAddress, validateLimit } from '../rules.js';
-import { now, page, assertOpen, requireVerifiedDomain, authenticate, assertRoom, requireOwner, openBodies, transaction } from './context.js';
+import { now, page, assertOpen, requireVerifiedDomain, authenticate, assertRoom, requireOwner, transaction } from './context.js';
 export function deleteMailbox(store, { apiKey, id } = {}) {
     const owner = requireOwner(store, apiKey, 'manage');
     const scope = [owner.tenant_id, owner.project_id, String(id)];
@@ -93,20 +93,6 @@ export function createAlias(store, { apiKey, mailboxId, address }) {
         throw error;
     }
     return alias;
-}
-export function listMailboxMessages(store, { apiKey, mailboxId, limit = 50, before, beforeId } = {}) {
-    assertOpen(store);
-    const cursor = page(before, beforeId, 'created_at');
-    const owner = authenticate(store, apiKey, 'read');
-    if (!owner)
-        throw Object.assign(new Error('unauthorized'), { statusCode: 401 });
-    validateLimit(limit);
-    const mailbox = store.db.prepare('SELECT id FROM mailboxes WHERE id=? AND tenant_id=? AND project_id=?').get(mailboxId, owner.tenant_id, owner.project_id);
-    if (!mailbox)
-        throw Object.assign(new Error('mailbox not found'), { statusCode: 404 });
-    return store.db.prepare(`SELECT id,envelope_from AS "from",subject,text_body AS text,html_body AS html,status,message_id_header AS messageId,in_reply_to AS inReplyTo,references_json AS referencesJson,auth_results_json AS authResultsJson,created_at AS createdAt FROM inbound_messages WHERE mailbox_id=? AND tenant_id=? AND project_id=? ${cursor.sql} ${cursor.order} LIMIT ?`)
-        .all(mailboxId, owner.tenant_id, owner.project_id, ...cursor.args, limit)
-        .map((row) => ({ ...openBodies(store, row, 'inbound_messages', row.id, owner.tenant_id, owner.project_id), references: JSON.parse(row.referencesJson), authResults: JSON.parse(row.authResultsJson), referencesJson: undefined, authResultsJson: undefined }));
 }
 export function listThreads(store, { apiKey, mailboxId, limit = 50 } = {}) {
     validateLimit(limit);

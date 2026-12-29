@@ -1,8 +1,8 @@
 // PostgreSQL: mailboxes, aliases and received mail.
 import { randomUUID } from 'node:crypto';
 import { groupThreads, httpError, pageCursor, validateAddress, validateLimit } from '../rules.js';
-import type { ById, Keyed, MailboxPaging, Paging } from '../../types/common.js';
-import { openBodies, requireOwner, transaction, assertRoom, requireVerifiedDomain } from './context.js';
+import type { ById, Keyed, Paging } from '../../types/common.js';
+import { requireOwner, transaction, assertRoom, requireVerifiedDomain } from './context.js';
 import type { PostgresStore } from '../postgres-store.js';
 
 export async function deleteMailbox(store: PostgresStore, { apiKey, id }: Partial<ById> = {}) {
@@ -83,20 +83,6 @@ export async function createAlias(store: PostgresStore, { apiKey, mailboxId, add
     if (error.code === '23505') throw httpError('address is already registered', 409);
     throw error;
   } finally { client.release(); }
-}
-
-export async function listMailboxMessages(store: PostgresStore, { apiKey, mailboxId, limit = 50, before, beforeId }: Partial<MailboxPaging> = {}) {
-  const owner = await requireOwner(store, apiKey, 'read');
-  validateLimit(limit);
-  const { time, id } = pageCursor(before, beforeId);
-  const mailbox = await store.pool.query('SELECT 1 FROM postry_mailboxes WHERE id=$1 AND tenant_id=$2 AND project_id=$3',
-    [mailboxId, owner.tenantId, owner.projectId]);
-  if (!mailbox.rowCount) throw httpError('mailbox not found', 404);
-  const result = await store.pool.query(`SELECT id,envelope_from AS "from",subject,text_body AS text,html_body AS html,status,auth_results AS "authResults",
-    message_id_header AS "messageId",in_reply_to AS "inReplyTo",references_json AS "references",created_at AS "createdAt"
-    FROM postry_inbound_messages WHERE mailbox_id=$1 AND tenant_id=$2 AND project_id=$3 AND ($5::timestamptz IS NULL OR created_at<$5 OR (created_at=$5 AND id::text COLLATE "C"<$6)) ORDER BY created_at DESC, id::text COLLATE "C" DESC LIMIT $4`,
-  [mailboxId, owner.tenantId, owner.projectId, limit, time, id]);
-  return result.rows.map((row) => openBodies(store, row, 'inbound_messages', row.id, owner.tenantId, owner.projectId));
 }
 
 export async function listThreads(store: PostgresStore, { apiKey, mailboxId, limit = 50 }: Partial<Keyed & { mailboxId: string; limit?: number }> = {}) {

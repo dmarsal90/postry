@@ -170,6 +170,15 @@ export function migrateSqlite(db: DatabaseSync): void {
       INSERT INTO schema_migrations(version,applied_at) VALUES (14,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
       COMMIT;`);
   }
+  if (!db.prepare('SELECT 1 FROM schema_migrations WHERE version=15').get()) {
+    db.exec(`BEGIN IMMEDIATE;
+      ALTER TABLE inbound_messages ADD COLUMN from_address TEXT;
+      ALTER TABLE inbound_messages ADD COLUMN seen_at TEXT;
+      ALTER TABLE inbound_messages ADD COLUMN folder TEXT NOT NULL DEFAULT 'inbox';
+      ALTER TABLE inbound_messages ADD COLUMN labels_json TEXT NOT NULL DEFAULT '[]';
+      INSERT INTO schema_migrations(version,applied_at) VALUES (15,strftime('%Y-%m-%dT%H:%M:%fZ','now'));
+      COMMIT;`);
+  }
 }
 
 function markStoredLookalikes(db: DatabaseSync): void {

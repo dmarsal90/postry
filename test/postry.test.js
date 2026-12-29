@@ -144,8 +144,8 @@ test('migrates the original completed-job schema without losing data', async (t)
   assert.equal(migrated.attempts, 0);
   assert.equal(migrated.available_at, '2026-01-01T00:00:00.000Z');
   assert.equal(migrated.completed_at, '2026-01-01T00:00:00.000Z');
-  assert.deepEqual(mail.db.prepare('PRAGMA table_info(inbound_messages)').all().map((column) => column.name).slice(-5),
-    ['status', 'auth_results_json', 'message_id_header', 'in_reply_to', 'references_json']);
+  assert.deepEqual(mail.db.prepare('PRAGMA table_info(inbound_messages)').all().map((column) => column.name).slice(-9),
+    ['status', 'auth_results_json', 'message_id_header', 'in_reply_to', 'references_json', 'from_address', 'seen_at', 'folder', 'labels_json']);
 });
 
 test('address registry migration preserves global mailbox and alias uniqueness after restart', async (t) => {

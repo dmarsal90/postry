@@ -1,4 +1,4 @@
-import type { ImapConnectionInput, SmtpConnectionInput } from './common.js';
+import type { ForwardInput, ImapConnectionInput, InboundChanges, InboundFilters, ReplyInput, SmtpConnectionInput } from './common.js';
 export declare class PostryClient {
   constructor(options: { apiKey: string; baseUrl?: string; fetchImpl?: typeof fetch; timeoutMs?: number });
   send(message: Record<string, unknown>, options?: { idempotencyKey?: string }): Promise<any>;
@@ -9,13 +9,18 @@ export declare class PostryClient {
   createMailbox(address: string): Promise<any>;
   listMailboxes(options?: Page): Promise<any>;
   createMailboxAlias(mailboxId: string, address: string): Promise<any>;
-  listMailboxMessages(mailboxId: string, options?: Page): Promise<any>;
+  listMailboxMessages(mailboxId: string, options?: Page & InboundFilters): Promise<any>;
   listThreads(mailboxId: string, options?: { limit?: number }): Promise<any>;
   saveDraft(draft: Record<string, unknown>): Promise<any>;
   listDrafts(options?: Page): Promise<any>;
   sendDraft(id: string, options?: { idempotencyKey?: string }): Promise<any>;
   saveTemplate(template: Record<string, unknown>): Promise<any>;
   renderTemplate(name: string, variables?: Record<string, unknown>): Promise<any>;
+  listFolders(mailboxId: string): Promise<any>;
+  getInboundMessage(id: string): Promise<any>;
+  updateInboundMessage(id: string, changes: InboundChanges): Promise<any>;
+  replyToMessage(id: string, reply: Omit<ReplyInput, 'apiKey' | 'id'>): Promise<any>;
+  forwardMessage(id: string, forward: Omit<ForwardInput, 'apiKey' | 'id'>): Promise<any>;
   listAuditEvents(options?: Page): Promise<any>;
   listEvents(options?: Page): Promise<any>;
   queueStats(): Promise<any>;

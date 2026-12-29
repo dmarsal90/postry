@@ -75,7 +75,13 @@ export interface SendResult { id: string; status: string; duplicate: boolean }
 export interface Message extends Envelope {
   // Present when the message goes through a connected account.
   via?: { provider: ConnectionProvider; account: string }; id: string; from: string; to: string[]; subject: string; text?: string; html?: string; status: string; createdAt: string | Date }
+export interface InboundFilters { folder?: string; label?: string; unread?: boolean; from?: string; subject?: string; since?: string; until?: string }
+export interface InboundChanges { read?: boolean; folder?: string; labels?: string[] }
+export interface ReplyInput extends ById { from?: string; text?: string; html?: string; replyAll?: boolean; idempotencyKey?: string | null }
+export interface ForwardInput extends ById { from?: string; to: string[]; text?: string; idempotencyKey?: string | null }
+export interface Folder { folder: string; total: number; unread: number }
 export interface InboundMessage {
+  mailboxId: string; headerFrom: string | null; read: boolean; folder: string; labels: string[];
   id: string; from: string | null; subject: string; text: string; html: string; status: string;
   messageId: string | null; inReplyTo: string | null; references: string[]; authResults: Record<string, unknown>; createdAt: string | Date;
 }
@@ -126,7 +132,12 @@ export interface MailboxStore {
   deleteMailbox(input: ById): Awaitable<{ deleted: boolean }>;
   createAlias(input: Keyed & { mailboxId: string; address: string }): Awaitable<Mailbox & { mailboxId: string }>;
   deleteAlias(input: ById): Awaitable<{ deleted: boolean }>;
-  listMailboxMessages(input: MailboxPaging): Awaitable<InboundMessage[]>;
+  listMailboxMessages(input: MailboxPaging & InboundFilters): Awaitable<InboundMessage[]>;
+  getInboundMessage(input: ById): Awaitable<InboundMessage>;
+  updateInboundMessage(input: ById & InboundChanges): Awaitable<InboundMessage>;
+  listFolders(input: Keyed & { mailboxId: string }): Awaitable<Folder[]>;
+  replyToMessage(input: ReplyInput): Promise<SendResult>;
+  forwardMessage(input: ForwardInput): Promise<SendResult>;
   listThreads(input: Keyed & { mailboxId: string; limit?: number }): Awaitable<Thread[]>;
 }
 export interface ContentStore {

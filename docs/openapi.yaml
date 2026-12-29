@@ -330,6 +330,13 @@ paths:
         - $ref: '#/components/parameters/Limit'
         - $ref: '#/components/parameters/Before'
         - $ref: '#/components/parameters/BeforeId'
+        - { name: folder, in: query, schema: { type: string } }
+        - { name: label, in: query, schema: { type: string } }
+        - { name: unread, in: query, schema: { type: boolean } }
+        - { name: from, in: query, schema: { type: string } }
+        - { name: subject, in: query, schema: { type: string } }
+        - { name: since, in: query, schema: { type: string, format: date-time } }
+        - { name: until, in: query, schema: { type: string, format: date-time } }
       responses:
         '200':
           description: Mensajes MIME parseados
@@ -358,6 +365,72 @@ paths:
                 properties:
                   data: { type: object, additionalProperties: { type: integer, minimum: 0 } }
         '401': { $ref: '#/components/responses/Unauthorized' }
+  /api/v1/mailboxes/{mailboxId}/folders:
+    get:
+      summary: Carpetas del buzón con total y no leídos
+      parameters:
+        - { name: mailboxId, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Correcto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No encontrado }
+  /api/v1/inbound/{id}:
+    get:
+      summary: Lee un mensaje recibido
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200': { description: Correcto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No encontrado }
+    patch:
+      summary: Marca leído, mueve o etiqueta; requiere manage
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { read: { type: boolean }, folder: { type: string }, labels: { type: array, items: { type: string } } }
+      responses:
+        '200': { description: Correcto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No encontrado }
+  /api/v1/inbound/{id}/reply:
+    post:
+      summary: Responde al mensaje
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties: { from: { type: string }, text: { type: string }, html: { type: string }, replyAll: { type: boolean }, idempotencyKey: { type: string } }
+      responses:
+        '202': { description: Correcto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No encontrado }
+  /api/v1/inbound/{id}/forward:
+    post:
+      summary: Reenvía el mensaje
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [to]
+              properties: { to: { type: array, items: { type: string } }, from: { type: string }, text: { type: string }, idempotencyKey: { type: string } }
+      responses:
+        '202': { description: Correcto }
+        '401': { $ref: '#/components/responses/Unauthorized' }
+        '404': { description: No encontrado }
   /api/v1/audit-events:
     get:
       summary: Auditoría del proyecto; requiere el permiso manage
