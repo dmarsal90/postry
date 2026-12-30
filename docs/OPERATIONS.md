@@ -18,8 +18,21 @@ Todos admiten `--config FILE`, `--backend sqlite|postgres` (con `POSTRY_DATABASE
 | `migrate` | Aplica las migraciones (los demás comandos también lo hacen al abrir) |
 | `backup --out FILE`, `restore --from FILE --data-dir PATH [--sha256 H]` | Solo SQLite; en PostgreSQL, `pg_dump`/`pg_restore`. Con `--encryption-key-file FILE` van cifrados |
 | `export --project ID --out FILE [--tenant ID]` | Mensajes, correo recibido, eventos y adjuntos de un proyecto en un archivo nuevo (`600`, en claro) |
+| `purge --older-than-days N` | Borra para siempre lo anterior a N días; ver [retención](#retención) |
 | `domains list\|add\|verify`, `mailboxes list\|add`, `queue` | Con la clave en `POSTRY_API_KEY`, nunca como argumento |
 | `domain-check`, `doctor`, `version` | Diagnóstico |
+
+### Retención
+
+`postry purge --older-than-days N` borra del proyecto de `POSTRY_API_KEY` (permiso `manage`) el correo saliente finalizado, el entrante y los eventos anteriores a N días, con sus adjuntos. No se puede deshacer: haz antes un backup si quieres conservarlos. No toca el correo en cola ni la auditoría, y no borra las copias ya hechas.
+
+No hay retención automática: prográmalo con cron o con el Programador de tareas. Ejemplo diario, con la clave en un archivo que solo lee esa cuenta:
+
+```
+15 3 * * * POSTRY_API_KEY="$(cat /etc/postry/purge.key)" postry purge --older-than-days 90 --data-dir /var/lib/postry
+```
+
+Con PostgreSQL la CLI no configura almacén de adjuntos: si hay alguno que borrar, el comando falla sin borrar nada; usa `purge` desde Node con `attachmentStore`.
 
 ### Archivo de configuración
 

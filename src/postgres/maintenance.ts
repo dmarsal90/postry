@@ -40,6 +40,8 @@ export async function purge(store: PostgresStore, { apiKey, before }: Partial<Ke
   const finished = `SELECT id FROM postry_messages WHERE tenant_id=$1 AND project_id=$2 AND created_at<$3
     AND status IN ('captured_local','accepted_by_smtp','partial_bounce','bounced','delivered_to_remote','failed','cancelled')`;
   const { rows: files } = await store.pool.query(`SELECT id AS key,tenant_id AS "tenantId",project_id AS "projectId" FROM postry_attachments WHERE message_id IN (${finished})`, scope);
+  // Without the store the rows would go and the objects would stay, with nothing left that names them.
+  if (files.length && !store.blobs) throw httpError('attachments need an attachmentStore to be configured');
   const result = await transaction(store, async (client) => {
     await client.query(`DELETE FROM postry_jobs WHERE tenant_id=$1 AND project_id=$2 AND payload->>'messageId' IN (SELECT id::text FROM (${finished}) done)`, scope);
     const events = await client.query('DELETE FROM postry_events WHERE tenant_id=$1 AND project_id=$2 AND created_at<$3', scope);
