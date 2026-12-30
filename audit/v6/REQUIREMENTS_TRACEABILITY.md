@@ -6,9 +6,9 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 
 | Estado | Requisitos |
 |---|---|
-| IMPLEMENTED_VERIFIED | 59 |
+| IMPLEMENTED_VERIFIED | 60 |
 | IMPLEMENTED_NOT_VERIFIED | 5 |
-| PARTIAL | 36 |
+| PARTIAL | 35 |
 | NOT_IMPLEMENTED | 10 |
 | Total | 110 |
 
@@ -108,7 +108,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | I01 | REST /api/v1 con errores estructurados, request ID, cursor | IMPLEMENTED_VERIFIED | v3 gaps.audit; V6 verification.audit |
 | I02 | OpenAPI 3.1 generado/validado | PARTIAL | escrito a mano; se prueba que cada operación existe |
 | I03 | /domains, /mailboxes, /aliases, /messages, /drafts, /threads, /templates, /events, /health | IMPLEMENTED_VERIFIED | v3 gaps.audit |
-| I04 | /messages/:id, /messages/:id/events, /providers, /webhooks, /deliveries, /keys, /audit, /ready, /metrics | PARTIAL | rutas de mensajes, proveedores, entregas, claves, auditoría, ready y metrics (`operations.audit.mjs`); falta `/webhooks` |
+| I04 | /messages/:id, /messages/:id/events, /providers, /webhooks, /deliveries, /keys, /audit, /ready, /metrics | IMPLEMENTED_VERIFIED | rutas de mensajes, proveedores, webhooks, entregas, claves, auditoría, ready y metrics (`operations.audit.mjs`, `webhooks.audit.mjs`) |
 | I05 | Webhooks HMAC con timestamp, event ID, anti-replay, reintentos | IMPLEMENTED_VERIFIED | webhook.js; v3 audit |
 | I06 | Webhooks HTTPS externos, rotación de secreto, DLQ, bloqueo SSRF, varios destinos | IMPLEMENTED_VERIFIED | `src/webhook.ts`, `audit/v6/tests/webhooks.audit.mjs`; probado solo contra receptores locales |
 | I07 | Ejemplo Node embebido / SDK | IMPLEMENTED_VERIFIED | clean-install |
@@ -133,8 +133,8 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | G11 | Adjuntos: límites, nombres, scanner, content-disposition | PARTIAL | límites, nombre validado y `Content-Disposition: attachment`; sin scanner |
 | G12 | Puertos Scanner/SpamClassifier con estado not_scanned | IMPLEMENTED_VERIFIED | opción `scanner`, un solo puerto para ambos; sin motor incluido (`inbound-rules.audit.mjs`) |
 | G13 | Auditoría de uso y administración | IMPLEMENTED_VERIFIED | `listAuditEvents`: acciones, lecturas de contenido y rechazos (`audit-limits.audit.mjs`) |
-| G14 | Exportación, borrado y retención por tenant | PARTIAL | purge manual; sin exportación |
-| G15 | Backups consistentes y cifrados, restore drill, RPO/RTO | PARTIAL | backup SQLite con checksum; sin cifrado ni RPO |
+| G14 | Exportación, borrado y retención por tenant | PARTIAL | exportación por proyecto (`export-backup.audit.mjs`) y purge manual; sin retención programada |
+| G15 | Backups consistentes y cifrados, restore drill, RPO/RTO | PARTIAL | backup SQLite cifrado y restauración probada (`export-backup.audit.mjs`); sin RPO/RTO ni backup remoto |
 | G16 | Health/readiness, shutdown ordenado, límites | IMPLEMENTED_VERIFIED | `/health`, `/ready`, cierre ordenado y límites (`operations.audit.mjs`) |
 | G17 | Lockfile, licencias, npm audit, SBOM, secretos, SAST | IMPLEMENTED_VERIFIED | V5 evidence |
 | G18 | CodeQL y CI con permisos mínimos | IMPLEMENTED_NOT_VERIFIED | configurado; no ejecutado sobre el candidato |

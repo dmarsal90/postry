@@ -16,7 +16,8 @@ Todos admiten `--config FILE`, `--backend sqlite|postgres` (con `POSTRY_DATABASE
 | `health [--port N]` | Consulta `/api/v1/ready`; sale con 1 si no está listo |
 | `config validate` | Comprueba el archivo sin abrir la base ni conectar |
 | `migrate` | Aplica las migraciones (los demás comandos también lo hacen al abrir) |
-| `backup --out FILE`, `restore --from FILE --data-dir PATH [--sha256 H]` | Solo SQLite; en PostgreSQL, `pg_dump`/`pg_restore` |
+| `backup --out FILE`, `restore --from FILE --data-dir PATH [--sha256 H]` | Solo SQLite; en PostgreSQL, `pg_dump`/`pg_restore`. Con `--encryption-key-file FILE` van cifrados |
+| `export --project ID --out FILE [--tenant ID]` | Mensajes, correo recibido, eventos y adjuntos de un proyecto en un archivo nuevo (`600`, en claro) |
 | `domains list\|add\|verify`, `mailboxes list\|add`, `queue` | Con la clave en `POSTRY_API_KEY`, nunca como argumento |
 | `domain-check`, `doctor`, `version` | Diagnóstico |
 
