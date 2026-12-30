@@ -22,7 +22,7 @@ await store.completeMessage({ tenantId, projectId, jobId: claimed.id, workerId: 
 El CLI acepta `--backend postgres` y requiere `POSTRY_DATABASE_URL`:
 
 ```sh
-POSTRY_DATABASE_URL='postgres://postry:local-password@127.0.0.1:5432/postry' node bin/postry.js init --backend postgres
+POSTRY_DATABASE_URL='postgres://postry:local-password@127.0.0.1:5432/postry' node bin/postry.js init --backend postgres --key-file ./postry.key
 POSTRY_DATABASE_URL='postgres://postry:local-password@127.0.0.1:5432/postry' node bin/postry.js start --backend postgres
 ```
 

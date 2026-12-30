@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { existsSync } from 'node:fs';
+import { closeSync, existsSync, openSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Postry } from '../src/index.js';
@@ -9,15 +9,15 @@ import { loadConfig, port } from './config.js';
 import { listenControl, requestStop } from './control.js';
 
 const USAGE = `Usage: postry <command> [--config FILE] [--backend sqlite|postgres] [--data-dir PATH]
-  init [--tenant NAME] [--project NAME] [--mailbox ADDRESS] [--domain DOMAIN]
-  key <create|rotate|revoke> --project ID [--tenant ID] [--key-id ID] [--name NAME] [--scopes read,send,manage] [--expires-at ISO] [--allowed-senders a@b.c,@b.c] [--allowed-ips IP,CIDR]
+  init --key-file FILE [--tenant NAME] [--project NAME] [--mailbox ADDRESS] [--domain DOMAIN]
+  key <create|rotate|revoke> [--key-file FILE] --project ID [--tenant ID] [--key-id ID] [--name NAME] [--scopes read,send,manage] [--expires-at ISO] [--allowed-senders a@b.c,@b.c] [--allowed-ips IP,CIDR]
   start [--port PORT] [--smtp-port PORT]
   stop | health [--port PORT]
   config validate | migrate | backup --out FILE | restore --from FILE [--sha256 HASH]
   domains <list|add|verify> [DOMAIN] | mailboxes <list|add> [ADDRESS] | queue   (API key in POSTRY_API_KEY)
   domain-check DOMAIN [--dkim-selector NAME] | doctor | version`;
 
-const STRINGS = ['config', 'data-dir', 'backend', 'port', 'smtp-port', 'tenant', 'project', 'mailbox', 'domain', 'key-id', 'name', 'scopes', 'expires-at', 'allowed-senders', 'allowed-ips', 'out', 'from', 'sha256'];
+const STRINGS = ['config', 'data-dir', 'backend', 'port', 'smtp-port', 'tenant', 'project', 'mailbox', 'domain', 'key-id', 'name', 'scopes', 'expires-at', 'allowed-senders', 'allowed-ips', 'key-file', 'out', 'from', 'sha256'];
 
 const print = (value) => console.log(JSON.stringify(value, null, 2));
 
@@ -50,6 +50,23 @@ function apiKey() {
 function required(value, usage) {
   if (!value) throw new Error(`Usage: postry ${usage}`);
   return value;
+}
+
+// A new key never reaches the console, where logs would keep it. The file is opened before the key is
+// issued, so a path that cannot be written does not cost the key being rotated.
+async function intoKeyFile(path, command, issue) {
+  required(path, `${command} --key-file FILE (a new file that receives the API key)`);
+  const file = openSync(path, 'wx', 0o600);
+  let written = false;
+  try {
+    const { secret, report } = await issue();
+    writeFileSync(file, `${secret}\n`);
+    written = true;
+    print({ ...report, keyFile: path });
+  } finally {
+    closeSync(file);
+    if (!written) rmSync(path, { force: true });
+  }
 }
 
 function sqliteOnly(settings, command) {
@@ -103,31 +120,35 @@ const COMMANDS = {
     required(domain, 'domain-check <domain>');
     print(await diagnoseDomain(domain, {}, { dkimSelectors: values['dkim-selector'] ?? [] }));
   },
-  init: (settings, _args, values) => withEngine(settings, async (mail) => {
+  init: (settings, _args, values) => intoKeyFile(values['key-file'], 'init', () => withEngine(settings, async (mail) => {
     const tenant = await mail.createTenant({ id: 'local', name: values.tenant ?? 'local' });
     const project = await mail.createProject({ tenantId: tenant.id, name: values.project ?? 'default' });
     const key = await mail.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'initial' });
     const mailbox = values.mailbox ?? 'inbox@local.test';
     const domain = values.domain ?? mailbox.slice(mailbox.lastIndexOf('@') + 1);
     const registeredDomain = await mail.createDomain({ apiKey: key.secret, domain });
-    print({ tenant, project, domain: registeredDomain, suggestedMailbox: mailbox, apiKey: key.secret,
-      next: 'Create the suggested mailbox and use local capture. .test domains stay inside this SQLite instance and need no DNS.',
-      warning: 'Save this API key now; it is shown only once.' });
-  }),
+    return { secret: key.secret, report: { tenant, project, domain: registeredDomain, suggestedMailbox: mailbox,
+      next: 'Create the suggested mailbox and use local capture. .test domains stay inside this SQLite instance and need no DNS.' } };
+  })),
   key: (settings, [action], values) => {
     const scope = { tenantId: values.tenant ?? 'local', projectId: values.project };
     const keyId = values['key-id'];
     if (!['create', 'rotate', 'revoke'].includes(action) || !scope.projectId || (action !== 'create' && !keyId)) {
-      throw new Error('Usage: postry key <create|rotate|revoke> --project ID [--tenant ID] [--key-id ID] [--name NAME] [--scopes read,send,manage] [--expires-at ISO] [--allowed-senders a@b.c,@b.c] [--allowed-ips IP,CIDR]');
+      throw new Error('Usage: postry key <create|rotate|revoke> --project ID [--tenant ID] [--key-file FILE] [--key-id ID] [--name NAME] [--scopes read,send,manage] [--expires-at ISO] [--allowed-senders a@b.c,@b.c] [--allowed-ips IP,CIDR]');
     }
-    return withEngine(settings, async (mail) => {
+    const change = () => withEngine(settings, async (mail) => {
       const run = {
         create: () => mail.createApiKey({ ...scope, name: values.name ?? 'cli', scopes: values.scopes?.split(','), expiresAt: values['expires-at'],
           allowedSenders: values['allowed-senders']?.split(','), allowedIps: values['allowed-ips']?.split(',') }),
         rotate: () => mail.rotateApiKey({ ...scope, keyId }),
         revoke: async () => ({ revoked: await mail.revokeApiKey({ ...scope, keyId }) }),
       };
-      print(await run[action]());
+      return run[action]();
+    });
+    if (action === 'revoke') return change().then(print);
+    return intoKeyFile(values['key-file'], `key ${action}`, async () => {
+      const { secret, ...report } = await change();
+      return { secret, report };
     });
   },
   start,

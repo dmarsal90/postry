@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -27,6 +27,14 @@ const ok = async (args, env) => {
   assert.equal(result.code, 0, result.stderr);
   return result.stdout;
 };
+
+async function initialized(data) {
+  const file = `${data}.key`;
+  const output = await ok(['init', '--data-dir', data, '--key-file', file]);
+  const key = readFileSync(file, 'utf8').trim();
+  assert.ok(key && !output.includes(key));
+  return key;
+}
 
 async function started(t, args) {
   const child = spawn(process.execPath, [bin, 'start', ...args], { stdio: ['ignore', 'pipe', 'pipe'] });
@@ -65,7 +73,7 @@ test('start sends through the configured relay, and health and stop reach it', a
   const dir = workspace(t);
   const data = join(dir, 'data');
   const next = await sink(t);
-  const key = JSON.parse(await ok(['init', '--data-dir', data])).apiKey;
+  const key = await initialized(data);
   // .test addresses never leave local capture, so sending needs a domain verified as DNS verification would leave it.
   await ok(['domains', 'add', 'app.example.com', '--data-dir', data], { POSTRY_API_KEY: key });
   const db = new DatabaseSync(join(data, 'postry.sqlite'));
@@ -112,7 +120,7 @@ test('a socket left by a killed process does not block the next start', async (t
 test('operator commands work on an existing database and never create one', async (t) => {
   const dir = workspace(t);
   const data = join(dir, 'data');
-  const env = { POSTRY_API_KEY: JSON.parse(await ok(['init', '--data-dir', data])).apiKey };
+  const env = { POSTRY_API_KEY: await initialized(data) };
   const at = ['--data-dir', data];
   assert.match(await ok(['migrate', ...at]), /up to date/);
   await ok(['domains', 'add', 'app.example.com', ...at], env);
@@ -135,6 +143,37 @@ test('operator commands work on an existing database and never create one', asyn
   assert.ok(!existsSync(empty));
   assert.equal((await run(['unknown'])).code, 1);
   assert.match((await run(['start', '--no-such-flag', '1'])).stderr, /no-such-flag/);
+});
+
+test('a new key goes only to a new private file, and nothing changes without one', async (t) => {
+  const dir = workspace(t);
+  const data = join(dir, 'data');
+  const at = ['--data-dir', data];
+  assert.match((await run(['init', ...at])).stderr, /--key-file/);
+  assert.ok(!existsSync(data));
+  const first = await initialized(data);
+  const env = { POSTRY_API_KEY: first };
+  if (process.platform !== 'win32') assert.equal(statSync(`${data}.key`).mode & 0o777, 0o600);
+  // A second init fails and leaves no key file behind.
+  const again = join(dir, 'again.key');
+  assert.notEqual((await run(['init', ...at, '--key-file', again])).code, 0);
+  assert.ok(!existsSync(again));
+
+  const db = new DatabaseSync(join(data, 'postry.sqlite'));
+  const { id, project_id: project } = db.prepare('SELECT id, project_id FROM api_keys').get();
+  db.close();
+  const rotate = ['key', 'rotate', '--project', project, '--key-id', id, ...at];
+  // Neither a missing path nor an existing file costs the key being rotated.
+  assert.match((await run(rotate)).stderr, /--key-file/);
+  assert.match((await run([...rotate, '--key-file', `${data}.key`])).stderr, /EEXIST/);
+  assert.equal(readFileSync(`${data}.key`, 'utf8').trim(), first);
+  await ok(['queue', ...at], env);
+  const next = join(dir, 'next.key');
+  const output = await ok([...rotate, '--key-file', next]);
+  const second = readFileSync(next, 'utf8').trim();
+  assert.ok(second !== first && !output.includes(second));
+  await ok(['queue', ...at], { POSTRY_API_KEY: second });
+  assert.match((await run(['queue', ...at], env)).stderr, /unauthorized/);
 });
 
 const postgres = process.env.POSTRY_TEST_POSTGRES_URL;

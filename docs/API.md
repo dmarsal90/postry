@@ -132,7 +132,7 @@ await mail.syncConnection({ apiKey, id: connection.id, limit: 50 }); // { import
 ## Claves, permisos y límites
 
 - Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención, auditoría). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.
-- `rotateApiKey({ tenantId, projectId, keyId })` emite un secreto nuevo con los mismos permisos y revoca el anterior. Desde CLI: `postry key create|rotate|revoke --project ID`.
+- `rotateApiKey({ tenantId, projectId, keyId })` emite un secreto nuevo con los mismos permisos y revoca el anterior. Desde CLI: `postry key create|rotate|revoke --project ID`; `create` y `rotate` escriben la clave en `--key-file`, un archivo nuevo.
 - Límites por proyecto (opción `limits`, respuesta 429): `domains` 100, `mailboxes` 1000, `aliases` 5000, `drafts` 1000, `templates` 1000, `storedBytes` 1 GiB de MIME entrante (SMTP responde 452).
 - SMTP: `maxConnectionsPerIp` (25 en SQLite, 10 en PostgreSQL) responde 421.
 

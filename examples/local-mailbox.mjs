@@ -6,7 +6,7 @@ if (!['127.0.0.1', '::1', 'localhost'].includes(hostname)) {
   throw new Error('This example is restricted to a loopback Postry instance.');
 }
 const apiKey = process.env.POSTRY_API_KEY;
-if (!apiKey) throw new Error('Set POSTRY_API_KEY to a project key from `postry init`.');
+if (!apiKey) throw new Error('Set POSTRY_API_KEY to a project key from the file written by `postry init --key-file`.');
 
 const client = new PostryClient({ baseUrl, apiKey });
 const mailboxes = await client.listMailboxes();

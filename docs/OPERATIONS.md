@@ -10,7 +10,7 @@ Todos admiten `--config FILE`, `--backend sqlite|postgres` (con `POSTRY_DATABASE
 
 | Comando | Qué hace |
 |---|---|
-| `init`, `key create\|rotate\|revoke` | Primer proyecto y claves |
+| `init`, `key create\|rotate\|revoke` | Primer proyecto y claves. `init`, `create` y `rotate` exigen `--key-file` (archivo nuevo, permisos `600`); la clave nunca sale por consola |
 | `start [--port N] [--smtp-port N]` | API y receptor SMTP en loopback, más el worker |
 | `stop` | Para el `start` de ese directorio por un socket local, y espera a que cierre |
 | `health [--port N]` | Consulta `/api/v1/ready`; sale con 1 si no está listo |
