@@ -213,7 +213,7 @@ test('the API authenticates before reading a body and never reports internal err
   assert.doesNotMatch(await broken.text(), /secret internal/);
 });
 
-test('an existing data directory keeps its permissions and a backup is never world readable', async (t) => {
+test('an existing data directory keeps its permissions and a backup is never world readable', { skip: process.platform === 'win32' && 'Windows ignores POSIX modes' }, async (t) => {
   const { mail, dataDir } = await fixture(t);
   const { chmod } = await import('node:fs/promises');
   await chmod(dataDir, 0o755);

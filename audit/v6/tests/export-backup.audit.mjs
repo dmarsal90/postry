@@ -31,7 +31,7 @@ test('an encrypted backup restores whole, and nothing readable or partial is lef
   const snapshot = await mail.backup({ destination: file, encryptionKey });
   assert.deepEqual(readdirSync(dir), ['snapshot.bak']);
   const bytes = readFileSync(file);
-  assert.equal(statSync(file).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
   for (const marker of ['body-marker', 'attachment-marker', 'SQLite format', 'x@a.test']) assert.equal(bytes.includes(marker), false, marker);
 
   const restored = await Postry.restore({ backupPath: file, dataDir: join(dir, 'restored'), sha256: snapshot.sha256, encryptionKey });
@@ -74,7 +74,7 @@ both(test, 'an export holds one project, with attachments and without secrets', 
   assert.deepEqual([report.messages, report.inbound, report.unavailableAttachments], [1, 1, 0]);
   assert.ok(report.events >= 1);
   const content = readFileSync(file, 'utf8');
-  assert.equal(statSync(file).mode & 0o777, 0o600);
+  if (process.platform !== 'win32') assert.equal(statSync(file).mode & 0o777, 0o600);
   assert.deepEqual(readdirSync(dir), ['project.ndjson']);
   assert.equal(content.includes(apiKey), false);
   const records = content.trim().split('\n').map((line) => JSON.parse(line));

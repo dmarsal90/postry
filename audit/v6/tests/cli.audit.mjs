@@ -9,6 +9,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { loadConfig } from '../../../bin/config.js';
+import { controlPath } from '../../../bin/control.js';
 import { sink } from '../../v2/tests/helpers.mjs';
 import { discard } from '../../../test/scratch.js';
 
@@ -111,9 +112,9 @@ test('a socket left by a killed process does not block the next start', async (t
   const second = await started(t, args);
   if (process.platform !== 'win32') assert.equal(statSync(join(data, 'postry.sock')).mode & 0o077, 0);
   // A client that connects and says nothing does not keep a stopped server alive.
-  const idle = connect(join(data, 'postry.sock')).on('error', () => {});
+  const idle = connect(controlPath(data)).on('error', () => {});
   t.after(() => idle.destroy());
-  await new Promise((resolve) => idle.once('connect', resolve));
+  await new Promise((resolve, reject) => idle.once('connect', resolve).once('error', reject));
   await ok(['stop', '--data-dir', data]);
   assert.equal(await second.exited, 0);
 });

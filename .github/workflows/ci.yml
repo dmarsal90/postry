@@ -97,7 +97,7 @@ jobs:
       # PostgreSQL is covered on Linux: Windows runners have no service containers.
       - name: Run regression tests
         shell: bash
-        run: node --test --test-concurrency=1 'audit/tests/*.audit.mjs' 'audit/v2/tests/*.audit.mjs' 'audit/v3/tests/*.audit.mjs' 'audit/v5/tests/*.audit.mjs' 'audit/v6/tests/*.audit.mjs'
+        run: node --test --test-concurrency=1 --test-timeout=120000 'audit/tests/*.audit.mjs' 'audit/v2/tests/*.audit.mjs' 'audit/v3/tests/*.audit.mjs' 'audit/v5/tests/*.audit.mjs' 'audit/v6/tests/*.audit.mjs'
 
   codeql:
     name: CodeQL JavaScript and TypeScript
