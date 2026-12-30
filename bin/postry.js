@@ -1,87 +1,203 @@
 #!/usr/bin/env node
+import { existsSync } from 'node:fs';
+import { join } from 'node:path';
+import { parseArgs } from 'node:util';
 import { Postry } from '../src/index.js';
 import { PostgresStore } from '../src/postgres-store.js';
 import { diagnoseDomain } from '../src/domain-diagnostics.js';
+import { loadConfig, port } from './config.js';
+import { listenControl, requestStop } from './control.js';
 
-const [command = 'help', ...args] = process.argv.slice(2);
-const option = (name, fallback) => {
-  const index = args.indexOf(name);
-  return index >= 0 ? args[index + 1] : fallback;
-};
-const dataDir = option('--data-dir', './postry-data');
-const backend = option('--backend', 'sqlite');
-if (!['sqlite', 'postgres'].includes(backend)) throw new Error('--backend must be sqlite or postgres');
+const USAGE = `Usage: postry <command> [--config FILE] [--backend sqlite|postgres] [--data-dir PATH]
+  init [--tenant NAME] [--project NAME] [--mailbox ADDRESS] [--domain DOMAIN]
+  key <create|rotate|revoke> --project ID [--tenant ID] [--key-id ID] [--name NAME] [--scopes read,send,manage] [--expires-at ISO] [--allowed-senders a@b.c,@b.c] [--allowed-ips IP,CIDR]
+  start [--port PORT] [--smtp-port PORT]
+  stop | health [--port PORT]
+  config validate | migrate | backup --out FILE | restore --from FILE [--sha256 HASH]
+  domains <list|add|verify> [DOMAIN] | mailboxes <list|add> [ADDRESS] | queue   (API key in POSTRY_API_KEY)
+  domain-check DOMAIN [--dkim-selector NAME] | doctor | version`;
 
-async function createEngine() {
+const STRINGS = ['config', 'data-dir', 'backend', 'port', 'smtp-port', 'tenant', 'project', 'mailbox', 'domain', 'key-id', 'name', 'scopes', 'expires-at', 'allowed-senders', 'allowed-ips', 'out', 'from', 'sha256'];
+
+const print = (value) => console.log(JSON.stringify(value, null, 2));
+
+async function createEngine({ backend, dataDir, smtpTransport }) {
   if (backend === 'postgres') {
     if (!process.env.POSTRY_DATABASE_URL) throw new Error('POSTRY_DATABASE_URL is required with --backend postgres');
-    const store = new PostgresStore({ connectionString: process.env.POSTRY_DATABASE_URL });
+    const store = new PostgresStore({ connectionString: process.env.POSTRY_DATABASE_URL, smtpTransport });
     await store.migrate();
     return store;
   }
-  return Postry.create({ mode: 'local', dataDir });
+  return Postry.create({ mode: 'local', dataDir, smtpTransport });
 }
 
-try {
-  if (command === 'version') {
-    console.log('postry 0.1.0');
-  } else if (command === 'doctor') {
+async function withEngine(settings, work) {
+  const mail = await createEngine(settings);
+  try { return await work(mail); } finally { await mail.close(); }
+}
+
+// Reading or copying a database that is not there must not create an empty one.
+function existing(settings) {
+  if (settings.backend === 'sqlite' && !existsSync(join(settings.dataDir, 'postry.sqlite'))) throw new Error(`no Postry database in ${settings.dataDir}`);
+  return settings;
+}
+
+function apiKey() {
+  if (!process.env.POSTRY_API_KEY) throw new Error('set POSTRY_API_KEY to an API key of the project');
+  return process.env.POSTRY_API_KEY;
+}
+
+function required(value, usage) {
+  if (!value) throw new Error(`Usage: postry ${usage}`);
+  return value;
+}
+
+function sqliteOnly(settings, command) {
+  if (settings.backend !== 'sqlite') throw new Error(`${command} works on SQLite; for PostgreSQL use pg_dump and pg_restore`);
+}
+
+async function start(settings) {
+  let mail;
+  let control;
+  let stopping;
+  const shutdown = () => {
+    stopping ??= (async () => {
+      let reply = 'stopped';
+      try { await mail?.close(); } catch (error) { reply = 'failed'; console.error(`shutdown failed: ${error.message}`); }
+      control.close(reply);
+      process.exitCode = reply === 'stopped' ? 0 : 1;
+    })();
+  };
+  // Taken first, so a second start on the same data stops before touching the database.
+  control = await listenControl(settings.dataDir, shutdown);
+  let address;
+  let smtpAddress;
+  try {
+    mail = await createEngine(settings);
+    address = await mail.listen({ host: '127.0.0.1', port: settings.apiPort });
+    smtpAddress = await mail.listenSmtp({ host: '127.0.0.1', port: settings.smtpPort });
+  } catch (error) {
+    await mail?.close();
+    control.close();
+    throw error;
+  }
+  mail.startWorker({ onError: ({ code }) => console.error(`local queue worker error: ${code}`) });
+  console.log(`Postry ${settings.backend} API listening at http://${address.host}:${address.port}`);
+  console.log(`Postry local SMTP receiver listening at ${smtpAddress.host}:${smtpAddress.port}`);
+  const { smtpTransport } = settings;
+  console.log(smtpTransport ? `Outgoing mail is sent ${smtpTransport.direct ? 'directly to each recipient domain' : `through ${smtpTransport.host}:${smtpTransport.port}`}` : 'Outgoing mail is captured, not sent');
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
+}
+
+const COMMANDS = {
+  version: () => console.log('postry 0.1.0'),
+  doctor: () => {
     const [major, minor] = process.versions.node.split('.').map(Number);
     const supported = major > 22 || (major === 22 && minor >= 13);
     if (!supported) process.exitCode = 1;
-    console.log(JSON.stringify({ node: process.version, sqlite: 'node:sqlite', supported }, null, 2));
-  } else if (command === 'domain-check') {
-    const domain = args.find((arg) => !arg.startsWith('--'));
-    if (!domain) throw new Error('Usage: postry domain-check <domain>');
-    const dkimSelectors = args.flatMap((arg, index) => arg === '--dkim-selector' && args[index + 1] ? [args[index + 1]] : []);
-    console.log(JSON.stringify(await diagnoseDomain(domain, {}, { dkimSelectors }), null, 2));
-  } else if (command === 'init') {
-    const mail = await createEngine();
-    try {
-      const tenant = await mail.createTenant({ id: 'local', name: option('--tenant', 'local') });
-      const project = await mail.createProject({ tenantId: tenant.id, name: option('--project', 'default') });
-      const key = await mail.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'initial' });
-      const mailbox = option('--mailbox', 'inbox@local.test');
-      const domain = option('--domain', mailbox.slice(mailbox.lastIndexOf('@') + 1));
-      const registeredDomain = await mail.createDomain({ apiKey: key.secret, domain });
-      console.log(JSON.stringify({ tenant, project, domain: registeredDomain, suggestedMailbox: mailbox, apiKey: key.secret,
-        next: 'Create the suggested mailbox and use local capture. .test domains stay inside this SQLite instance and need no DNS.',
-        warning: 'Save this API key now; it is shown only once.' }, null, 2));
-    } finally { await mail.close(); }
-  } else if (command === 'key') {
-    const [action] = args;
-    const scope = { tenantId: option('--tenant', 'local'), projectId: option('--project') };
-    const usage = 'Usage: postry key <create|rotate|revoke> --project ID [--tenant ID] [--key-id ID] [--name NAME] [--scopes read,send,manage] [--expires-at ISO] [--allowed-senders a@b.c,@b.c] [--allowed-ips IP,CIDR]';
-    if (!['create', 'rotate', 'revoke'].includes(action) || !scope.projectId || (action !== 'create' && !option('--key-id'))) throw new Error(usage);
-    const mail = await createEngine();
-    try {
-      const result = action === 'create'
-        ? await mail.createApiKey({ ...scope, name: option('--name', 'cli'), scopes: option('--scopes')?.split(','), expiresAt: option('--expires-at'),
-            allowedSenders: option('--allowed-senders')?.split(','), allowedIps: option('--allowed-ips')?.split(',') })
-        : action === 'rotate'
-          ? await mail.rotateApiKey({ ...scope, keyId: option('--key-id') })
-          : { revoked: await mail.revokeApiKey({ ...scope, keyId: option('--key-id') }) };
-      console.log(JSON.stringify(result, null, 2));
-    } finally { await mail.close(); }
-  } else if (command === 'start') {
-    const mail = await createEngine();
-    let address;
-    let smtpAddress;
-    try {
-      address = await mail.listen({ host: '127.0.0.1', port: Number(option('--port', '3000')) });
-      smtpAddress = await mail.listenSmtp({ host: '127.0.0.1', port: Number(option('--smtp-port', '2525')) });
-    } catch (error) {
-      await mail.close();
-      throw error;
+    print({ node: process.version, sqlite: 'node:sqlite', supported });
+  },
+  'domain-check': async (_settings, [domain], values) => {
+    required(domain, 'domain-check <domain>');
+    print(await diagnoseDomain(domain, {}, { dkimSelectors: values['dkim-selector'] ?? [] }));
+  },
+  init: (settings, _args, values) => withEngine(settings, async (mail) => {
+    const tenant = await mail.createTenant({ id: 'local', name: values.tenant ?? 'local' });
+    const project = await mail.createProject({ tenantId: tenant.id, name: values.project ?? 'default' });
+    const key = await mail.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'initial' });
+    const mailbox = values.mailbox ?? 'inbox@local.test';
+    const domain = values.domain ?? mailbox.slice(mailbox.lastIndexOf('@') + 1);
+    const registeredDomain = await mail.createDomain({ apiKey: key.secret, domain });
+    print({ tenant, project, domain: registeredDomain, suggestedMailbox: mailbox, apiKey: key.secret,
+      next: 'Create the suggested mailbox and use local capture. .test domains stay inside this SQLite instance and need no DNS.',
+      warning: 'Save this API key now; it is shown only once.' });
+  }),
+  key: (settings, [action], values) => {
+    const scope = { tenantId: values.tenant ?? 'local', projectId: values.project };
+    const keyId = values['key-id'];
+    if (!['create', 'rotate', 'revoke'].includes(action) || !scope.projectId || (action !== 'create' && !keyId)) {
+      throw new Error('Usage: postry key <create|rotate|revoke> --project ID [--tenant ID] [--key-id ID] [--name NAME] [--scopes read,send,manage] [--expires-at ISO] [--allowed-senders a@b.c,@b.c] [--allowed-ips IP,CIDR]');
     }
-    mail.startWorker({ onError: ({ code }) => console.error(`local queue worker error: ${code}`) });
-    console.log(`Postry ${backend} API listening at http://${address.host}:${address.port}`);
-    console.log(`Postry local SMTP receiver listening at ${smtpAddress.host}:${smtpAddress.port}`);
-    const shutdown = async () => { await mail.close(); process.exit(0); };
-    process.once('SIGINT', shutdown);
-    process.once('SIGTERM', shutdown);
+    return withEngine(settings, async (mail) => {
+      const run = {
+        create: () => mail.createApiKey({ ...scope, name: values.name ?? 'cli', scopes: values.scopes?.split(','), expiresAt: values['expires-at'],
+          allowedSenders: values['allowed-senders']?.split(','), allowedIps: values['allowed-ips']?.split(',') }),
+        rotate: () => mail.rotateApiKey({ ...scope, keyId }),
+        revoke: async () => ({ revoked: await mail.revokeApiKey({ ...scope, keyId }) }),
+      };
+      print(await run[action]());
+    });
+  },
+  start,
+  stop: async (settings) => {
+    await requestStop(settings.dataDir);
+    console.log('Postry stopped');
+  },
+  health: async (settings) => {
+    let status = 'unreachable';
+    try {
+      const response = await fetch(`http://127.0.0.1:${settings.apiPort}/api/v1/ready`, { signal: AbortSignal.timeout(5000) });
+      status = response.ok ? 'ready' : 'unavailable';
+    } catch { /* reported as unreachable */ }
+    if (status !== 'ready') process.exitCode = 1;
+    print({ status });
+  },
+  config: (settings, [action]) => {
+    required(action === 'validate', 'config validate [--config FILE]');
+    const { smtpTransport, backend, dataDir, apiPort, smtpPort } = settings;
+    print({ valid: true, backend, dataDir, apiPort, smtpPort, delivery: smtpTransport ? (smtpTransport.direct ? 'direct' : 'relay') : 'capture' });
+  },
+  migrate: (settings) => withEngine(settings, () => console.log('The database schema is up to date')),
+  backup: (settings, _args, values) => {
+    sqliteOnly(settings, 'backup');
+    const destination = required(values.out, 'backup --out FILE');
+    return withEngine(existing(settings), async (mail) => print(await mail.backup({ destination })));
+  },
+  restore: async (settings, _args, values) => {
+    sqliteOnly(settings, 'restore');
+    const backupPath = required(values.from, 'restore --from FILE --data-dir PATH [--sha256 HASH]');
+    const mail = await Postry.restore({ backupPath, dataDir: settings.dataDir, sha256: values.sha256 });
+    await mail.close();
+    console.log(`Restored into ${settings.dataDir}`);
+  },
+  domains: (settings, [action, domain]) => {
+    const usage = 'domains <list|add|verify> [DOMAIN]';
+    required(['list', 'add', 'verify'].includes(action) && (action === 'list' || domain), usage);
+    const key = apiKey();
+    return withEngine(existing(settings), async (mail) => {
+      if (action === 'list') return print(await mail.listDomains({ apiKey: key }));
+      print(await mail[action === 'add' ? 'createDomain' : 'verifyDomain']({ apiKey: key, domain }));
+    });
+  },
+  mailboxes: (settings, [action, address]) => {
+    required(action === 'list' || (action === 'add' && address), 'mailboxes <list|add> [ADDRESS]');
+    const key = apiKey();
+    return withEngine(existing(settings), async (mail) => print(action === 'list'
+      ? await mail.listMailboxes({ apiKey: key, limit: 100 })
+      : await mail.createMailbox({ apiKey: key, address })));
+  },
+  queue: (settings) => {
+    const key = apiKey();
+    return withEngine(existing(settings), async (mail) => print(await mail.queueStats({ apiKey: key })));
+  },
+};
+
+try {
+  // The option names come from a list, which the type of parseArgs cannot follow.
+  const { values, positionals } = /** @type {{ values: any, positionals: string[] }} */ (parseArgs({ allowPositionals: true,
+    options: { ...Object.fromEntries(STRINGS.map((name) => [name, { type: 'string' }])), 'dkim-selector': { type: 'string', multiple: true } } }));
+  const [command = 'help', ...args] = positionals;
+  if (!Object.hasOwn(COMMANDS, command)) {
+    console.log(USAGE);
+    if (command !== 'help') process.exitCode = 1;
   } else {
-    console.log('Usage: postry <init|key|doctor|domain-check|start|version> [domain] [--backend sqlite|postgres] [--data-dir PATH] [--port PORT] [--smtp-port PORT]');
+    // These run even when the configuration is broken or its secrets are not exported.
+    const config = ['version', 'doctor', 'domain-check'].includes(command) ? {} : loadConfig(values.config);
+    const settings = { ...config, backend: values.backend ?? config.backend ?? 'sqlite', dataDir: values['data-dir'] ?? config.dataDir ?? './postry-data',
+      apiPort: port(values.port, '--port', config.apiPort), smtpPort: port(values['smtp-port'], '--smtp-port', config.smtpPort) };
+    if (!['sqlite', 'postgres'].includes(settings.backend)) throw new Error('--backend must be sqlite or postgres');
+    await COMMANDS[command](settings, args, values);
   }
 } catch (error) {
   console.error(error.message);

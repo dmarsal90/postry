@@ -65,7 +65,7 @@ await Postry.create({ mode: 'local', dataDir: './postry-data', database: { drive
 
 Todo es opcional y esos son los valores por defecto. Un nombre desconocido, un driver que no existe o un valor fuera de rango fallan antes de crear nada. Solo hay modo `local`, base y cola SQLite y almacén local; para PostgreSQL se usa `PostgresStore`, con `attachmentStore` si hay adjuntos.
 
-Precedencia: en la API solo cuentan las opciones del código, no se leen variables de entorno. La CLI usa sus flags y, con `--backend postgres`, `POSTRY_DATABASE_URL`. Las variables están listadas en `.env.example`.
+Precedencia: en la API solo cuentan las opciones del código, no se leen variables de entorno. La CLI usa sus flags, el archivo de `--config` (ver [OPERATIONS](OPERATIONS.md#cli)), `POSTRY_API_KEY` en los comandos de operación y, con `--backend postgres`, `POSTRY_DATABASE_URL`. Las variables están listadas en `.env.example`.
 
 ## Cuentas de proveedor (OAuth2)
 
