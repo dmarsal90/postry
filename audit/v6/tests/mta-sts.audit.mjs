@@ -49,7 +49,7 @@ test('a cached policy outlives failures and a new id replaces it', async () => {
   assert.equal(await ask(), null);
 });
 
-test('the policy is only taken from a certified host, without redirects or oversize bodies', async (t) => {
+test('the policy is only taken from a certified host, without redirects or oversize bodies', { skip: process.platform === 'win32' && 'Windows does not resolve *.localhost' }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'postry-sts-'));
   discard(dir);
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k'), '-out', join(dir, 'c'), '-days', '1',
