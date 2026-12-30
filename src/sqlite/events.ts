@@ -2,6 +2,7 @@
 import { validateLimit } from '../rules.js';
 import { postWebhook, webhookRetryDelay } from '../webhook.js';
 import type { DispatchOptions, Paging } from '../../types/common.js';
+import { dispatchDestinations } from './webhooks.js';
 import { now, badRequest, page, assertOpen, authenticate } from './context.js';
 import type { Postry } from '../index.js';
 
@@ -25,9 +26,12 @@ export function listEvents(store: Postry, { apiKey, limit = 50, before, beforeId
 
 export async function dispatchEvents(store: Postry, { limit = 20, nowMs = Date.now() }: DispatchOptions = {}): Promise<number> {
   assertOpen(store);
-  if (!store.webhook) return 0;
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw badRequest('limit must be an integer from 1 to 100');
-  if (store.dispatchingEvents) return 0;
+  return await dispatchLoopback(store, limit, nowMs) + await dispatchDestinations(store, limit, nowMs);
+}
+
+export async function dispatchLoopback(store: Postry, limit = 20, nowMs = Date.now()): Promise<number> {
+  if (!store.webhook || store.dispatchingEvents) return 0;
   store.dispatchingEvents = true;
   try {
   const due = new Date(nowMs).toISOString();

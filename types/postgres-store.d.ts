@@ -1,4 +1,4 @@
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder, RuleInput, InboundRule, RoutingInput, DomainRouting, Scanner, MemberInput, User, UserToken, SignInInput, SubmissionListenOptions, Forwarding, CreateKeyInput, KeyInfo, DeliveryPaging, Delivery, Metrics } from './common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, ApiKey, ApiKeyOwner, ById, ClaimOptions, CreateApiKeyInput, DispatchOptions, Draft, DraftInput, InboundMessage, Keyed, ListenOptions, Listener, Mailbox, MailboxPaging, Message, Paging, RenderInput, ResolveInput, RevalidateOptions, SendDraftInput, SendInput, SendResult, SmtpListenOptions, Template, TemplateInput, Thread, Worker, WorkerOptions, Suppression, SuppressionInput, SuppressionPaging, TemplateVersion, AttachmentContent, AttachmentInfo, BlobStore, Connection, StartConnectionInput, CompleteConnectionInput, OAuthClients, SmtpConnectionOptions, SmtpConnectionInput, ImapConnectionInput, SyncInput, SyncResult, AuditEvent, HttpListenOptions, InboundFilters, InboundChanges, ReplyInput, ForwardInput, Folder, RuleInput, InboundRule, RoutingInput, DomainRouting, Scanner, MemberInput, User, UserToken, SignInInput, SubmissionListenOptions, Forwarding, WebhookDestinationOptions, WebhookEndpoint, WebhookDelivery, WebhookDeliveryPaging, CreateKeyInput, KeyInfo, DeliveryPaging, Delivery, Metrics } from './common.js';
 
 export type * from './common.js';
 
@@ -20,6 +20,7 @@ export interface PostgresStoreOptions {
   limits?: Limits;
   encryption?: Encryption | null;
   webhook?: Webhook | null;
+  webhookDestinations?: WebhookDestinationOptions;
 }
 
 export declare class PostgresStore {
@@ -66,6 +67,12 @@ export declare class PostgresStore {
   setDomainRouting(input: RoutingInput): Promise<DomainRouting>;
   listDomainRouting(input: Keyed): Promise<DomainRouting[]>;
   releaseMessage(input: ById): Promise<{ id: string; status: string }>;
+  createWebhook(input: Keyed & { url: string }): Promise<(WebhookEndpoint & { secret: string })>;
+  listWebhooks(input?: Keyed): Promise<WebhookEndpoint[]>;
+  rotateWebhookSecret(input: ById): Promise<{ id: string; secret: string }>;
+  deleteWebhook(input: ById): Promise<{ deleted: boolean }>;
+  listWebhookDeliveries(input: WebhookDeliveryPaging): Promise<WebhookDelivery[]>;
+  retryWebhookDelivery(input: ById & { eventId: string }): Promise<{ retried: boolean }>;
   createForwarding(input: Keyed & { mailboxId: string; address: string }): Promise<Forwarding>;
   confirmForwarding(input: ById & { code: string }): Promise<{ id: string; confirmed: boolean }>;
   listForwardings(input?: Keyed): Promise<Forwarding[]>;

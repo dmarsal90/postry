@@ -6,13 +6,13 @@ import { requireOwner } from './context.js';
 import * as accountsOps from './accounts.js';
 import type { PostgresStore } from '../postgres-store.js';
 
-// A key that can mint keys must not be narrower than what it mints, nor outlive its own expiry through them.
-async function keyAdmin(store: PostgresStore, apiKey: string | undefined) {
+// For what outlives the request, new keys and webhooks: the key must not be narrower than what it creates, nor expire before it.
+export async function keyAdmin(store: PostgresStore, apiKey: string | undefined) {
   const owner = await requireOwner(store, apiKey, 'manage');
   await requireOwner(store, apiKey, 'read');
   await requireOwner(store, apiKey, 'send');
   const { rows: [key] } = await store.pool.query('SELECT expires_at FROM postry_api_keys WHERE id=$1', [owner.keyId]);
-  if (key?.expires_at || Object.keys(owner.restrictions ?? {}).length) throw httpError('managing keys needs an unrestricted key without expiry', 403);
+  if (key?.expires_at || Object.keys(owner.restrictions ?? {}).length) throw httpError('this needs an unrestricted key without expiry', 403);
   return { tenantId: owner.tenantId, projectId: owner.projectId };
 }
 
@@ -54,7 +54,9 @@ export async function metrics(store: PostgresStore, { apiKey }: Keyed = {}) {
   const owner = await requireOwner(store, apiKey, 'read');
   const count = async (table: string, column = 'status') => Object.fromEntries((await store.pool.query(`SELECT ${column} AS status,count(*) AS count FROM ${table}
     WHERE tenant_id=$1 AND project_id=$2 GROUP BY 1`, [owner.tenantId, owner.projectId])).rows.map((row) => [row.status, Number(row.count)]));
-  return { queue: await store.queue.stats(owner), deliveries: await count('postry_delivery_recipients'), webhooks: await count('postry_events', 'webhook_status') };
+  return { queue: await store.queue.stats(owner), deliveries: await count('postry_delivery_recipients'), webhooks: await count('postry_events', 'webhook_status'),
+    webhookDeliveries: Object.fromEntries((await store.pool.query(`SELECT d.status,count(*) AS count FROM postry_webhook_deliveries d JOIN postry_webhooks w ON w.id=d.webhook_id
+      WHERE w.tenant_id=$1 AND w.project_id=$2 GROUP BY 1`, [owner.tenantId, owner.projectId])).rows.map((row) => [row.status, Number(row.count)])) };
 }
 
 export async function ready(store: PostgresStore) {

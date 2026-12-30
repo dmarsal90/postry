@@ -1,5 +1,7 @@
 // PostgreSQL: jobs, leases and the worker loop.
 import { randomUUID } from 'node:crypto';
+import { dispatchDestinations } from './webhooks.js';
+import { dispatchLoopback } from './events.js';
 import { safeCode } from '../inbound-smtp.js';
 import { createMimeMessage } from '../mime.js';
 import { withEnvelope, recipientsOf, httpError } from '../rules.js';
@@ -13,11 +15,23 @@ export function startWorker(store, { workerId = randomUUID(), pollIntervalMs = 2
     let stopped = false;
     let timer;
     let inFlight = null;
-    const worker = { close: async () => { stopped = true; clearTimeout(timer); store.workers.delete(worker); await inFlight; } };
+    const posting = new Set();
+    // Webhook destinations run beside the queue: however slow one is, mail does not wait for it.
+    const postWebhooks = () => {
+        const run = dispatchDestinations(store, 20, Date.now())
+            .catch((error) => { try {
+            onError({ code: safeCode(error, 'worker_error') });
+        }
+        catch { } })
+            .finally(() => posting.delete(run));
+        posting.add(run);
+    };
+    const worker = { close: async () => { stopped = true; clearTimeout(timer); store.workers.delete(worker); await Promise.all([inFlight, ...posting]); } };
     const tick = async () => {
         if (stopped)
             return;
         inFlight = (async () => {
+            postWebhooks();
             if (Date.now() - store.revalidatedAt >= 60 * 60 * 1000) {
                 store.revalidatedAt = Date.now();
                 await store.revalidateDomains();
@@ -34,7 +48,7 @@ export function startWorker(store, { workerId = randomUUID(), pollIntervalMs = 2
             if (!stopped)
                 await store.forwardPending();
             if (!stopped)
-                await store.dispatchEvents();
+                await dispatchLoopback(store);
         })().catch((error) => {
             try {
                 onError({ code: safeCode(error, 'worker_error') });

@@ -1,6 +1,7 @@
 // SQLite: events and webhooks.
 import { validateLimit } from '../rules.js';
 import { postWebhook, webhookRetryDelay } from '../webhook.js';
+import { dispatchDestinations } from './webhooks.js';
 import { now, badRequest, page, assertOpen, authenticate } from './context.js';
 export function listEvents(store, { apiKey, limit = 50, before, beforeId, messageId } = {}) {
     assertOpen(store);
@@ -22,11 +23,12 @@ export function listEvents(store, { apiKey, limit = 50, before, beforeId, messag
 }
 export async function dispatchEvents(store, { limit = 20, nowMs = Date.now() } = {}) {
     assertOpen(store);
-    if (!store.webhook)
-        return 0;
     if (!Number.isInteger(limit) || limit < 1 || limit > 100)
         throw badRequest('limit must be an integer from 1 to 100');
-    if (store.dispatchingEvents)
+    return await dispatchLoopback(store, limit, nowMs) + await dispatchDestinations(store, limit, nowMs);
+}
+export async function dispatchLoopback(store, limit = 20, nowMs = Date.now()) {
+    if (!store.webhook || store.dispatchingEvents)
         return 0;
     store.dispatchingEvents = true;
     try {

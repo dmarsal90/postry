@@ -31,6 +31,10 @@ export interface MtaStsOptions { resolveTxt?: (name: string) => Promise<string[]
 export interface Limits { domains?: number; mailboxes?: number; aliases?: number; drafts?: number; templates?: number; rules?: number; forwardings?: number; storedBytes?: number }
 export interface Encryption { activeKey: string; keys: Record<string, Buffer> }
 export interface Webhook { url: string; secret: string; tenantId: string; projectId: string; maxAttempts?: number }
+export interface WebhookDestinationOptions { allowPrivate?: boolean; ca?: string }
+export interface WebhookEndpoint { id: string; url: string; createdAt: string | Date }
+export interface WebhookDelivery { id: string; type: string; status: string; attempts: number; responseCode: number | null; updatedAt: string | Date }
+export interface WebhookDeliveryPaging extends Paging { apiKey?: string; id: string; status?: string }
 export interface TxtResolver { resolveTxt(name: string): Promise<string[][]> }
 export interface DomainAuth {
   verifySpf?: boolean;
@@ -52,7 +56,7 @@ export interface CreateKeyInput extends Keyed, KeyRestrictions { name: string; s
 export interface KeyInfo extends KeyRestrictions { id: string; name: string; scopes: Scope[]; createdAt: string | Date; expiresAt: string | Date | null; revokedAt: string | Date | null }
 export interface DeliveryPaging extends Paging { status?: string }
 export interface Delivery { id: string; messageId: string; recipient: string; status: string; responseCode: number | null; updatedAt: string | Date }
-export interface Metrics { queue: Record<string, number>; deliveries: Record<string, number>; webhooks: Record<string, number> }
+export interface Metrics { queue: Record<string, number>; deliveries: Record<string, number>; webhooks: Record<string, number>; webhookDeliveries: Record<string, number> }
 
 // Optional parts of a message. bcc is delivered to but never written into the headers.
 export interface Envelope {
@@ -177,6 +181,12 @@ export interface MailboxStore {
   setDomainRouting(input: RoutingInput): Awaitable<DomainRouting>;
   listDomainRouting(input: Keyed): Awaitable<DomainRouting[]>;
   releaseMessage(input: ById): Awaitable<{ id: string; status: string }>;
+  createWebhook(input: Keyed & { url: string }): Awaitable<(WebhookEndpoint & { secret: string })>;
+  listWebhooks(input?: Keyed): Awaitable<WebhookEndpoint[]>;
+  rotateWebhookSecret(input: ById): Awaitable<{ id: string; secret: string }>;
+  deleteWebhook(input: ById): Awaitable<{ deleted: boolean }>;
+  listWebhookDeliveries(input: WebhookDeliveryPaging): Awaitable<WebhookDelivery[]>;
+  retryWebhookDelivery(input: ById & { eventId: string }): Awaitable<{ retried: boolean }>;
   createForwarding(input: Keyed & { mailboxId: string; address: string }): Awaitable<Forwarding>;
   confirmForwarding(input: ById & { code: string }): Awaitable<{ id: string; confirmed: boolean }>;
   listForwardings(input?: Keyed): Awaitable<Forwarding[]>;

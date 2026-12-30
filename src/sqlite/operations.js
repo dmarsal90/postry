@@ -3,14 +3,14 @@ import { normalizeRestrictions } from '../access.js';
 import { httpError, validateLimit } from '../rules.js';
 import { assertOpen, now, page, requireOwner } from './context.js';
 import * as accountsOps from './accounts.js';
-// A key that can mint keys must not be narrower than what it mints, nor outlive its own expiry through them.
-function keyAdmin(store, apiKey) {
+// For what outlives the request, new keys and webhooks: the key must not be narrower than what it creates, nor expire before it.
+export function keyAdmin(store, apiKey) {
     const owner = requireOwner(store, apiKey, 'manage');
     requireOwner(store, apiKey, 'read');
     requireOwner(store, apiKey, 'send');
     const expires = store.db.prepare('SELECT expires_at FROM api_keys WHERE id=?').get(owner.id)?.expires_at;
     if (expires || owner.restrictions_json !== '{}')
-        throw httpError('managing keys needs an unrestricted key without expiry', 403);
+        throw httpError('this needs an unrestricted key without expiry', 403);
     return { tenantId: owner.tenant_id, projectId: owner.project_id };
 }
 export function listKeys(store, { apiKey, limit = 50, before, beforeId } = {}) {
@@ -47,7 +47,8 @@ export function metrics(store, { apiKey } = {}) {
     const owner = requireOwner(store, apiKey, 'read');
     const count = (table) => Object.fromEntries(store.db.prepare(`SELECT status,count(*) AS count FROM ${table} WHERE tenant_id=? AND project_id=? GROUP BY status`)
         .all(owner.tenant_id, owner.project_id).map((row) => [row.status, row.count]));
-    return { queue: count('jobs'), deliveries: count('delivery_recipients'), webhooks: count('delivery_events') };
+    return { queue: count('jobs'), deliveries: count('delivery_recipients'), webhooks: count('delivery_events'), webhookDeliveries: Object.fromEntries(store.db.prepare(`SELECT d.status,count(*) AS count FROM webhook_deliveries d JOIN webhooks w ON w.id=d.webhook_id
+    WHERE w.tenant_id=? AND w.project_id=? GROUP BY d.status`).all(owner.tenant_id, owner.project_id).map((row) => [row.status, row.count])) };
 }
 export function ready(store) {
     assertOpen(store);

@@ -10,6 +10,8 @@ import type { Job } from './context.js';
 import { now, badRequest, assertOpen, recordEvent, authenticate } from './context.js';
 import { loadAttachments } from './attachments.js';
 import { insertInbound } from './inbound-store.js';
+import { dispatchDestinations } from './webhooks.js';
+import { dispatchLoopback } from './events.js';
 import type { Postry } from '../index.js';
 
 // Leases that expired on the last attempt belong to jobs that keep killing their worker. Runs inside the caller's transaction.
@@ -178,24 +180,34 @@ export function startWorker(store: Postry, { workerId = randomUUID(), pollInterv
   let stopped = false;
   let timer: NodeJS.Timeout | undefined;
   let inFlight: Promise<any> | null = null;
+  const posting = new Set<Promise<unknown>>();
+  // Webhook destinations run beside the queue: however slow one is, mail does not wait for it.
+  const postWebhooks = () => {
+    const run: Promise<unknown> = dispatchDestinations(store, 20, Date.now())
+      .catch((error) => { try { onError({ code: safeCode(error, 'worker_error') }); } catch {} })
+      .finally(() => posting.delete(run));
+    posting.add(run);
+  };
   const worker = { close: () => {
     stopped = true;
     clearTimeout(timer);
     store.workers.delete(worker);
-    return inFlight ?? Promise.resolve();
+    return Promise.all([inFlight, ...posting]).then(() => {});
   } };
   const tick = async () => {
     if (stopped || store.closed) return;
     inFlight = (async () => {
       try {
+        postWebhooks();
         let processed = 0;
         while (!stopped && processed < 50) {
           const result = store.smtpTransport || store.providerSending ? await store.deliverNext({ workerId, leaseMs }) : store.processNext({ workerId, leaseMs });
           if (!result) break;
           processed += 1;
-          await store.dispatchEvents();
+          await dispatchLoopback(store);
         }
         if (!stopped) await store.forwardPending();
+        if (!stopped) await dispatchLoopback(store);
         // After the queue: the first tick must reach it synchronously.
         if (!stopped && Date.now() - store.revalidatedAt >= 60 * 60 * 1000) {
           store.revalidatedAt = Date.now();

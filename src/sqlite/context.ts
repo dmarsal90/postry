@@ -9,7 +9,7 @@ import { domainOfAddress } from '../domain-verification.js';
 import { httpError, pageCursor } from '../rules.js';
 import { encryptionContext } from '../vault.js';
 import type { Route } from '../connections.js';
-import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, Scope, OAuthClients, KeyRestrictions } from '../../types/common.js';
+import type { Encryption, Limits, SmtpTransport, TxtResolver, Webhook, WebhookDestinationOptions, Scope, OAuthClients, KeyRestrictions } from '../../types/common.js';
 import type { Postry } from '../index.js';
 
 // The driver does not know the shape of a row; each query does.
@@ -20,7 +20,7 @@ export interface KeyRow { id: string; tenant_id: string; project_id: string; sco
 export const restrictionsOf = (owner: KeyRow): KeyRestrictions => JSON.parse(owner.restrictions_json);
 
 export interface Settings {
-  maxPendingJobs: number; smtpTransport: SmtpTransport | null; webhook: Webhook | null; allowPublicSmtp: boolean;
+  maxPendingJobs: number; smtpTransport: SmtpTransport | null; webhook: Webhook | null; webhookDestinations: WebhookDestinationOptions; allowPublicSmtp: boolean;
   domainResolver: TxtResolver; limits?: Limits; encryption?: Encryption | null;
   oauthClients: OAuthClients; providerFetch: typeof fetch; providerSending: boolean; smtpConnections: import('../../types/common.js').SmtpConnectionOptions; scanner: import('../../types/common.js').Scanner | null;
 }
