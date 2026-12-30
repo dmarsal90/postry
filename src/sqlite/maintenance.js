@@ -1,10 +1,16 @@
-// SQLite: schema, retention, key rotation and backup.
-import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, rmdirSync, statSync, unlinkSync, cpSync } from 'node:fs';
-import { dirname, join, resolve } from 'node:path';
+// SQLite: schema, retention, key rotation, export and backup.
+import { chmodSync, existsSync, linkSync, mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, cpSync } from 'node:fs';
+import { dirname, join, relative, resolve, sep } from 'node:path';
 import { normalizeInstant } from '../access.js';
-import { SEALED_COLUMNS, encryptionContext } from '../vault.js';
+import { SEALED_COLUMNS } from '../vault.js';
 import { badRequest, fileSha256, assertOpen, requireOwner, transaction } from './context.js';
-import { attachmentKeys, reencryptAttachments } from './attachments.js';
+import { attachmentKeys, loadAttachments, reencryptAttachments } from './attachments.js';
+import { assertBackupKey, sealArchive } from '../backup-archive.js';
+import { exportedAttachments, writeExport } from '../export-file.js';
+import { withholdCode } from '../forwarding-rules.js';
+import { httpError, withEnvelope } from '../rules.js';
+import { openBodies } from './context.js';
+import { encryptionContext } from '../vault.js';
 // Retention: removes finished outbound mail, inbound mail and events older than the cutoff.
 export function purge(store, { apiKey, before } = {}) {
     const owner = requireOwner(store, apiKey, 'manage');
@@ -52,8 +58,17 @@ export function reencrypt(store) {
     }
     return { rows: rows + reencryptAttachments(store) };
 }
-export async function backup(store, { destination } = {}) {
+function archiveEntries(database, files) {
+    const attachments = existsSync(files) ? readdirSync(files, { recursive: true, withFileTypes: true }) : [];
+    return [{ name: 'database', path: database }, ...attachments.filter((entry) => entry.isFile() && !entry.name.endsWith('.tmp')).map((entry) => {
+            const path = join(entry.parentPath, entry.name);
+            return { name: `attachments/${relative(files, path).split(sep).join('/')}`, path };
+        })];
+}
+export async function backup(store, { destination, encryptionKey } = {}) {
     assertOpen(store);
+    if (encryptionKey !== undefined)
+        assertBackupKey(encryptionKey);
     if (typeof destination !== 'string' || !destination)
         throw new TypeError('backup destination is required');
     const target = resolve(destination);
@@ -68,15 +83,61 @@ export async function backup(store, { destination } = {}) {
     try {
         store.db.exec(`VACUUM INTO '${partial.replaceAll("'", "''")}'`);
         chmodSync(partial, 0o600);
-        linkSync(partial, target);
         const files = join(store.dataDir, 'attachments');
-        if (existsSync(files))
-            cpSync(files, `${target}.attachments`, { recursive: true, errorOnExist: true, force: false });
+        if (encryptionKey) {
+            const sealed = join(staging, 'sealed');
+            sealArchive(archiveEntries(partial, files), sealed, encryptionKey);
+            linkSync(sealed, target);
+        }
+        else {
+            linkSync(partial, target);
+            if (existsSync(files))
+                cpSync(files, `${target}.attachments`, { recursive: true, errorOnExist: true, force: false });
+        }
     }
     finally {
-        if (existsSync(partial))
-            unlinkSync(partial);
-        rmdirSync(staging);
+        rmSync(staging, { recursive: true, force: true });
     }
     return { path: target, sha256: await fileSha256(target), sizeBytes: statSync(target).size };
+}
+function* exportRecords(store, tenantId, projectId) {
+    const scope = [tenantId, projectId];
+    const ids = (table) => store.db.prepare(`SELECT id FROM ${table} WHERE tenant_id=? AND project_id=? ORDER BY created_at,id`).all(...scope).map((row) => String(row.id));
+    const message = store.db.prepare(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra,status,
+    created_at AS createdAt,idempotency_key AS key FROM messages WHERE id=?`);
+    for (const id of ids('messages')) {
+        const { key, to, ...row } = message.get(id);
+        const open = withholdCode(key, withEnvelope({ ...openBodies(store, row, 'messages', id, tenantId, projectId), to: JSON.parse(to) }));
+        yield { type: 'message', ...open, attachments: exportedAttachments(loadAttachments(store, { tenantId, projectId }, id)) };
+    }
+    const inbound = store.db.prepare(`SELECT i.id,m.address AS mailbox,i.envelope_from AS envelopeFrom,i.subject,i.text_body AS text,i.html_body AS html,i.raw_mime AS raw,
+    i.status,i.folder,i.labels_json AS labels,i.seen_at AS seenAt,i.created_at AS createdAt FROM inbound_messages i JOIN mailboxes m ON m.id=i.mailbox_id WHERE i.id=?`);
+    for (const id of ids('inbound_messages')) {
+        const { raw, labels, ...row } = inbound.get(id);
+        const mime = store.vault.openBytes(raw, encryptionContext('inbound_messages', id, 'raw_mime', tenantId, projectId));
+        yield { type: 'inbound', ...openBodies(store, row, 'inbound_messages', id, tenantId, projectId), labels: JSON.parse(labels), raw: mime.toString('base64') };
+    }
+    const event = store.db.prepare('SELECT payload_json AS payload FROM delivery_events WHERE id=?');
+    for (const id of ids('delivery_events')) {
+        const { type: eventType, ...payload } = JSON.parse(String(event.get(id).payload));
+        yield { ...payload, type: 'event', eventType };
+    }
+}
+// Everything a project sent, received and logged. Keys and other secrets are not part of it.
+export async function exportProject(store, { tenantId, projectId, destination } = {}) {
+    assertOpen(store);
+    if (!store.db.prepare('SELECT 1 FROM projects WHERE tenant_id=? AND id=?').get(String(tenantId), String(projectId)))
+        throw httpError('project not found', 404);
+    // One read snapshot, filled without yielding: nothing else in this process can write into the open transaction.
+    // shortcut: the event loop waits for the whole export; read through a second connection if that ever hurts a running server.
+    return writeExport(destination, (emit) => {
+        store.db.exec('BEGIN');
+        try {
+            for (const record of exportRecords(store, String(tenantId), String(projectId)))
+                emit(record);
+        }
+        finally {
+            store.db.exec('COMMIT');
+        }
+    });
 }

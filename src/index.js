@@ -1,7 +1,8 @@
 import { randomBytes } from 'node:crypto';
-import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, constants } from 'node:fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, mkdtempSync, rmSync, constants } from 'node:fs';
 import { resolveTxt } from 'node:dns/promises';
-import { join, resolve } from 'node:path';
+import { dirname, join, resolve } from 'node:path';
+import { assertBackupKey, isArchive, openArchive } from './backup-archive.js';
 import { LocalBlobStore } from './attachments.js';
 import { DatabaseSync } from 'node:sqlite';
 import { normalizeLimits, ipAllowed } from './access.js';
@@ -60,7 +61,7 @@ export class Postry {
         return new Postry(rows, dataDir, databasePath, { maxPendingJobs: config.maxPendingJobs, smtpTransport: options.smtpTransport ?? null,
             webhook: options.webhook ?? null, webhookDestinations: options.webhookDestinations ?? {}, limits: options.limits, encryption: options.encryption, allowPublicSmtp: options.allowPublicSmtp === true, domainResolver: options.domainResolver ?? { resolveTxt }, oauthClients, providerFetch: options.providerFetch ?? fetch, providerSending: options.providerSending === true, smtpConnections: validateSmtpOptions(options.smtpConnections), scanner: validateScanner(options.scanner) });
     }
-    static async restore({ backupPath, dataDir, sha256, ...options } = {}) {
+    static async restore({ backupPath, dataDir, sha256, encryptionKey, ...options } = {}) {
         if (typeof backupPath !== 'string' || !backupPath || typeof dataDir !== 'string' || !dataDir)
             throw new TypeError('backupPath and dataDir are required');
         // A bad option must not leave a half-restored directory behind.
@@ -75,7 +76,25 @@ export class Postry {
         // A leftover journal from another database would be replayed over the restored copy.
         if (['-wal', '-shm', '-journal'].some((suffix) => existsSync(`${target}${suffix}`)))
             throw Object.assign(new Error('destination has leftover journal files'), { code: 'EEXIST' });
-        const backupDb = new DatabaseSync(source, { readOnly: true });
+        // An encrypted backup is opened beside the destination and only used once it proves to be untouched.
+        const sealed = isArchive(source);
+        if (sealed !== (encryptionKey !== undefined))
+            throw new Error(sealed ? 'backup is encrypted: an encryption key is required' : 'backup is not encrypted');
+        if (!sealed)
+            return Postry.#restoreFrom(source, `${source}.attachments`, targetDir, target, options);
+        assertBackupKey(encryptionKey);
+        mkdirSync(dirname(targetDir), { recursive: true });
+        const staging = mkdtempSync(join(dirname(targetDir), '.restore-'));
+        try {
+            openArchive(source, staging, encryptionKey);
+            return Postry.#restoreFrom(join(staging, 'database'), join(staging, 'attachments'), targetDir, target, options);
+        }
+        finally {
+            rmSync(staging, { recursive: true, force: true });
+        }
+    }
+    static #restoreFrom(database, attachments, targetDir, target, options) {
+        const backupDb = new DatabaseSync(database, { readOnly: true });
         try {
             const integrity = backupDb.prepare('PRAGMA integrity_check').all();
             if (integrity.length !== 1 || integrity[0].integrity_check !== 'ok')
@@ -86,9 +105,9 @@ export class Postry {
         }
         mkdirSync(targetDir, { recursive: true, mode: 0o700 });
         // Attachment files travel beside the backup; each one is checked against its row when it is read.
-        if (existsSync(`${source}.attachments`))
-            cpSync(`${source}.attachments`, join(targetDir, 'attachments'), { recursive: true, errorOnExist: true, force: false });
-        copyFileSync(source, target, constants.COPYFILE_EXCL);
+        if (existsSync(attachments))
+            cpSync(attachments, join(targetDir, 'attachments'), { recursive: true, errorOnExist: true, force: false });
+        copyFileSync(database, target, constants.COPYFILE_EXCL);
         try {
             chmodSync(target, 0o600);
         }
@@ -270,6 +289,7 @@ export class Postry {
             } });
     }
     backup(...args) { return maintenanceOps.backup(this, ...args); }
+    exportProject(...args) { return maintenanceOps.exportProject(this, ...args); }
     async close() {
         if (this.closed)
             return;

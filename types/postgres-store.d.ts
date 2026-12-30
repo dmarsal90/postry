@@ -120,6 +120,7 @@ export declare class PostgresStore {
   ready(): Promise<{ ready: boolean }>;
   queueStats(input: Keyed): Promise<Record<string, number>>;
   purge(input: Keyed & { before: string }): Promise<{ messages: number; inbound: number; events: number }>;
+  exportProject(input: { tenantId: string; projectId: string; destination: string }): Promise<import('./index.js').ProjectExport>;
   reencrypt(): Promise<{ rows: number }>;
   dispatchEvents(options?: DispatchOptions): Promise<number>;
   deliverNext(options?: ClaimOptions): Promise<unknown>;

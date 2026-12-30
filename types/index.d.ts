@@ -24,14 +24,17 @@ export interface PostryOptions {
   scanner?: Scanner;
 }
 
+export interface ProjectExport { path: string; messages: number; inbound: number; events: number; unavailableAttachments: number }
+
 export declare class Postry {
   static create(options?: PostryOptions): Promise<Postry>;
-  static restore(options: PostryOptions & { backupPath: string; dataDir: string; sha256?: string }): Promise<Postry>;
+  static restore(options: PostryOptions & { backupPath: string; dataDir: string; sha256?: string; encryptionKey?: Buffer }): Promise<Postry>;
   claimJob(options?: ClaimOptions): { id: string; messageId: string; workerId: string; attempts: number } | null;
   completeJob(input: { jobId: string; workerId: string; deliveryStatus?: string }): boolean;
   failJob(input: { jobId: string; workerId: string; errorCode?: string; retryDelayMs?: number; maxAttempts?: number }): boolean;
   processNext(options?: ClaimOptions): { id: string; status: string } | null;
-  backup(input: { destination: string }): Promise<{ path: string; sha256: string; sizeBytes: number }>;
+  backup(input: { destination: string; encryptionKey?: Buffer }): Promise<{ path: string; sha256: string; sizeBytes: number }>;
+  exportProject(input: { tenantId: string; projectId: string; destination: string }): Promise<ProjectExport>;
   createTenant(input: { id?: string; name: string }): { id: string; name: string };
   createProject(input: { tenantId: string; id?: string; name: string }): { id: string; tenantId: string; name: string };
   createApiKey(input: CreateApiKeyInput): ApiKey;
