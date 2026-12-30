@@ -50,9 +50,13 @@ test('the configuration file is read strictly and secrets come from outside it',
   assert.deepEqual(load({ delivery: { mode: 'direct', name: 'mail.example.test' } }).smtpTransport, { direct: true, helo: 'mail.example.test' });
   for (const [value, expected] of [
     [{ smtpTransport: {} }, /unknown key/], [{ delivery: { mode: 'capture', host: 'x' } }, /does not apply/], [{ delivery: { mode: 'send' } }, /mode/],
-    [{ delivery: { mode: 'direct' } }, /delivery.name/], [{ delivery: relay }, /RELAY_PASSWORD is not set/], [{ delivery: { ...relay, password: 'p' } }, /unknown key/],
+    [{ delivery: { mode: 'direct' } }, /delivery.name/], [{ delivery: relay }, /passwordEnv is not set/], [{ delivery: { ...relay, password: 'p' } }, /unknown key/],
     [{ delivery: { mode: 'relay', host: 'x', secure: false } }, /secure/], [{ api: { port: 70000 } }, /port/], [[], /object/],
   ]) assert.throws(() => load(value), expected);
+  // Messages never quote what was written, in case it was the secret itself.
+  assert.throws(() => load({ delivery: { ...relay, passwordEnv: 'hunter2secret' } }), (error) => !error.message.includes('hunter2secret'));
+  writeFileSync(join(dir, 'c.json'), '{"delivery": hunter2secret}');
+  assert.throws(() => loadConfig(join(dir, 'c.json'), {}), (error) => /not valid JSON/.test(error.message) && !error.message.includes('hunter2'));
   assert.throws(() => load({ delivery: { ...relay, secure: 'starttls' } }, { RELAY_PASSWORD: 'p' }), /required-starttls when a password/);
 });
 

@@ -53,7 +53,8 @@ function transport(value, base, env) {
   if (options.username === undefined && options.passwordEnv === undefined) return relay;
   const username = text(options.username, 'delivery.username');
   const variable = text(options.passwordEnv, 'delivery.passwordEnv');
-  if (!env[variable]) throw new Error(`environment variable ${variable} is not set`);
+  // The value is not repeated: someone may have written the password itself there.
+  if (!env[variable]) throw new Error('the environment variable named by delivery.passwordEnv is not set');
   // Opportunistic STARTTLS can be stripped on the way, which would expose the password.
   if (secure === 'starttls') throw new Error('delivery.secure must be tls or required-starttls when a password is used');
   return { ...relay, auth: { username, password: env[variable] } };
@@ -63,7 +64,8 @@ export function loadConfig(path, env = process.env) {
   let parsed = {};
   if (path !== undefined) {
     try { parsed = JSON.parse(readFileSync(path, 'utf8')); }
-    catch (error) { throw new Error(`cannot read the configuration file: ${error.message}`); }
+    // A JSON error quotes the file, which may hold a secret written by mistake.
+    catch (error) { throw new Error(`cannot read the configuration file: ${error instanceof SyntaxError ? 'it is not valid JSON' : error.message}`); }
   }
   const base = path === undefined ? '.' : dirname(path);
   const file = object(parsed, 'configuration', ['backend', 'dataDir', 'api', 'smtp', 'delivery']);
