@@ -4,14 +4,15 @@ import test from 'node:test';
 import net from 'node:net';
 import tls from 'node:tls';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalBlobStore } from '../../../src/attachments.js';
 import { both } from '../../v5/tests/helpers.mjs';
+import { discard } from '../../../test/scratch.js';
 
 const dir = mkdtempSync(join(tmpdir(), 'postry-submit-'));
-test.after(() => rmSync(dir, { recursive: true, force: true }));
+discard(dir);
 execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k'), '-out', join(dir, 'c'), '-days', '1',
   '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost,IP:127.0.0.1'], { stdio: 'ignore' });
 const key = readFileSync(join(dir, 'k'));
@@ -62,7 +63,7 @@ const mime = (from, to, extra = [], id = '<m1@client.test>') => [`From: Ana <${f
 
 async function setup(t, start, backend) {
   const files = mkdtempSync(join(tmpdir(), 'postry-files-'));
-  t.after(() => rmSync(files, { recursive: true, force: true }));
+  discard(files);
   // Registered first, so it runs before the store closes and waits for its connections.
   t.after(() => { for (const session of open) session.close(); open.clear(); });
   const env = await start(backend === 'postgres' ? { attachmentStore: new LocalBlobStore(files) } : {});

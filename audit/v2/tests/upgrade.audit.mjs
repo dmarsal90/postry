@@ -1,16 +1,17 @@
 // Needs the audited base commit unpacked next to the tree as ./base (git archive 334964d).
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Postry } from '../../../src/index.js';
 import { Postry as Old } from '../../../base/src/index.js';
 import { account, resolverFor } from './helpers.mjs';
+import { discard } from '../../../test/scratch.js';
 
 async function legacy(t, seed) {
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-up-'));
-  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  discard(dataDir);
   const old = await Old.create({ dataDir });
   const data = seed(old);
   await old.close();

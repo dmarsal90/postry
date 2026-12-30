@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
-import { mkdir, mkdtemp, rm } from 'node:fs/promises';
+import { mkdir, mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -13,6 +13,7 @@ import { PostryClient } from '../../../src/client.js';
 import { createServer } from 'node:http';
 import { verifyWebhookSignature } from '../../../src/webhook.js';
 import { deliver, fixture, message, resolverFor, sink, wait } from '../../v2/tests/helpers.mjs';
+import { discard } from '../../../test/scratch.js';
 
 const connectionString = process.env.POSTRY_TEST_POSTGRES_URL;
 const pgOptions = { skip: connectionString ? false : 'no PostgreSQL' };
@@ -62,7 +63,7 @@ test('postgres: migrate is repeatable, concurrent and refuses a newer schema', p
 test('restore rejects a wrong checksum and leftover journal files', async (t) => {
   const { mail } = await fixture(t);
   const root = await mkdtemp(join(tmpdir(), 'postry-v3-restore-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  discard(root);
   const backup = await mail.backup({ destination: join(root, 'b.sqlite') });
   await assert.rejects(Postry.restore({ backupPath: backup.path, dataDir: join(root, 'x'), sha256: '0'.repeat(64) }), /checksum/);
   await mkdir(join(root, 'stale'));
@@ -119,7 +120,7 @@ for (const backend of ['sqlite', 'postgres']) {
 
 test('the CLI creates, rotates and revokes keys', async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-v3-cli-'));
-  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  discard(dataDir);
   const cli = (...args) => JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('../../../bin/postry.js', import.meta.url)), ...args, '--data-dir', dataDir],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
   const keyFile = (name) => ['--key-file', join(dataDir, name)];

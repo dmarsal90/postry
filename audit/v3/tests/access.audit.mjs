@@ -3,12 +3,13 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
 import { connect } from 'node:net';
-import { mkdtemp, rm, stat } from 'node:fs/promises';
+import { mkdtemp, stat } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Postry } from '../../../src/index.js';
 import { PostgresStore } from '../../../src/postgres-store.js';
 import { account, deliver, fixture, message, resolverFor, sink, wait } from '../../v2/tests/helpers.mjs';
+import { discard } from '../../../test/scratch.js';
 
 const connectionString = process.env.POSTRY_TEST_POSTGRES_URL;
 const key32 = () => randomBytes(32);
@@ -155,7 +156,8 @@ test('encrypted bodies reach the peer in clear and inbound mail is sealed', asyn
 test('.test addresses skip DNS only while nothing can leave the machine', async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-v3-'));
   const mail = await Postry.create({ dataDir, smtpTransport: { host: '127.0.0.1', port: 9 } });
-  t.after(async () => { await mail.close(); await rm(dataDir, { recursive: true, force: true }); });
+  t.after(() => mail.close());
+  discard(dataDir);
   mail.createTenant({ id: 'local', name: 'l' });
   const project = mail.createProject({ tenantId: 'local', name: 'p' });
   const key = mail.createApiKey({ tenantId: 'local', projectId: project.id, name: 'k' });
@@ -211,7 +213,7 @@ test('the API authenticates before reading a body and never reports internal err
   assert.doesNotMatch(await broken.text(), /secret internal/);
 });
 
-test('an existing data directory keeps its permissions and a backup is never world readable', async (t) => {
+test('an existing data directory keeps its permissions and a backup is never world readable', { skip: process.platform === 'win32' && 'Windows ignores POSIX modes' }, async (t) => {
   const { mail, dataDir } = await fixture(t);
   const { chmod } = await import('node:fs/promises');
   await chmod(dataDir, 0o755);

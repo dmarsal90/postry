@@ -5,10 +5,11 @@ import { createDkimSigner, verifyDkim } from '../src/dkim.js';
 import { dkimSign } from 'mailauth/lib/dkim/sign';
 import { dkimVerify } from 'mailauth/lib/dkim/verify';
 import { evaluateDmarc, evaluateSpf } from '../src/domain-auth.js';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Postry } from '../src/index.js';
+import { discard } from './scratch.js';
 
 test('DKIM signer and verifier preserve simple/simple bytes and reject changed body', async () => {
   const pair = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -61,7 +62,8 @@ test('DMARC organizational alignment observes private public suffixes', async ()
 test('pending domain claims do not block the tenant that proves ownership', async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-domain-v2-'));
   const mail = await Postry.create({ dataDir });
-  t.after(async () => { await mail.close(); await rm(dataDir, { recursive: true, force: true }); });
+  t.after(() => mail.close());
+  discard(dataDir);
   const tenant = (name) => {
     const item = mail.createTenant({ name });
     const project = mail.createProject({ tenantId: item.id, name });
@@ -82,7 +84,8 @@ test('pending domain claims do not block the tenant that proves ownership', asyn
 test('local tenant can use .test mailboxes without DNS and only captures messages', async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-local-v2-'));
   const mail = await Postry.create({ mode: 'local', dataDir });
-  t.after(async () => { await mail.close(); await rm(dataDir, { recursive: true, force: true }); });
+  t.after(() => mail.close());
+  discard(dataDir);
   const tenant = mail.createTenant({ id: 'local', name: 'Local' });
   const project = mail.createProject({ tenantId: tenant.id, name: 'default' });
   const key = mail.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'local' });

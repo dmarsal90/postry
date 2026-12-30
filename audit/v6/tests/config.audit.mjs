@@ -2,14 +2,15 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { existsSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Postry } from '../../../src/index.js';
+import { discard } from '../../../test/scratch.js';
 
 const scratch = async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'postry-config-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  discard(root);
   return root;
 };
 

@@ -66,5 +66,6 @@ test('the pnpm lockfile matches the declared dependencies', () => {
 
 test('npm test runs only the test files, not the type fixtures beside them', async () => {
   const { scripts } = JSON.parse(read('package.json'));
-  assert.equal(scripts.test, "node --test 'test/*.test.js'");
+  // Unquoted: cmd.exe would hand single quotes to Node, which then finds no files and reports success.
+  assert.equal(scripts.test, 'node --test test/*.test.js');
 });

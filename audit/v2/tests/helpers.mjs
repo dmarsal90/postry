@@ -1,9 +1,10 @@
 // Re-audit helpers. Loopback only; no real DNS, no real mail.
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect, createServer } from 'node:net';
 import { Postry } from '../../../src/index.js';
+import { discard } from '../../../test/scratch.js';
 
 export const wait = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const resolverFor = (txt) => ({ resolveTxt: async (name) => {
@@ -35,7 +36,8 @@ export async function fixture(t, options = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-v2-'));
   const txt = new Map();
   const mail = await Postry.create({ dataDir, domainResolver: resolverFor(txt), ...options });
-  t.after(async () => { await mail.close(); await rm(dataDir, { recursive: true, force: true }); });
+  t.after(() => mail.close());
+  discard(dataDir);
   const a = account(mail, 'a');
   await prove(mail, a.key, 'a.test', txt);
   return { mail, dataDir, txt, ...a };

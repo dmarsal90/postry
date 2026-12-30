@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtemp, readFile, rm } from 'node:fs/promises';
+import { mkdtemp, readFile } from 'node:fs/promises';
 import { execFileSync, spawnSync } from 'node:child_process';
 import { generateKeyPairSync } from 'node:crypto';
 import { createHash, createHmac } from 'node:crypto';
@@ -15,10 +15,11 @@ import { createDkimSigner, verifyDkim } from '../src/dkim.js';
 import { createMimeMessage } from '../src/mime.js';
 import { diagnoseDomain } from '../src/domain-diagnostics.js';
 import { assertProviderAdapter, providerAdapterContracts } from '../src/provider-adapters.js';
+import { discard } from './scratch.js';
 
 async function fixture(t, options = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-test-'));
-  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  discard(dataDir);
   const txt = new Map();
   const domainResolver = { resolveTxt: async (name) => {
     if (!txt.has(name)) throw Object.assign(new Error('missing'), { code: 'ENODATA' });
@@ -117,7 +118,7 @@ test('domain ownership requires the project TXT challenge before mailbox or send
 
 test('migrates the original completed-job schema without losing data', async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-legacy-'));
-  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  discard(dataDir);
   const db = new DatabaseSync(join(dataDir, 'postry.sqlite'));
   db.exec(`
     CREATE TABLE tenants(id TEXT PRIMARY KEY,name TEXT NOT NULL,created_at TEXT NOT NULL);
@@ -150,7 +151,7 @@ test('migrates the original completed-job schema without losing data', async (t)
 
 test('address registry migration preserves global mailbox and alias uniqueness after restart', async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-address-migration-'));
-  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  discard(dataDir);
   const txt = new Map();
   const domainResolver = { resolveTxt: async (name) => {
     if (!txt.has(name)) throw Object.assign(new Error('missing'), { code: 'ENODATA' });
@@ -210,7 +211,7 @@ test('SQLite backup restores a consistent snapshot with a matching checksum', as
   await assert.rejects(mail.backup({ destination: backup.path }), { code: 'EEXIST' });
 
   const restoreDir = await mkdtemp(join(tmpdir(), 'postry-restore-'));
-  t.after(() => rm(restoreDir, { recursive: true, force: true }));
+  discard(restoreDir);
   await mail.close();
   const restored = await Postry.restore({ backupPath: backup.path, dataDir: restoreDir });
   t.after(() => restored.close());
@@ -408,7 +409,7 @@ test('independent Postry instances deliver through STARTTLS and persist acceptan
     return;
   }
   const tlsDir = await mkdtemp(join(tmpdir(), 'postry-tls-'));
-  t.after(() => rm(tlsDir, { recursive: true, force: true }));
+  discard(tlsDir);
   const keyPath = join(tlsDir, 'key.pem');
   const certPath = join(tlsDir, 'cert.pem');
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', keyPath, '-out', certPath,
@@ -437,7 +438,7 @@ test('independent Postry instances deliver through STARTTLS and persist acceptan
   t.after(() => listener.close());
 
   const senderDir = await mkdtemp(join(tmpdir(), 'postry-sender-'));
-  t.after(() => rm(senderDir, { recursive: true, force: true }));
+  discard(senderDir);
   const verificationTxt = new Map();
   const domainResolver = { resolveTxt: async (name) => {
     if (verificationTxt.has(name)) return [[verificationTxt.get(name)]];
@@ -585,7 +586,7 @@ test('inbound delivery stays isolated across domains and tenants', async (t) => 
   t.after(() => inbound.close());
 
   const senderDir = await mkdtemp(join(tmpdir(), 'postry-domain-sender-'));
-  t.after(() => rm(senderDir, { recursive: true, force: true }));
+  discard(senderDir);
   const senderTxt = new Map();
   const sender = await Postry.create({ dataDir: senderDir,
     domainResolver: { resolveTxt: async (name) => senderTxt.has(name) ? [[senderTxt.get(name)]] : [] },
@@ -606,7 +607,7 @@ test('inbound delivery stays isolated across domains and tenants', async (t) => 
 
 test('public SMTP requires explicit opt-in, TLS material and domain authentication', async (t) => {
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-public-guard-'));
-  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  discard(dataDir);
   const mail = await Postry.create({ dataDir, allowPublicSmtp: true });
   t.after(() => mail.close());
   assert.throws(() => mail.listenSmtp({ host: '0.0.0.0' }), /TLS and SPF\/DMARC/);

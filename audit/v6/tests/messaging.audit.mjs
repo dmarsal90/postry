@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { simpleParser } from 'mailparser';
 import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Postry } from '../../../src/index.js';
 import { LocalBlobStore } from '../../../src/attachments.js';
 import { both } from '../../v5/tests/helpers.mjs';
 import { sink } from '../../v2/tests/helpers.mjs';
+import { discard } from '../../../test/scratch.js';
 
 const base = { from: 'a@a.test', to: ['to@a.test'], subject: 's', text: 't' };
 const extra = { cc: ['cc@a.test'], bcc: ['hidden@a.test'], replyTo: 'replies@a.test', headers: { 'List-Unsubscribe': '<mailto:off@a.test>', 'X-Campaign': 'spring' } };
@@ -182,7 +183,7 @@ both(test, 'templates keep their versions, sealed, and any of them can be previe
 
 const stores = async (t) => {
   const root = await mkdtemp(join(tmpdir(), 'postry-blobs-'));
-  t.after(() => rm(root, { recursive: true, force: true }));
+  discard(root);
   return { root, attachmentStore: new LocalBlobStore(root) };
 };
 const file = { filename: 'informe añual.txt', contentType: 'text/plain', content: Buffer.from('\u0001pe2:secret line') };
@@ -243,7 +244,7 @@ both(test, 'a backup carries its attachments through key rotation and restore', 
   const env = await start({ encryption });
   const sent = await env.store.send({ apiKey: env.key, ...base, attachments: [file] });
   const dir = await mkdtemp(join(tmpdir(), 'postry-restore-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  discard(dir);
   const rotated = { activeKey: 'k2', keys: { ...encryption.keys, k2: Buffer.alloc(32, 8) } };
   const next = await env.reopen({ encryption: rotated });
   assert.ok((await next.reencrypt()).rows >= 1);

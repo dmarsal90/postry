@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,6 +10,7 @@ import { enforcedMx, fetchPolicy, mxAllowed, parsePolicy, recordId } from '../..
 import { sendDirectSmtp } from '../../../src/smtp-transport.js';
 import { both } from '../../v5/tests/helpers.mjs';
 import { message, sink } from '../../v2/tests/helpers.mjs';
+import { discard } from '../../../test/scratch.js';
 
 const policy = (mode = 'enforce', mx = 'mx.good.test') => `version: STSv1\r\nmode: ${mode}\r\nmx: ${mx}\r\nmax_age: 86400\r\n`;
 const memory = () => { const rows = new Map(); return { rows, load: (d) => rows.get(d) ?? null, save: (d, p) => rows.set(d, p) }; };
@@ -48,9 +49,9 @@ test('a cached policy outlives failures and a new id replaces it', async () => {
   assert.equal(await ask(), null);
 });
 
-test('the policy is only taken from a certified host, without redirects or oversize bodies', async (t) => {
+test('the policy is only taken from a certified host, without redirects or oversize bodies', { skip: process.platform === 'win32' && 'Windows does not resolve *.localhost' }, async (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'postry-sts-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  discard(dir);
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k'), '-out', join(dir, 'c'), '-days', '1',
     '-subj', '/CN=mta-sts.localhost', '-addext', 'subjectAltName=DNS:mta-sts.localhost'], { stdio: 'ignore' });
   const cert = readFileSync(join(dir, 'c'));

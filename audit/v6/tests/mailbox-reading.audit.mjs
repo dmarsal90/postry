@@ -1,12 +1,13 @@
 // Phase E, delivery 2: read state, folders, labels, search, reply and forward. Loopback only.
 import assert from 'node:assert/strict';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalBlobStore } from '../../../src/attachments.js';
 import test from 'node:test';
 import { deliver } from '../../v2/tests/helpers.mjs';
 import { both } from '../../v5/tests/helpers.mjs';
+import { discard } from '../../../test/scratch.js';
 
 const mail = (headers, body = 'hello') => [...headers, '', body].join('\r\n');
 const WITH_FILE = mail(['From: Bea <bea@remote.test>', 'To: in@a.test, carl@remote.test', 'Cc: dora@remote.test', 'Subject: Informe de AÑO',
@@ -16,7 +17,7 @@ const WITH_FILE = mail(['From: Bea <bea@remote.test>', 'To: in@a.test, carl@remo
 
 async function received(t, start, backend, messages = [WITH_FILE, mail(['From: eve@other.test', 'To: in@a.test', 'Subject: offer'])]) {
   const files = await mkdtemp(join(tmpdir(), 'postry-files-'));
-  t.after(() => rm(files, { recursive: true, force: true }));
+  discard(files);
   const env = await start(backend === 'postgres' ? { attachmentStore: new LocalBlobStore(files) } : {});
   const box = await env.store.createMailbox({ apiKey: env.key, address: 'in@a.test' });
   const smtp = await env.store.listenSmtp();
@@ -105,7 +106,7 @@ both(test, 'the HTTP API exposes the mailbox operations', async (t, start, backe
 test('the new columns are added to a database that already holds mail', async (t) => {
   const { Postry } = await import('../../../src/index.js');
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-up2-'));
-  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  discard(dataDir);
   let engine = await Postry.create({ dataDir });
   const tenant = engine.createTenant({ name: 'a' });
   const project = engine.createProject({ tenantId: tenant.id, name: 'a' });

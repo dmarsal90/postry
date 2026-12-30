@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { both } from '../../v5/tests/helpers.mjs';
+import { discard } from '../../../test/scratch.js';
 
 const mail = { from: 'ana@a.test', to: ['to@dest.example'], subject: 'secret subject', text: 'secret body' };
 // Project `a` is the one that owns a.test; its key is the only one with a verified domain.
@@ -84,7 +85,7 @@ test('the restriction columns are added to an existing database and keys keep wo
   const { join } = await import('node:path');
   const { Postry } = await import('../../../src/index.js');
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-up-'));
-  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  discard(dataDir);
   let engine = await Postry.create({ dataDir });
   const tenant = engine.createTenant({ name: 'a' });
   const project = engine.createProject({ tenantId: tenant.id, name: 'a' });

@@ -1,11 +1,12 @@
 // Phase E, delivery 3: rules, catch-all, postmaster/abuse, quarantine release and the scanner port. Loopback only.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { deliver } from '../../v2/tests/helpers.mjs';
 import { both } from '../../v5/tests/helpers.mjs';
+import { discard } from '../../../test/scratch.js';
 
 const mime = (subject, from = 'eve@other.test', body = 'x') => [`From: ${from}`, 'To: in@a.test', `Subject: ${subject}`, '', body].join('\r\n');
 
@@ -118,7 +119,7 @@ both(test, 'the HTTP API manages rules, routing and release', async (t, start) =
 test('the new tables are added to a database that already holds mail', async (t) => {
   const { Postry } = await import('../../../src/index.js');
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-up3-'));
-  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  discard(dataDir);
   let engine = await Postry.create({ dataDir });
   const tenant = engine.createTenant({ name: 'a' });
   const project = engine.createProject({ tenantId: tenant.id, name: 'a' });

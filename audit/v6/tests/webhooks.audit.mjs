@@ -2,12 +2,13 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:https';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { destinationUrl, sendToDestination, verifyWebhookSignature } from '../../../src/webhook.js';
 import { both } from '../../v5/tests/helpers.mjs';
+import { discard } from '../../../test/scratch.js';
 
 const call = (work) => new Promise((resolve) => resolve(work()));
 const tls = mkdtempSync(join(tmpdir(), 'postry-hook-'));
@@ -15,7 +16,7 @@ execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-days
   '-keyout', join(tls, 'key.pem'), '-out', join(tls, 'cert.pem')], { stdio: 'ignore' });
 const key = readFileSync(join(tls, 'key.pem'), 'utf8');
 const cert = readFileSync(join(tls, 'cert.pem'), 'utf8');
-test.after(() => rmSync(tls, { recursive: true, force: true }));
+discard(tls);
 
 async function receiver(t) {
   const hook = { received: [], pings: 0, status: 204, location: undefined, echo: true, delay: 0 };

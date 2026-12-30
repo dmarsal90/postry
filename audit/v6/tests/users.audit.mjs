@@ -5,6 +5,7 @@ import { readFileSync } from 'node:fs';
 import { deliver } from '../../v2/tests/helpers.mjs';
 import { both } from '../../v5/tests/helpers.mjs';
 import { PostryClient } from '../../../src/client.js';
+import { discard } from '../../../test/scratch.js';
 
 const PASSWORD = 'correct horse battery';
 const prefixOf = (backend) => (backend === 'postgres' ? 'postry_' : '');
@@ -189,7 +190,7 @@ test('the user tables are added to an existing database', async (t) => {
   const { join } = await import('node:path');
   const { Postry } = await import('../../../src/index.js');
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-up4-'));
-  t.after(() => rm(dataDir, { recursive: true, force: true }));
+  discard(dataDir);
   let engine = await Postry.create({ dataDir });
   const tenant = engine.createTenant({ name: 'a' });
   engine.db.exec('DROP TABLE user_tokens; DROP TABLE mailbox_grants; DROP TABLE memberships; DROP TABLE users; DELETE FROM schema_migrations WHERE version=17');

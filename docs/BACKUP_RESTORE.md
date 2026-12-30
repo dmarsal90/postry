@@ -20,7 +20,7 @@ const restored = await Postry.restore({
 ## Backup cifrado
 
 ```bash
-openssl rand -base64 32 > backup.key && chmod 600 backup.key
+node -e "require('fs').writeFileSync('backup.key', require('crypto').randomBytes(32).toString('base64'), { flag: 'wx', mode: 0o600 })"
 postry backup --data-dir ./data --out ./snapshot.bak --encryption-key-file ./backup.key
 postry restore --from ./snapshot.bak --data-dir ./restaurado --encryption-key-file ./backup.key
 ```
@@ -36,3 +36,7 @@ postry export --data-dir ./data --project ID --out ./proyecto.ndjson
 ```
 
 También con `--backend postgres`, o con `exportProject({ tenantId, projectId, destination })`. Escribe un registro JSON por línea (`type`: `message`, `inbound` o `event`), con adjuntos y MIME recibido en base64, en un archivo nuevo con permisos `600`. No incluye claves, secretos de proveedores o webhooks, usuarios, borradores ni plantillas, y oculta los códigos de confirmación de reenvío como la API. El archivo va en claro: protégelo. En SQLite el proceso no atiende nada más mientras exporta. Si un adjunto no se puede leer (por ejemplo, desde la CLI sobre PostgreSQL, que no configura `attachmentStore`), su `content` es `null` y se cuenta en `unavailableAttachments`.
+
+## Permisos en Windows
+
+Windows ignora los permisos `600` y `700` que Postry pide al crear la base, los adjuntos, el archivo de clave de API (`--key-file`), los backups y las exportaciones: heredan los de la carpeta. Usa una carpeta a la que solo llegue la cuenta que ejecuta Postry (por ejemplo, bajo `%LOCALAPPDATA%`) o restríngela con `icacls` antes de crear nada en ella.
