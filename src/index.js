@@ -113,6 +113,7 @@ export class Postry {
     smtpTransport;
     webhook;
     webhookDestinations;
+    busyWebhooks = new Set();
     dispatchingEvents;
     allowPublicSmtp;
     domainResolver;

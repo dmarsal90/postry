@@ -54,6 +54,7 @@ export class PostgresStore {
     revalidatedAt;
     webhook;
     webhookDestinations;
+    busyWebhooks = new Set();
     blobs;
     oauthClients;
     providerFetch;

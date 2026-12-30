@@ -27,7 +27,7 @@ export async function dispatchEvents(store: PostgresStore, { limit = 20, nowMs =
   return await dispatchLoopback(store, limit, nowMs) + await dispatchDestinations(store, limit, nowMs);
 }
 
-async function dispatchLoopback(store: PostgresStore, limit: number, nowMs: number): Promise<number> {
+export async function dispatchLoopback(store: PostgresStore, limit = 20, nowMs = Date.now()): Promise<number> {
   if (!store.webhook) return 0;
   const leaseOwner = randomUUID();
   // The current batch is posted sequentially and each request can take five seconds.

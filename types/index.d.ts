@@ -67,7 +67,7 @@ export declare class Postry {
   setDomainRouting(input: RoutingInput): DomainRouting;
   listDomainRouting(input: Keyed): DomainRouting[];
   releaseMessage(input: ById): { id: string; status: string };
-  createWebhook(input: Keyed & { url: string }): (WebhookEndpoint & { secret: string });
+  createWebhook(input: Keyed & { url: string }): Promise<WebhookEndpoint & { secret: string }>;
   listWebhooks(input?: Keyed): WebhookEndpoint[];
   rotateWebhookSecret(input: ById): { id: string; secret: string };
   deleteWebhook(input: ById): { deleted: boolean };

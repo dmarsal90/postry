@@ -105,6 +105,7 @@ export class Postry {
   smtpTransport: SmtpTransport | null;
   webhook: Webhook | null;
   webhookDestinations: WebhookDestinationOptions;
+  readonly busyWebhooks = new Set<string>();
   dispatchingEvents: boolean;
   allowPublicSmtp: boolean;
   domainResolver: TxtResolver;

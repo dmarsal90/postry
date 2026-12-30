@@ -62,6 +62,7 @@ export class PostgresStore {
   revalidatedAt: number;
   webhook: Webhook | null;
   webhookDestinations?: WebhookDestinationOptions;
+  readonly busyWebhooks = new Set<string>();
   blobs: BlobStore | null;
   oauthClients: OAuthClients;
   providerFetch: typeof fetch;

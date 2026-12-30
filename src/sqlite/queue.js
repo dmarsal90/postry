@@ -8,6 +8,8 @@ import { encryptionContext } from '../vault.js';
 import { now, badRequest, assertOpen, recordEvent, authenticate } from './context.js';
 import { loadAttachments } from './attachments.js';
 import { insertInbound } from './inbound-store.js';
+import { dispatchDestinations } from './webhooks.js';
+import { dispatchLoopback } from './events.js';
 // Leases that expired on the last attempt belong to jobs that keep killing their worker. Runs inside the caller's transaction.
 export function failDeadLeases(store, current) {
     const maxAttempts = store.smtpTransport?.maxAttempts ?? DEFAULT_MAX_ATTEMPTS;
@@ -182,29 +184,41 @@ export function startWorker(store, { workerId = randomUUID(), pollIntervalMs = 2
     let stopped = false;
     let timer;
     let inFlight = null;
+    const posting = new Set();
+    // Webhook destinations run beside the queue: however slow one is, mail does not wait for it.
+    const postWebhooks = () => {
+        const run = dispatchDestinations(store, 20, Date.now())
+            .catch((error) => { try {
+            onError({ code: safeCode(error, 'worker_error') });
+        }
+        catch { } })
+            .finally(() => posting.delete(run));
+        posting.add(run);
+    };
     const worker = { close: () => {
             stopped = true;
             clearTimeout(timer);
             store.workers.delete(worker);
-            return inFlight ?? Promise.resolve();
+            return Promise.all([inFlight, ...posting]).then(() => { });
         } };
     const tick = async () => {
         if (stopped || store.closed)
             return;
         inFlight = (async () => {
             try {
+                postWebhooks();
                 let processed = 0;
                 while (!stopped && processed < 50) {
                     const result = store.smtpTransport || store.providerSending ? await store.deliverNext({ workerId, leaseMs }) : store.processNext({ workerId, leaseMs });
                     if (!result)
                         break;
                     processed += 1;
-                    await store.dispatchEvents();
+                    await dispatchLoopback(store);
                 }
                 if (!stopped)
                     await store.forwardPending();
                 if (!stopped)
-                    await store.dispatchEvents();
+                    await dispatchLoopback(store);
                 // After the queue: the first tick must reach it synchronously.
                 if (!stopped && Date.now() - store.revalidatedAt >= 60 * 60 * 1000) {
                     store.revalidatedAt = Date.now();

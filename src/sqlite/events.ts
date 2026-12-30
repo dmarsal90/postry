@@ -27,17 +27,13 @@ export function listEvents(store: Postry, { apiKey, limit = 50, before, beforeId
 export async function dispatchEvents(store: Postry, { limit = 20, nowMs = Date.now() }: DispatchOptions = {}): Promise<number> {
   assertOpen(store);
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) throw badRequest('limit must be an integer from 1 to 100');
-  if (store.dispatchingEvents) return 0;
-  store.dispatchingEvents = true;
-  try {
-    return await dispatchLoopback(store, limit, nowMs) + await dispatchDestinations(store, limit, nowMs);
-  } finally {
-    store.dispatchingEvents = false;
-  }
+  return await dispatchLoopback(store, limit, nowMs) + await dispatchDestinations(store, limit, nowMs);
 }
 
-async function dispatchLoopback(store: Postry, limit: number, nowMs: number): Promise<number> {
-  if (!store.webhook) return 0;
+export async function dispatchLoopback(store: Postry, limit = 20, nowMs = Date.now()): Promise<number> {
+  if (!store.webhook || store.dispatchingEvents) return 0;
+  store.dispatchingEvents = true;
+  try {
   const due = new Date(nowMs).toISOString();
   const events = store.db.prepare("SELECT id,payload_json,attempts FROM delivery_events WHERE tenant_id=? AND project_id=? AND status='queued' AND available_at<=? ORDER BY created_at LIMIT ?")
     .all(store.webhook.tenantId, store.webhook.projectId, due, limit);
@@ -57,4 +53,7 @@ async function dispatchLoopback(store: Postry, limit: number, nowMs: number): Pr
     }
   }
   return delivered;
+  } finally {
+    store.dispatchingEvents = false;
+  }
 }

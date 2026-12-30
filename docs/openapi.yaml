@@ -113,7 +113,7 @@ paths:
         '200': { description: Destinos }
         '401': { $ref: '#/components/responses/Unauthorized' }
     post:
-      summary: Añade un destino; el secreto solo aparece en esta respuesta
+      summary: Verifica con un reto y añade un destino; exige una clave sin restricciones ni caducidad
       requestBody:
         required: true
         content:
@@ -121,9 +121,10 @@ paths:
             schema: { type: object, required: [url], properties: { url: { type: string, format: uri } } }
       responses:
         '201': { description: Destino creado }
-        '400': { description: URL no válida }
+        '400': { description: URL no válida o reto sin contestar }
+        '403': { description: Clave insuficiente }
         '409': { description: URL repetida }
-        '429': { description: Límite de destinos alcanzado }
+        '429': { description: Límite de destinos o de verificaciones alcanzado }
         '401': { $ref: '#/components/responses/Unauthorized' }
   /api/v1/webhooks/{id}:
     parameters:

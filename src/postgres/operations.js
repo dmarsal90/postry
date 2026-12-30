@@ -3,14 +3,14 @@ import { normalizeRestrictions } from '../access.js';
 import { httpError, pageCursor, validateLimit } from '../rules.js';
 import { requireOwner } from './context.js';
 import * as accountsOps from './accounts.js';
-// A key that can mint keys must not be narrower than what it mints, nor outlive its own expiry through them.
-async function keyAdmin(store, apiKey) {
+// For what outlives the request, new keys and webhooks: the key must not be narrower than what it creates, nor expire before it.
+export async function keyAdmin(store, apiKey) {
     const owner = await requireOwner(store, apiKey, 'manage');
     await requireOwner(store, apiKey, 'read');
     await requireOwner(store, apiKey, 'send');
     const { rows: [key] } = await store.pool.query('SELECT expires_at FROM postry_api_keys WHERE id=$1', [owner.keyId]);
     if (key?.expires_at || Object.keys(owner.restrictions ?? {}).length)
-        throw httpError('managing keys needs an unrestricted key without expiry', 403);
+        throw httpError('this needs an unrestricted key without expiry', 403);
     return { tenantId: owner.tenantId, projectId: owner.projectId };
 }
 export async function listKeys(store, { apiKey, limit = 50, before, beforeId } = {}) {

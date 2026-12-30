@@ -25,37 +25,35 @@ export async function dispatchEvents(store, { limit = 20, nowMs = Date.now() } =
     assertOpen(store);
     if (!Number.isInteger(limit) || limit < 1 || limit > 100)
         throw badRequest('limit must be an integer from 1 to 100');
-    if (store.dispatchingEvents)
+    return await dispatchLoopback(store, limit, nowMs) + await dispatchDestinations(store, limit, nowMs);
+}
+export async function dispatchLoopback(store, limit = 20, nowMs = Date.now()) {
+    if (!store.webhook || store.dispatchingEvents)
         return 0;
     store.dispatchingEvents = true;
     try {
-        return await dispatchLoopback(store, limit, nowMs) + await dispatchDestinations(store, limit, nowMs);
+        const due = new Date(nowMs).toISOString();
+        const events = store.db.prepare("SELECT id,payload_json,attempts FROM delivery_events WHERE tenant_id=? AND project_id=? AND status='queued' AND available_at<=? ORDER BY created_at LIMIT ?")
+            .all(store.webhook.tenantId, store.webhook.projectId, due, limit);
+        let delivered = 0;
+        for (const event of events) {
+            const ok = await postWebhook(store.webhook, event.id, event.payload_json);
+            const attempts = event.attempts + 1;
+            if (ok) {
+                store.db.prepare("UPDATE delivery_events SET status='sent',attempts=?,delivered_at=? WHERE id=? AND status='queued'")
+                    .run(attempts, now(), event.id);
+                delivered += 1;
+            }
+            else {
+                const exhausted = attempts >= (store.webhook.maxAttempts ?? 5);
+                const delay = webhookRetryDelay(attempts);
+                store.db.prepare('UPDATE delivery_events SET status=?,attempts=?,available_at=? WHERE id=? AND status=\'queued\'')
+                    .run(exhausted ? 'failed' : 'queued', attempts, new Date(nowMs + delay).toISOString(), event.id);
+            }
+        }
+        return delivered;
     }
     finally {
         store.dispatchingEvents = false;
     }
-}
-async function dispatchLoopback(store, limit, nowMs) {
-    if (!store.webhook)
-        return 0;
-    const due = new Date(nowMs).toISOString();
-    const events = store.db.prepare("SELECT id,payload_json,attempts FROM delivery_events WHERE tenant_id=? AND project_id=? AND status='queued' AND available_at<=? ORDER BY created_at LIMIT ?")
-        .all(store.webhook.tenantId, store.webhook.projectId, due, limit);
-    let delivered = 0;
-    for (const event of events) {
-        const ok = await postWebhook(store.webhook, event.id, event.payload_json);
-        const attempts = event.attempts + 1;
-        if (ok) {
-            store.db.prepare("UPDATE delivery_events SET status='sent',attempts=?,delivered_at=? WHERE id=? AND status='queued'")
-                .run(attempts, now(), event.id);
-            delivered += 1;
-        }
-        else {
-            const exhausted = attempts >= (store.webhook.maxAttempts ?? 5);
-            const delay = webhookRetryDelay(attempts);
-            store.db.prepare('UPDATE delivery_events SET status=?,attempts=?,available_at=? WHERE id=? AND status=\'queued\'')
-                .run(exhausted ? 'failed' : 'queued', attempts, new Date(nowMs + delay).toISOString(), event.id);
-        }
-    }
-    return delivered;
 }

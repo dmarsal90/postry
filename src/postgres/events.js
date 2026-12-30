@@ -23,7 +23,7 @@ export async function dispatchEvents(store, { limit = 20, nowMs = Date.now() } =
         throw httpError('limit must be from 1 to 100');
     return await dispatchLoopback(store, limit, nowMs) + await dispatchDestinations(store, limit, nowMs);
 }
-async function dispatchLoopback(store, limit, nowMs) {
+export async function dispatchLoopback(store, limit = 20, nowMs = Date.now()) {
     if (!store.webhook)
         return 0;
     const leaseOwner = randomUUID();
