@@ -69,6 +69,35 @@ jobs:
       - name: Validate npm package contents
         run: npm pack --dry-run
 
+  windows:
+    name: Windows Node ${{ matrix.node }}
+    runs-on: windows-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node: ['22', '24']
+    steps:
+      - name: Check out source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - name: Install locked dependencies
+        run: npm ci --ignore-scripts
+      - name: Run tests
+        run: npm test
+      - name: Unpack the baseline source for the V2 upgrade test
+        shell: bash
+        run: |
+          git fetch --depth=1 origin 334964d54c127eae773303a9f1f87dc9466a26f5
+          git archive --prefix=base/ 334964d54c127eae773303a9f1f87dc9466a26f5 src | tar x
+      # PostgreSQL is covered on Linux: Windows runners have no service containers.
+      - name: Run regression tests
+        shell: bash
+        run: node --test --test-concurrency=1 'audit/tests/*.audit.mjs' 'audit/v2/tests/*.audit.mjs' 'audit/v3/tests/*.audit.mjs' 'audit/v5/tests/*.audit.mjs' 'audit/v6/tests/*.audit.mjs'
+
   codeql:
     name: CodeQL JavaScript and TypeScript
     runs-on: ubuntu-latest
