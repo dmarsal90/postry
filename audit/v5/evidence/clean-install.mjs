@@ -21,7 +21,8 @@ step('README quickstart, verbatim');
 const cli = (...args) => execFileSync('npx', ['--no-install', 'postry', ...args], { encoding: 'utf8' });
 assert.match(cli('version'), /0\.1\.0/);
 assert.match(cli('doctor'), /"supported": true/);
-const init = JSON.parse(cli('init', '--data-dir', './data'));
+cli('init', '--data-dir', './data', '--key-file', './init.key');
+const cliKey = readFileSync('./init.key', 'utf8').trim();
 step('CLI version, doctor and init');
 
 const server = spawn('node_modules/.bin/postry', ['start', '--data-dir', './data', '--port', '3111', '--smtp-port', '2611'], { stdio: ['ignore', 'pipe', 'inherit'] });
@@ -31,10 +32,10 @@ try {
     server.stdout.on('data', (chunk) => { out += chunk; if (out.includes('SMTP receiver listening')) resolve(); });
     server.on('exit', () => reject(new Error(out)));
   });
-  const client = new PostryClient({ baseUrl: 'http://127.0.0.1:3111', apiKey: init.apiKey });
+  const client = new PostryClient({ baseUrl: 'http://127.0.0.1:3111', apiKey: cliKey });
   const dashboard = await fetch('http://127.0.0.1:3111/dashboard');
   assert.equal(dashboard.status, 200);
-  const env = { ...process.env, POSTRY_API_URL: 'http://127.0.0.1:3111', POSTRY_API_KEY: init.apiKey };
+  const env = { ...process.env, POSTRY_API_URL: 'http://127.0.0.1:3111', POSTRY_API_KEY: cliKey };
   assert.match(execFileSync(process.execPath, ['node_modules/postry/examples/local-mailbox.mjs'], { encoding: 'utf8', env }), /demo-sender@local\.test/);
   step('CLI start, dashboard and packaged SDK example');
 
