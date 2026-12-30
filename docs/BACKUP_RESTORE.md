@@ -15,4 +15,24 @@ const restored = await Postry.restore({
 
 `backup()` ejecuta `VACUUM INTO`, crea el archivo con modo `0600` cuando el sistema lo permite y devuelve su SHA-256. Rechaza sobreescribir el destino. `Postry.restore()` exige un directorio de destino sin una base con el mismo nombre, comprueba `PRAGMA integrity_check` antes de copiar y abre la base restaurada mediante las migraciones normales. La restauración no borra archivos existentes.
 
-`restore` rechaza un SHA-256 distinto del indicado y un destino con restos `-wal`, `-shm` o `-journal`. Este mecanismo no cifra el snapshot (los cuerpos siguen cifrados si usas `encryption`; conserva las claves junto a la política de backup, nunca dentro del archivo). Protege el archivo con permisos locales, pero el operador debe elegir un destino protegido y añadir cifrado/retención para copias fuera del host. No hay RPO/RTO, backup remoto ni recuperación crash-consistent probados todavía.
+`restore` rechaza un SHA-256 distinto del indicado y un destino con restos `-wal`, `-shm` o `-journal`. Sin clave, el snapshot no va cifrado (los cuerpos siguen cifrados si usas `encryption`). No hay RPO/RTO, backup remoto ni recuperación crash-consistent probados todavía.
+
+## Backup cifrado
+
+```bash
+openssl rand -base64 32 > backup.key && chmod 600 backup.key
+postry backup --data-dir ./data --out ./snapshot.bak --encryption-key-file ./backup.key
+postry restore --from ./snapshot.bak --data-dir ./restaurado --encryption-key-file ./backup.key
+```
+
+Desde Node, `backup` y `restore` reciben `encryptionKey`, un `Buffer` de 32 bytes. El resultado es un único archivo AES-256-GCM con la base y los adjuntos; la clave de cada archivo se deriva de la tuya con una sal aleatoria. Con una clave errónea o un byte alterado, `restore` falla sin crear el directorio de destino. Mientras restaura, escribe el contenido en claro en un directorio temporal privado junto al destino y lo borra al terminar; si el proceso muere a mitad, borra los restos `.restore-*` y `.backup-*`.
+
+La clave de backup no es la de `encryption`: para leer los cuerpos restaurados necesitas las dos. Guárdalas lejos de las copias; si pierdes la de backup, el archivo es irrecuperable.
+
+## Exportación de un proyecto
+
+```bash
+postry export --data-dir ./data --project ID --out ./proyecto.ndjson
+```
+
+También con `--backend postgres`, o con `exportProject({ tenantId, projectId, destination })`. Escribe un registro JSON por línea (`type`: `message`, `inbound` o `event`), con adjuntos y MIME recibido en base64, en un archivo nuevo con permisos `600`. No incluye claves, secretos de proveedores o webhooks, usuarios, borradores ni plantillas, y oculta los códigos de confirmación de reenvío como la API. El archivo va en claro: protégelo. En SQLite el proceso no atiende nada más mientras exporta. Si un adjunto no se puede leer (por ejemplo, desde la CLI sobre PostgreSQL, que no configura `attachmentStore`), su `content` es `null` y se cuenta en `unavailableAttachments`.

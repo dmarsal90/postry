@@ -1,11 +1,14 @@
-// PostgreSQL: schema, retention, key rotation and backup.
+// PostgreSQL: schema, retention, key rotation and export.
 import { normalizeInstant } from '../access.js';
 import { applyPostgresSchema, markPostgresLookalikes } from '../postgres-schema.js';
-import { httpError } from '../rules.js';
+import { httpError, withEnvelope } from '../rules.js';
+import { withholdCode } from '../forwarding-rules.js';
+import { exportedAttachments, writeExport, type ExportRecord } from '../export-file.js';
 import { SEALED_COLUMNS, encryptionContext } from '../vault.js';
 import type { Keyed } from '../../types/common.js';
-import { requireOwner, transaction } from './context.js';
-import { reencryptAttachments } from './attachments.js';
+import { openBodies, requireOwner, transaction } from './context.js';
+import { loadAttachments, reencryptAttachments } from './attachments.js';
+import type { PoolClient } from 'pg';
 import type { PostgresStore } from '../postgres-store.js';
 
 // Raised whenever migrate() changes the schema.
@@ -69,4 +72,42 @@ export async function reencrypt(store: PostgresStore) {
     }
   }
   return { rows: rows + await reencryptAttachments(store) };
+}
+
+async function* exportRecords(store: PostgresStore, client: PoolClient, tenantId: string, projectId: string): AsyncGenerator<ExportRecord> {
+  const scope = [tenantId, projectId];
+  const ids = async (table: string) => (await client.query(`SELECT id::text AS id FROM ${table} WHERE tenant_id=$1 AND project_id=$2 ORDER BY created_at,id`, scope)).rows.map((row) => String(row.id));
+  const one = async (sql: string, id: string) => (await client.query(sql, [id])).rows[0];
+  for (const id of await ids('postry_messages')) {
+    const { key, ...row } = await one(`SELECT id,from_address AS "from",to_json AS "to",subject,text_body AS text,html_body AS html,extra_json AS extra,status,
+      created_at AS "createdAt",idempotency_key AS key FROM postry_messages WHERE id=$1`, id);
+    const open = withholdCode(key, withEnvelope(openBodies(store, row, 'messages', id, tenantId, projectId)));
+    yield { type: 'message', ...open, attachments: exportedAttachments(await loadAttachments(store, client, { tenantId, projectId } as never, id)) };
+  }
+  for (const id of await ids('postry_inbound_messages')) {
+    const { raw, ...row } = await one(`SELECT i.id,m.address AS mailbox,i.envelope_from AS "envelopeFrom",i.subject,i.text_body AS text,i.html_body AS html,i.raw_mime AS raw,
+      i.status,i.folder,i.labels,i.seen_at AS "seenAt",i.created_at AS "createdAt" FROM postry_inbound_messages i JOIN postry_mailboxes m ON m.id=i.mailbox_id WHERE i.id=$1`, id);
+    const mime: Buffer = store.vault.openBytes(raw, encryptionContext('inbound_messages', id, 'raw_mime', tenantId, projectId));
+    yield { type: 'inbound', ...openBodies(store, row, 'inbound_messages', id, tenantId, projectId), raw: mime.toString('base64') };
+  }
+  for (const id of await ids('postry_events')) {
+    const row = await one('SELECT id,event_type AS type,payload,created_at AS "createdAt" FROM postry_events WHERE id=$1', id);
+    yield { ...row.payload, type: 'event', id: row.id, eventType: row.type, createdAt: row.createdAt };
+  }
+}
+
+// Everything a project sent, received and logged. Keys and other secrets are not part of it.
+export async function exportProject(store: PostgresStore, { tenantId, projectId, destination }: { tenantId?: string; projectId?: string; destination?: string } = {}) {
+  const client = await store.pool.connect();
+  try {
+    // One read snapshot: a purge running meanwhile cannot take away half of a message.
+    await client.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
+    if (!(await client.query('SELECT 1 FROM postry_projects WHERE tenant_id=$1 AND id=$2', [String(tenantId), String(projectId)])).rowCount) throw httpError('project not found', 404);
+    return await writeExport(destination, async (emit) => {
+      for await (const record of exportRecords(store, client, String(tenantId), String(projectId))) emit(record);
+    });
+  } finally {
+    await client.query('ROLLBACK').catch(() => {});
+    client.release();
+  }
 }

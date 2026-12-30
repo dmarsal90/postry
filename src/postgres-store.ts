@@ -117,6 +117,7 @@ export class PostgresStore {
   deleteDraft(...args: Args<typeof contentOps.deleteDraft>) { return contentOps.deleteDraft(this, ...args); }
   deleteTemplate(...args: Args<typeof templatesOps.deleteTemplate>) { return templatesOps.deleteTemplate(this, ...args); }
   purge(...args: Args<typeof maintenanceOps.purge>) { return maintenanceOps.purge(this, ...args); }
+  exportProject(...args: Args<typeof maintenanceOps.exportProject>) { return maintenanceOps.exportProject(this, ...args); }
   reencrypt(...args: Args<typeof maintenanceOps.reencrypt>) { return maintenanceOps.reencrypt(this, ...args); }
   revalidateDomains(...args: Args<typeof domainsOps.revalidateDomains>) { return domainsOps.revalidateDomains(this, ...args); }
   createDomain(...args: Args<typeof domainsOps.createDomain>) { return domainsOps.createDomain(this, ...args); }

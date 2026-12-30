@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { closeSync, existsSync, openSync, rmSync, writeFileSync } from 'node:fs';
+import { closeSync, existsSync, openSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 import { Postry } from '../src/index.js';
@@ -13,11 +13,12 @@ const USAGE = `Usage: postry <command> [--config FILE] [--backend sqlite|postgre
   key <create|rotate|revoke> [--key-file FILE] --project ID [--tenant ID] [--key-id ID] [--name NAME] [--scopes read,send,manage] [--expires-at ISO] [--allowed-senders a@b.c,@b.c] [--allowed-ips IP,CIDR]
   start [--port PORT] [--smtp-port PORT]
   stop | health [--port PORT]
-  config validate | migrate | backup --out FILE | restore --from FILE [--sha256 HASH]
+  config validate | migrate | backup --out FILE | restore --from FILE [--sha256 HASH]   (both: [--encryption-key-file FILE])
+  export --project ID --out FILE [--tenant ID]
   domains <list|add|verify> [DOMAIN] | mailboxes <list|add> [ADDRESS] | queue   (API key in POSTRY_API_KEY)
   domain-check DOMAIN [--dkim-selector NAME] | doctor | version`;
 
-const STRINGS = ['config', 'data-dir', 'backend', 'port', 'smtp-port', 'tenant', 'project', 'mailbox', 'domain', 'key-id', 'name', 'scopes', 'expires-at', 'allowed-senders', 'allowed-ips', 'key-file', 'out', 'from', 'sha256'];
+const STRINGS = ['config', 'data-dir', 'backend', 'port', 'smtp-port', 'tenant', 'project', 'mailbox', 'domain', 'key-id', 'name', 'scopes', 'expires-at', 'allowed-senders', 'allowed-ips', 'key-file', 'out', 'from', 'sha256', 'encryption-key-file'];
 
 const print = (value) => console.log(JSON.stringify(value, null, 2));
 
@@ -71,6 +72,15 @@ async function intoKeyFile(path, command, issue) {
 
 function sqliteOnly(settings, command) {
   if (settings.backend !== 'sqlite') throw new Error(`${command} works on SQLite; for PostgreSQL use pg_dump and pg_restore`);
+}
+
+// 32 random bytes as base64 or hex, e.g. `openssl rand -base64 32`. The value is never echoed back.
+function backupKey(path) {
+  if (path === undefined) return undefined;
+  const text = readFileSync(path, 'utf8').trim();
+  const key = Buffer.from(text, /^[0-9a-fA-F]{64}$/.test(text) ? 'hex' : 'base64');
+  if (key.length !== 32 || !/^[A-Za-z0-9+/_-]+=?$/.test(text)) throw new Error('--encryption-key-file must hold 32 random bytes in base64 or hex');
+  return key;
 }
 
 async function start(settings) {
@@ -174,14 +184,20 @@ const COMMANDS = {
   backup: (settings, _args, values) => {
     sqliteOnly(settings, 'backup');
     const destination = required(values.out, 'backup --out FILE');
-    return withEngine(existing(settings), async (mail) => print(await mail.backup({ destination })));
+    const encryptionKey = backupKey(values['encryption-key-file']);
+    return withEngine(existing(settings), async (mail) => print(await mail.backup({ destination, encryptionKey })));
   },
   restore: async (settings, _args, values) => {
     sqliteOnly(settings, 'restore');
     const backupPath = required(values.from, 'restore --from FILE --data-dir PATH [--sha256 HASH]');
-    const mail = await Postry.restore({ backupPath, dataDir: settings.dataDir, sha256: values.sha256 });
+    const mail = await Postry.restore({ backupPath, dataDir: settings.dataDir, sha256: values.sha256, encryptionKey: backupKey(values['encryption-key-file']) });
     await mail.close();
     console.log(`Restored into ${settings.dataDir}`);
+  },
+  export: (settings, _args, values) => {
+    const usage = 'export --project ID --out FILE [--tenant ID]';
+    const scope = { tenantId: values.tenant ?? 'local', projectId: required(values.project, usage), destination: required(values.out, usage) };
+    return withEngine(existing(settings), async (mail) => print(await mail.exportProject(scope)));
   },
   domains: (settings, [action, domain]) => {
     const usage = 'domains <list|add|verify> [DOMAIN]';
