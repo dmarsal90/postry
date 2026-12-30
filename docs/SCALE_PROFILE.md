@@ -44,6 +44,6 @@ Compara resultados solo con el mismo hardware, imagen de PostgreSQL, cantidad y 
 
 `S3ObjectStore` firma operaciones PUT/GET/DELETE con AWS Signature Version 4. Cada operación exige `tenantId`, `projectId` y una clave relativa; el adaptador construye el prefijo del scope. Requiere HTTPS salvo endpoints loopback para pruebas.
 
-El test de contrato usa un fixture HTTP loopback y verifica firma, body, tipo MIME y CRUD. No se ha validado contra MinIO ni un servicio S3 real. Faltan multipart uploads, versionado/retención, migración de adjuntos y pruebas de proveedor.
+El test de contrato usa un fixture HTTP loopback y verifica firma, body, tipo MIME y CRUD. Además se ha probado contra SeaweedFS 4.59 en loopback (`audit/v6/tests/s3.audit.mjs`, con `POSTRY_TEST_S3_ENDPOINT`; no corre en CI); no contra un proveedor gestionado. La CLI lo conecta con la sección `s3` de su [configuración](OPERATIONS.md#adjuntos-en-s3). Faltan multipart uploads, versionado/retención, migración de adjuntos y pruebas de proveedor.
 
 Mantén `accessKeyId` y `secretAccessKey` en un gestor de secretos del host; nunca los incluyas en logs. El motor todavía no cifra el contenido del objeto antes de subirlo.

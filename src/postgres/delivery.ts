@@ -103,6 +103,15 @@ export async function deliverClaimedWithLease(store: PostgresStore, job: Claimed
   const suppressed = new Set(await suppressedAmong(store.pool, { tenantId, projectId }, pending.rows.map((row) => row.recipient)));
   for (const recipient of suppressed) { await setRecipient(recipient, 'bounced', null, 0); await event('delivery.suppressed', { recipient }); }
   const recipients = pending.rows.map((row) => row.recipient).filter((recipient) => !suppressed.has(recipient));
+  // Sending now would bounce the message for good over an outage: it goes back to the queue instead.
+  if (job.message.attachments?.some((attachment: { unreachable?: boolean }) => attachment.unreachable)) {
+    for (const recipient of recipients) {
+      await setRecipient(recipient, 'queued', 451);
+      await event('delivery.deferred', { recipient, responseCode: 451 });
+    }
+    return settleDelivery(store, job, scope, { accepted: [], errorCode: 'ATTACHMENT_STORE_UNREACHABLE',
+      rejected: recipients.map((recipient) => ({ recipient, code: 451, permanent: false })), uncertain: [], hardBounces: [] });
+  }
   const outcome = await attemptDelivery({
     transport: store.smtpTransport, message: job.message, policies: policyCache(store),
     ...(job.message.via ? await connectionDelivery(environment(store), { tenantId, projectId }, job.message.via) : {}),

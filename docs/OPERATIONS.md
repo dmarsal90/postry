@@ -32,7 +32,26 @@ No hay retención automática: prográmalo con cron o con el Programador de tare
 15 3 * * * POSTRY_API_KEY="$(cat /etc/postry/purge.key)" postry purge --older-than-days 90 --data-dir /var/lib/postry
 ```
 
-Con PostgreSQL la CLI no configura almacén de adjuntos: si hay alguno que borrar, el comando falla sin borrar nada; usa `purge` desde Node con `attachmentStore`.
+Con PostgreSQL necesita la sección [`s3`](#adjuntos-en-s3) para borrar adjuntos: sin ella, si hay alguno, el comando falla sin borrar nada. Si algún objeto no se puede borrar, los registros quedan purgados, se intentan los demás y el comando termina con error indicando cuántos quedaron.
+
+### Adjuntos en S3
+
+Solo con `--backend postgres`; SQLite guarda los ficheros junto a la base. En el archivo de configuración:
+
+```json
+{
+  "backend": "postgres",
+  "s3": {
+    "endpoint": "https://s3.example.com",
+    "region": "us-east-1",
+    "bucket": "postry-adjuntos",
+    "accessKeyIdEnv": "POSTRY_S3_ACCESS_KEY_ID",
+    "secretAccessKeyEnv": "POSTRY_S3_SECRET_ACCESS_KEY"
+  }
+}
+```
+
+El bucket debe existir. Se usan rutas `endpoint/bucket/clave`, HTTPS obligatorio salvo en loopback y 30 s de límite por petición. La CLI no configura `encryption`, así que los adjuntos que escriba van en claro: activa el cifrado en el proveedor. Si el almacén no responde al entregar, el mensaje se difiere y se reintenta como cualquier fallo temporal; si el objeto no existe o está alterado, rebota. Los adjuntos no se migran entre almacenes.
 
 ### Archivo de configuración
 

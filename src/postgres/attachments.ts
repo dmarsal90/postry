@@ -38,15 +38,23 @@ export async function storeAttachments(store: PostgresStore, client: PoolClient,
   }
 }
 
-// A missing or altered object yields null content, which the MIME builder refuses to send.
+// A missing or altered object yields null content, which the MIME builder refuses to send. A store that
+// does not answer also sets `unreachable`: the object may well be there, so that failure passes.
 export async function loadAttachments(store: PostgresStore, client: Pick<PoolClient, 'query'>, { tenantId, projectId }: Owner, messageId: string): Promise<Attachment[]> {
   const { rows } = await client.query('SELECT id,filename,content_type AS "contentType",size,sha256 FROM postry_attachments WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 ORDER BY position',
     [tenantId, projectId, messageId]);
   const scope = { tenantId, projectId };
   return Promise.all(rows.map(async ({ id, ...row }) => {
+    let stored: Buffer;
+    try {
+      stored = (await blobsOf(store).get({ ...scope, key: id })).body;
+    } catch (error: any) {
+      const missing = error.upstreamStatus === 404 || error.code === 'ENOENT';
+      return { ...row, content: null, ...(!missing && { unreachable: true }) };
+    }
     let content: Buffer | null = null;
     try {
-      const bytes: Buffer = store.vault.openBytes((await blobsOf(store).get({ ...scope, key: id })).body, context(id, scope));
+      const bytes: Buffer = store.vault.openBytes(stored, context(id, scope));
       if (sha256(bytes) === row.sha256) content = bytes;
     } catch { /* reported as unavailable */ }
     return { ...row, content };
@@ -72,7 +80,7 @@ export async function listAttachments(store: PostgresStore, input: ById) {
 export async function getAttachment(store: PostgresStore, { apiKey, id, index }: ById & { index: number }) {
   const attachment = (await attachmentsOf(store, { apiKey, id }))[Number(index)];
   if (!attachment) throw httpError('attachment not found', 404);
-  if (!attachment.content) throw httpError('attachment content is unavailable', 410);
+  if (!attachment.content) throw httpError('attachment content is unavailable', attachment.unreachable ? 503 : 410);
   return attachment;
 }
 

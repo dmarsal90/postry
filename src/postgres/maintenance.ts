@@ -50,7 +50,12 @@ export async function purge(store: PostgresStore, { apiKey, before }: Partial<Ke
     return { messages: messages.rowCount!, inbound: inbound.rowCount!, events: events.rowCount! };
   });
   // shortcut: a crash here leaves unreferenced objects; add a sweep if that ever matters.
-  for (const file of files) await store.blobs?.delete(file);
+  // One object that cannot be deleted must not leave the ones after it behind.
+  let left = 0;
+  for (const file of files) {
+    try { await store.blobs!.delete(file); } catch { left += 1; }
+  }
+  if (left) throw httpError(`the records were purged, but ${left} attachment objects could not be deleted`, 502);
   return result;
 }
 

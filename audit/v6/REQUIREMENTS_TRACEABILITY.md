@@ -38,7 +38,7 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | M20 | Ficheros binarios fuera de la base con checksum y GC | PARTIAL | adjuntos de salida fuera de la base con SHA-256, borrados en `purge` (`messaging.audit.mjs`); sin barrido de huérfanos; el MIME entrante sigue en la base |
 | M21 | PostgreSQL opcional | IMPLEMENTED_VERIFIED | contract.audit |
 | M22 | Redis/BullMQ opcional | NOT_IMPLEMENTED | - |
-| M23 | S3/R2/MinIO opcional | PARTIAL | S3ObjectStore suelto, no conectado; solo fixture |
+| M23 | S3/R2/MinIO opcional | PARTIAL | `S3ObjectStore` conectado a la CLI con PostgreSQL; `audit/v6/tests/s3.audit.mjs` contra SeaweedFS local, fuera de CI; sin R2 ni proveedor real, sin multipart |
 
 ## §4 Arquitectura y datos
 
