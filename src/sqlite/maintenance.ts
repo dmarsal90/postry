@@ -22,8 +22,9 @@ export function purge(store: Postry, { apiKey, before }: Partial<Keyed & { befor
   const scope = [owner.tenant_id, owner.project_id, cutoff];
   const finished = `SELECT id FROM messages WHERE tenant_id=? AND project_id=? AND created_at<?
     AND status IN ('captured_local','accepted_by_smtp','partial_bounce','bounced','delivered_to_remote','failed','cancelled')`;
-  const files = attachmentKeys(store, finished, scope);
-  const result = transaction(store, () => {
+  // The files are listed inside the transaction: another process may be finishing messages meanwhile.
+  const { files, ...result } = transaction(store, () => {
+    const files = attachmentKeys(store, finished, scope);
     for (const table of ['draft_sends', 'delivery_recipients', 'dsn_reports', 'local_captures', 'jobs']) {
       store.db.prepare(`DELETE FROM ${table} WHERE message_id IN (${finished})`).run(...scope);
     }
@@ -31,7 +32,7 @@ export function purge(store: Postry, { apiKey, before }: Partial<Keyed & { befor
     const events = store.db.prepare('DELETE FROM delivery_events WHERE tenant_id=? AND project_id=? AND created_at<?').run(...scope).changes;
     const messages = store.db.prepare(`DELETE FROM messages WHERE id IN (${finished})`).run(...scope).changes;
     const inbound = store.db.prepare('DELETE FROM inbound_messages WHERE tenant_id=? AND project_id=? AND created_at<?').run(...scope).changes;
-    return { messages: Number(messages), inbound: Number(inbound), events: Number(events) };
+    return { files, messages: Number(messages), inbound: Number(inbound), events: Number(events) };
   });
   // shortcut: a crash here leaves unreferenced files; add a sweep if that ever matters.
   for (const file of files) store.blobs.delete(file);

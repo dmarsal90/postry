@@ -15,10 +15,11 @@ const USAGE = `Usage: postry <command> [--config FILE] [--backend sqlite|postgre
   stop | health [--port PORT]
   config validate | migrate | backup --out FILE | restore --from FILE [--sha256 HASH]   (both: [--encryption-key-file FILE])
   export --project ID --out FILE [--tenant ID]
+  purge --older-than-days N   (API key in POSTRY_API_KEY; deletes for good)
   domains <list|add|verify> [DOMAIN] | mailboxes <list|add> [ADDRESS] | queue   (API key in POSTRY_API_KEY)
   domain-check DOMAIN [--dkim-selector NAME] | doctor | version`;
 
-const STRINGS = ['config', 'data-dir', 'backend', 'port', 'smtp-port', 'tenant', 'project', 'mailbox', 'domain', 'key-id', 'name', 'scopes', 'expires-at', 'allowed-senders', 'allowed-ips', 'key-file', 'out', 'from', 'sha256', 'encryption-key-file'];
+const STRINGS = ['config', 'data-dir', 'backend', 'port', 'smtp-port', 'tenant', 'project', 'mailbox', 'domain', 'key-id', 'name', 'scopes', 'expires-at', 'allowed-senders', 'allowed-ips', 'key-file', 'out', 'from', 'sha256', 'encryption-key-file', 'older-than-days'];
 
 const print = (value) => console.log(JSON.stringify(value, null, 2));
 
@@ -198,6 +199,14 @@ const COMMANDS = {
     const usage = 'export --project ID --out FILE [--tenant ID]';
     const scope = { tenantId: values.tenant ?? 'local', projectId: required(values.project, usage), destination: required(values.out, usage) };
     return withEngine(existing(settings), async (mail) => print(await mail.exportProject(scope)));
+  },
+  // Days, not a date, so that the same scheduled line stays right every time it runs.
+  purge: (settings, _args, values) => {
+    const days = values['older-than-days'] ?? '';
+    required(/^[1-9]\d{0,4}$/.test(days), 'purge --older-than-days N (a whole number of days, at least 1)');
+    const key = apiKey();
+    const before = new Date(Date.now() - Number(days) * 86_400_000).toISOString();
+    return withEngine(existing(settings), async (mail) => print({ before, ...await mail.purge({ apiKey: key, before }) }));
   },
   domains: (settings, [action, domain]) => {
     const usage = 'domains <list|add|verify> [DOMAIN]';

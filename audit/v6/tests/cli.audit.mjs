@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +10,10 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { loadConfig } from '../../../bin/config.js';
 import { controlPath } from '../../../bin/control.js';
-import { sink } from '../../v2/tests/helpers.mjs';
+import { message, sink } from '../../v2/tests/helpers.mjs';
+import { Postry } from '../../../src/index.js';
+import { LocalBlobStore } from '../../../src/attachments.js';
+import { PostgresStore } from '../../../src/postgres-store.js';
 import { discard } from '../../../test/scratch.js';
 
 const bin = fileURLToPath(new URL('../../../bin/postry.js', import.meta.url));
@@ -178,6 +181,37 @@ test('a new key goes only to a new private file, and nothing changes without one
   assert.match((await run(['queue', ...at], env)).stderr, /unauthorized/);
 });
 
+test('purge removes only what is older than the days given, attachments included', async (t) => {
+  const data = join(workspace(t), 'data');
+  const env = { POSTRY_API_KEY: await initialized(data) };
+  const at = ['--data-dir', data];
+  const mail = await Postry.create({ dataDir: data });
+  const send = () => mail.send(message(env.POSTRY_API_KEY, { from: 'x@local.test', attachments: [{ filename: 'a.txt', contentType: 'text/plain', content: Buffer.from('a') }] }));
+  const old = await send();
+  const recent = await send();
+  await mail.processNext();
+  await mail.processNext();
+  await mail.close();
+  const db = new DatabaseSync(join(data, 'postry.sqlite'));
+  db.prepare('UPDATE messages SET created_at=? WHERE id=?').run(new Date(Date.now() - 40 * 86_400_000).toISOString(), old.id);
+  db.close();
+  const stored = () => readdirSync(join(data, 'attachments'), { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile()).length;
+  assert.equal(stored(), 2);
+
+  for (const days of [[], ['--older-than-days', '0'], ['--older-than-days', '-1'], ['--older-than-days', '1.5'], ['--older-than-days=30d']]) {
+    assert.notEqual((await run(['purge', ...days, ...at], env)).code, 0, days.join(' '));
+  }
+  assert.match((await run(['purge', '--older-than-days', '30', ...at], { POSTRY_API_KEY: '' })).stderr, /POSTRY_API_KEY/);
+  assert.equal(stored(), 2);
+
+  assert.equal(JSON.parse(await ok(['purge', '--older-than-days', '30', ...at], env)).messages, 1);
+  assert.equal(stored(), 1);
+  const after = await Postry.create({ dataDir: data });
+  t.after(() => after.close());
+  await assert.rejects(async () => after.getMessage({ apiKey: env.POSTRY_API_KEY, id: old.id }), /not found/i);
+  assert.equal((await after.getMessage({ apiKey: env.POSTRY_API_KEY, id: recent.id })).id, recent.id);
+});
+
 const postgres = process.env.POSTRY_TEST_POSTGRES_URL;
 test('the same commands run against PostgreSQL', { skip: postgres ? false : 'no PostgreSQL' }, async (t) => {
   const env = { POSTRY_DATABASE_URL: postgres };
@@ -191,4 +225,24 @@ test('the same commands run against PostgreSQL', { skip: postgres ? false : 'no 
   assert.equal(JSON.parse(await ok(['health', '--port', String(server.port)])).status, 'ready');
   await ok(['stop', ...at], env);
   assert.equal(await server.exited, 0);
+});
+
+test('postgres: purge refuses to orphan attachments it cannot delete', { skip: postgres ? false : 'no PostgreSQL' }, async (t) => {
+  const store = new PostgresStore({ connectionString: postgres, attachmentStore: new LocalBlobStore(join(workspace(t), 'blobs')) });
+  t.after(() => store.close());
+  await store.migrate();
+  await store.pool.query('TRUNCATE postry_tenants CASCADE');
+  await store.pool.query('TRUNCATE postry_mailbox_addresses, postry_smtp_rate_limits');
+  const tenant = await store.createTenant({ name: 'purge' });
+  const project = await store.createProject({ tenantId: tenant.id, name: 'purge' });
+  const { secret } = await store.createApiKey({ tenantId: tenant.id, projectId: project.id, name: 'purge' });
+  await store.createDomain({ apiKey: secret, domain: 'a.test' });
+  await store.pool.query('UPDATE postry_verified_domains SET verified_at=now()');
+  await store.send(message(secret, { attachments: [{ filename: 'a.txt', contentType: 'text/plain', content: Buffer.from('a') }] }));
+  await store.pool.query("UPDATE postry_messages SET status='captured_local', created_at=now() - interval '40 days'");
+
+  const result = await run(['purge', '--older-than-days', '30', '--backend', 'postgres'], { POSTRY_DATABASE_URL: postgres, POSTRY_API_KEY: secret });
+  assert.notEqual(result.code, 0);
+  assert.match(result.stderr, /attachmentStore/);
+  assert.equal((await store.pool.query('SELECT count(*)::int AS n FROM postry_messages')).rows[0].n, 1);
 });
