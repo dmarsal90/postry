@@ -81,13 +81,14 @@ async function start(settings) {
     control.close();
     throw error;
   }
+  // Before anything is announced: whoever reads it may signal at once, and that must still close cleanly.
+  process.once('SIGINT', shutdown);
+  process.once('SIGTERM', shutdown);
   mail.startWorker({ onError: ({ code }) => console.error(`local queue worker error: ${code}`) });
   console.log(`Postry ${settings.backend} API listening at http://${address.host}:${address.port}`);
   console.log(`Postry local SMTP receiver listening at ${smtpAddress.host}:${smtpAddress.port}`);
   const { smtpTransport } = settings;
   console.log(smtpTransport ? `Outgoing mail is sent ${smtpTransport.direct ? 'directly to each recipient domain' : `through ${smtpTransport.host}:${smtpTransport.port}`}` : 'Outgoing mail is captured, not sent');
-  process.once('SIGINT', shutdown);
-  process.once('SIGTERM', shutdown);
 }
 
 const COMMANDS = {
