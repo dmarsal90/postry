@@ -5,7 +5,7 @@ export const MAX_ATTACHMENTS = 10;
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 export const MAX_ATTACHMENTS_BYTES = 10 * 1024 * 1024;
 
-export interface Attachment { filename: string; contentType: string; content: Buffer; size: number; sha256: string }
+export interface Attachment { filename: string; contentType: string; content: Buffer; size: number; sha256: string; unreachable?: boolean }
 
 const failure = (message: string, statusCode = 400) => Object.assign(new Error(message), { statusCode });
 export const sha256 = (bytes: Buffer): string => createHash('sha256').update(bytes).digest('hex');

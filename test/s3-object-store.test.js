@@ -36,7 +36,7 @@ test('S3-compatible object store signs requests and round-trips objects against 
   assert.equal(found.contentType, 'text/plain');
   assert.deepEqual(found.body, body);
   assert.equal(await store.delete(object), true);
-  await assert.rejects(store.get(object), { statusCode: 404 });
+  await assert.rejects(store.get(object), { statusCode: 502, upstreamStatus: 404 });
   assert.throws(() => new S3ObjectStore({ endpoint: 'http://storage.example.test', bucket: 'postry-test', accessKeyId: 'a', secretAccessKey: 'b' }), /HTTPS/);
   await assert.rejects(store.put({ ...object, key: '../outside' }, body), /object key is invalid/);
 });

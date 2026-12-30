@@ -34,14 +34,23 @@ export async function storeAttachments(store, client, { tenantId, projectId }, m
         throw error;
     }
 }
-// A missing or altered object yields null content, which the MIME builder refuses to send.
+// A missing or altered object yields null content, which the MIME builder refuses to send. A store that
+// does not answer also sets `unreachable`: the object may well be there, so that failure passes.
 export async function loadAttachments(store, client, { tenantId, projectId }, messageId) {
     const { rows } = await client.query('SELECT id,filename,content_type AS "contentType",size,sha256 FROM postry_attachments WHERE tenant_id=$1 AND project_id=$2 AND message_id=$3 ORDER BY position', [tenantId, projectId, messageId]);
     const scope = { tenantId, projectId };
     return Promise.all(rows.map(async ({ id, ...row }) => {
+        let stored;
+        try {
+            stored = (await blobsOf(store).get({ ...scope, key: id })).body;
+        }
+        catch (error) {
+            const missing = error.upstreamStatus === 404 || error.code === 'ENOENT';
+            return { ...row, content: null, ...(!missing && { unreachable: true }) };
+        }
         let content = null;
         try {
-            const bytes = store.vault.openBytes((await blobsOf(store).get({ ...scope, key: id })).body, context(id, scope));
+            const bytes = store.vault.openBytes(stored, context(id, scope));
             if (sha256(bytes) === row.sha256)
                 content = bytes;
         }
@@ -70,7 +79,7 @@ export async function getAttachment(store, { apiKey, id, index }) {
     if (!attachment)
         throw httpError('attachment not found', 404);
     if (!attachment.content)
-        throw httpError('attachment content is unavailable', 410);
+        throw httpError('attachment content is unavailable', attachment.unreachable ? 503 : 410);
     return attachment;
 }
 export async function reencryptAttachments(store) {

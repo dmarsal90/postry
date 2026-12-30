@@ -18,6 +18,8 @@ function signingKey(secret, date, region) {
     const serviceKey = hmac(regionKey, 's3');
     return hmac(serviceKey, 'aws4_request');
 }
+// The status of the store is not the answer to our caller: its 403 or 404 is our failure, not theirs.
+const upstream = (method, status) => Object.assign(new Error(`S3 ${method} failed with status ${status}`), { statusCode: 502, upstreamStatus: status });
 function parseEndpoint(endpoint) {
     let url;
     try {
@@ -80,27 +82,29 @@ export class S3ObjectStore {
         const toSign = `AWS4-HMAC-SHA256\n${dateTime}\n${scope}\n${sha256(canonicalRequest)}`;
         const signature = createHmac('sha256', signingKey(this.secretAccessKey, date, this.region)).update(toSign).digest('hex');
         headers.authorization = `AWS4-HMAC-SHA256 Credential=${this.accessKeyId}/${scope}, SignedHeaders=${signedHeaders}, Signature=${signature}`;
-        return this.fetchImpl(url, { method, headers, body: method === 'GET' || method === 'DELETE' ? undefined : payload, redirect: 'error' });
+        return this.fetchImpl(url, { method, headers, body: method === 'GET' || method === 'DELETE' ? undefined : payload, redirect: 'error',
+            // Without a limit a stuck server would hold the send or the purge for ever.
+            signal: AbortSignal.timeout(30_000) });
     }
     async put(object, body, { contentType = 'application/octet-stream' } = {}) {
         const key = scopedKey(object);
         const response = await this.#request('PUT', key, body, contentType);
         if (!response.ok)
-            throw Object.assign(new Error(`S3 PUT failed with status ${response.status}`), { statusCode: response.status });
+            throw upstream('PUT', response.status);
         return { key: object.key, etag: response.headers.get('etag') };
     }
     async get(object) {
         const key = scopedKey(object);
         const response = await this.#request('GET', key);
         if (!response.ok)
-            throw Object.assign(new Error(`S3 GET failed with status ${response.status}`), { statusCode: response.status });
+            throw upstream('GET', response.status);
         return { key: object.key, body: Buffer.from(await response.arrayBuffer()), contentType: response.headers.get('content-type') };
     }
     async delete(object) {
         const key = scopedKey(object);
         const response = await this.#request('DELETE', key);
         if (!response.ok)
-            throw Object.assign(new Error(`S3 DELETE failed with status ${response.status}`), { statusCode: response.status });
+            throw upstream('DELETE', response.status);
         return true;
     }
 }
