@@ -11,10 +11,11 @@ import { Postry } from '../../../src/index.js';
 import { both } from '../../v5/tests/helpers.mjs';
 import { deliver, fixture, message } from '../../v2/tests/helpers.mjs';
 import { LocalBlobStore } from '../../../src/attachments.js';
+import { discard } from '../../../test/scratch.js';
 
 const workspace = (t) => {
   const dir = mkdtempSync(join(tmpdir(), 'pexp-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  discard(dir);
   return dir;
 };
 const attachments = [{ filename: 'secret.txt', contentType: 'text/plain', content: Buffer.from('attachment-marker') }];

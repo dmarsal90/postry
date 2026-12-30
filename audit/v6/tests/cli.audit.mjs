@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readFileSync, statSync, writeFileSync } from 'node:fs';
 import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,12 +10,13 @@ import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { loadConfig } from '../../../bin/config.js';
 import { sink } from '../../v2/tests/helpers.mjs';
+import { discard } from '../../../test/scratch.js';
 
 const bin = fileURLToPath(new URL('../../../bin/postry.js', import.meta.url));
 
 function workspace(t) {
   const dir = mkdtempSync(join(tmpdir(), 'pcli-'));
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  discard(dir);
   return dir;
 }
 

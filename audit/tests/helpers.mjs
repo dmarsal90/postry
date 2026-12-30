@@ -1,9 +1,10 @@
 // Audit helpers. Loopback only; no real DNS, no real mail.
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { connect, createServer } from 'node:net';
 import { Postry } from '../../src/index.js';
+import { discard } from '../../test/scratch.js';
 
 export async function fixture(t, options = {}) {
   const dataDir = await mkdtemp(join(tmpdir(), 'postry-audit-'));
@@ -13,7 +14,8 @@ export async function fixture(t, options = {}) {
     return [[txt.get(name)]];
   } };
   const mail = await Postry.create({ dataDir, domainResolver, ...options });
-  t.after(async () => { await mail.close(); await rm(dataDir, { recursive: true, force: true }); });
+  t.after(() => mail.close());
+  discard(dataDir);
   const accountData = account(mail);
   await verifyDomain(mail, accountData.key, 'a.test', txt);
   await verifyDomain(mail, accountData.key, 'local.test', txt);

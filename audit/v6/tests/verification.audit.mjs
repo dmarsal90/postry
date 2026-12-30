@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFileSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
-import { mkdtemp, rm } from 'node:fs/promises';
+import { mkdtemp } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { SMTPServer } from 'smtp-server';
 import { PostryClient } from '../../../src/client.js';
 import { sendSmtp } from '../../../src/smtp-transport.js';
 import { both } from '../../v5/tests/helpers.mjs';
+import { discard } from '../../../test/scratch.js';
 
 const draft = (store, apiKey, text) => store.saveDraft({ apiKey, from: 'x@a.test', subject: 's', text });
 const table = (backend) => (backend === 'postgres' ? 'postry_drafts' : 'drafts');
@@ -84,7 +85,7 @@ both(test, 'the SDK pages through HTTP with before and beforeId without skipping
 
 test('an authenticated relay accepts mail over STARTTLS and rejects a wrong password', async (t) => {
   const dir = await mkdtemp(join(tmpdir(), 'postry-relay-'));
-  t.after(() => rm(dir, { recursive: true, force: true }));
+  discard(dir);
   execFileSync('openssl', ['req', '-x509', '-newkey', 'rsa:2048', '-nodes', '-keyout', join(dir, 'k'), '-out', join(dir, 'c'), '-days', '1',
     '-subj', '/CN=localhost', '-addext', 'subjectAltName=DNS:localhost'], { stdio: 'ignore' });
   const cert = readFileSync(join(dir, 'c'));

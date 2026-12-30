@@ -1,19 +1,20 @@
 // Phase E, delivery 6: automatic forwarding as a new message from the mailbox, only to confirmed addresses.
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LocalBlobStore } from '../../../src/attachments.js';
 import { simpleParser } from 'mailparser';
 import { deliver, sink } from '../../v2/tests/helpers.mjs';
 import { both } from '../../v5/tests/helpers.mjs';
+import { discard } from '../../../test/scratch.js';
 
 const call = (work) => new Promise((resolve) => resolve(work()));
 
 async function setup(t, start, backend) {
   const files = mkdtempSync(join(tmpdir(), 'postry-files-'));
-  t.after(() => rmSync(files, { recursive: true, force: true }));
+  discard(files);
   // A loopback sink stands in for the next server: nothing leaves the machine.
   const next = await sink(t);
   const env = await start({ smtpTransport: { host: '127.0.0.1', port: next.port, retryDelayMs: 0 }, ...(backend === 'postgres' ? { attachmentStore: new LocalBlobStore(files) } : {}) });
