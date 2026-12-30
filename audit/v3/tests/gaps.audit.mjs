@@ -122,11 +122,12 @@ test('the CLI creates, rotates and revokes keys', async (t) => {
   t.after(() => rm(dataDir, { recursive: true, force: true }));
   const cli = (...args) => JSON.parse(execFileSync(process.execPath, [fileURLToPath(new URL('../../../bin/postry.js', import.meta.url)), ...args, '--data-dir', dataDir],
     { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] }));
-  const { project } = cli('init');
-  const created = cli('key', 'create', '--project', project.id, '--scopes', 'read');
+  const keyFile = (name) => ['--key-file', join(dataDir, name)];
+  const { project } = cli('init', ...keyFile('init.key'));
+  const created = cli('key', 'create', '--project', project.id, '--scopes', 'read', ...keyFile('created.key'));
   assert.deepEqual(created.scopes, ['read']);
-  const rotated = cli('key', 'rotate', '--project', project.id, '--key-id', created.id);
-  assert.notEqual(rotated.secret, created.secret);
+  const rotated = cli('key', 'rotate', '--project', project.id, '--key-id', created.id, ...keyFile('rotated.key'));
+  assert.notEqual(readFileSync(join(dataDir, 'rotated.key'), 'utf8'), readFileSync(join(dataDir, 'created.key'), 'utf8'));
   assert.equal(cli('key', 'revoke', '--project', project.id, '--key-id', rotated.id).revoked, true);
 });
 

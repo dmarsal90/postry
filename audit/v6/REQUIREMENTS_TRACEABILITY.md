@@ -19,10 +19,10 @@ Fuente: `POSTRY_PROMPT_MAESTRO_CODEX.md` (sha256 `f2c3328d6d59a2c70299ecd8d90744
 | M01 | Paquete npm `postry` embebible, sin servicios externos | IMPLEMENTED_VERIFIED | evidence V5 clean-install |
 | M02 | Monorepo con workspaces y paquetes optativos | PARTIAL | paquete único por decisión (ADR 0004); sin workspaces |
 | M03 | API embedded sin listeners implícitos, close idempotente | IMPLEMENTED_VERIFIED | test/postry.test.js; architecture.audit |
-| M04 | Standalone: REST, receptor SMTP y worker por CLI | PARTIAL | `postry start` solo captura local; no configura entrega |
+| M04 | Standalone: REST, receptor SMTP y worker por CLI | IMPLEMENTED_VERIFIED | `postry start --config`; captura, relay o directo (`cli.audit.mjs`, solo loopback) |
 | M05 | Docker opcional para standalone | NOT_IMPLEMENTED | no hay Dockerfile |
 | M06 | CLI init, doctor, start, keys, version | IMPLEMENTED_VERIFIED | clean-install; access.audit |
-| M07 | CLI stop, config validate, migrate, backup, restore, domains, mailboxes, queue, health | NOT_IMPLEMENTED | solo existe domain-check; backup y restore son API |
+| M07 | CLI stop, config validate, migrate, backup, restore, domains, mailboxes, queue, health | IMPLEMENTED_VERIFIED | `bin/postry.js`; `cli.audit.mjs` |
 | M08 | SDK HTTP tipado sin secretos en navegador | IMPLEMENTED_NOT_VERIFIED | client.js + types; sin errores tipados ni reintentos |
 | M09 | Cliente de buzón con token de usuario separado | IMPLEMENTED_VERIFIED | token de usuario limitado a sus buzones; `PostryClient.signIn` (`users.audit.mjs`) |
 | M10 | Dashboard opcional | PARTIAL | buzones y cola de solo lectura |

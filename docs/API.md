@@ -65,7 +65,7 @@ await Postry.create({ mode: 'local', dataDir: './postry-data', database: { drive
 
 Todo es opcional y esos son los valores por defecto. Un nombre desconocido, un driver que no existe o un valor fuera de rango fallan antes de crear nada. Solo hay modo `local`, base y cola SQLite y almacén local; para PostgreSQL se usa `PostgresStore`, con `attachmentStore` si hay adjuntos.
 
-Precedencia: en la API solo cuentan las opciones del código, no se leen variables de entorno. La CLI usa sus flags y, con `--backend postgres`, `POSTRY_DATABASE_URL`. Las variables están listadas en `.env.example`.
+Precedencia: en la API solo cuentan las opciones del código, no se leen variables de entorno. La CLI usa sus flags, el archivo de `--config` (ver [OPERATIONS](OPERATIONS.md#cli)), `POSTRY_API_KEY` en los comandos de operación y, con `--backend postgres`, `POSTRY_DATABASE_URL`. Las variables están listadas en `.env.example`.
 
 ## Cuentas de proveedor (OAuth2)
 
@@ -132,7 +132,7 @@ await mail.syncConnection({ apiKey, id: connection.id, limit: 50 }); // { import
 ## Claves, permisos y límites
 
 - Permisos: `read` (consultas), `send` (enviar, drafts, render, resolver), `manage` (dominios, mailboxes, alias, plantillas, borrado, retención, auditoría). Sin `scopes`, la clave recibe los tres. `expiresAt` se normaliza a UTC.
-- `rotateApiKey({ tenantId, projectId, keyId })` emite un secreto nuevo con los mismos permisos y revoca el anterior. Desde CLI: `postry key create|rotate|revoke --project ID`.
+- `rotateApiKey({ tenantId, projectId, keyId })` emite un secreto nuevo con los mismos permisos y revoca el anterior. Desde CLI: `postry key create|rotate|revoke --project ID`; `create` y `rotate` escriben la clave en `--key-file`, un archivo nuevo.
 - Límites por proyecto (opción `limits`, respuesta 429): `domains` 100, `mailboxes` 1000, `aliases` 5000, `drafts` 1000, `templates` 1000, `storedBytes` 1 GiB de MIME entrante (SMTP responde 452).
 - SMTP: `maxConnectionsPerIp` (25 en SQLite, 10 en PostgreSQL) responde 421.
 
