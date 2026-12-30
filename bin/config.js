@@ -2,6 +2,7 @@
 import { readFileSync } from 'node:fs';
 import { dirname, resolve } from 'node:path';
 import { createDkimSigner } from '../src/dkim.js';
+import { S3ObjectStore } from '../src/s3-object-store.js';
 
 function object(value, label, keys) {
   if (value === undefined) return {};
@@ -60,6 +61,20 @@ function transport(value, base, env) {
   return { ...relay, auth: { username, password: env[variable] } };
 }
 
+// Where the attachments of a PostgreSQL store live. Nothing connects until an attachment is touched.
+function attachmentStore(value, env) {
+  if (value === undefined) return undefined;
+  const { endpoint, region, bucket, accessKeyIdEnv, secretAccessKeyEnv } = object(value, 's3', ['endpoint', 'region', 'bucket', 'accessKeyIdEnv', 'secretAccessKeyEnv']);
+  // As above: neither the name nor the value is repeated.
+  const secret = (name, label) => {
+    const found = env[text(name, label)];
+    if (!found) throw new Error(`the environment variable named by ${label} is not set`);
+    return found;
+  };
+  return new S3ObjectStore({ endpoint: text(endpoint, 's3.endpoint'), region, bucket: text(bucket, 's3.bucket'),
+    accessKeyId: secret(accessKeyIdEnv, 's3.accessKeyIdEnv'), secretAccessKey: secret(secretAccessKeyEnv, 's3.secretAccessKeyEnv') });
+}
+
 export function loadConfig(path, env = process.env) {
   let parsed = {};
   if (path !== undefined) {
@@ -68,12 +83,13 @@ export function loadConfig(path, env = process.env) {
     catch (error) { throw new Error(`cannot read the configuration file: ${error instanceof SyntaxError ? 'it is not valid JSON' : error.message}`); }
   }
   const base = path === undefined ? '.' : dirname(path);
-  const file = object(parsed, 'configuration', ['backend', 'dataDir', 'api', 'smtp', 'delivery']);
+  const file = object(parsed, 'configuration', ['backend', 'dataDir', 'api', 'smtp', 'delivery', 's3']);
   return {
     backend: file.backend,
     dataDir: file.dataDir === undefined ? undefined : resolve(base, text(file.dataDir, 'dataDir')),
     apiPort: port(object(file.api, 'api', ['port']).port, 'api.port', 3000),
     smtpPort: port(object(file.smtp, 'smtp', ['port']).port, 'smtp.port', 2525),
     smtpTransport: transport(file.delivery, base, env),
+    attachmentStore: attachmentStore(file.s3, env),
   };
 }

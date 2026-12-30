@@ -23,10 +23,10 @@ const STRINGS = ['config', 'data-dir', 'backend', 'port', 'smtp-port', 'tenant',
 
 const print = (value) => console.log(JSON.stringify(value, null, 2));
 
-async function createEngine({ backend, dataDir, smtpTransport }) {
+async function createEngine({ backend, dataDir, smtpTransport, attachmentStore }) {
   if (backend === 'postgres') {
     if (!process.env.POSTRY_DATABASE_URL) throw new Error('POSTRY_DATABASE_URL is required with --backend postgres');
-    const store = new PostgresStore({ connectionString: process.env.POSTRY_DATABASE_URL, smtpTransport });
+    const store = new PostgresStore({ connectionString: process.env.POSTRY_DATABASE_URL, smtpTransport, attachmentStore });
     await store.migrate();
     return store;
   }
@@ -178,8 +178,9 @@ const COMMANDS = {
   },
   config: (settings, [action]) => {
     required(action === 'validate', 'config validate [--config FILE]');
-    const { smtpTransport, backend, dataDir, apiPort, smtpPort } = settings;
-    print({ valid: true, backend, dataDir, apiPort, smtpPort, delivery: smtpTransport ? (smtpTransport.direct ? 'direct' : 'relay') : 'capture' });
+    const { smtpTransport, attachmentStore, backend, dataDir, apiPort, smtpPort } = settings;
+    print({ valid: true, backend, dataDir, apiPort, smtpPort, delivery: smtpTransport ? (smtpTransport.direct ? 'direct' : 'relay') : 'capture',
+      ...(attachmentStore && { attachments: 's3' }) });
   },
   migrate: (settings) => withEngine(settings, () => console.log('The database schema is up to date')),
   backup: (settings, _args, values) => {
@@ -244,6 +245,8 @@ try {
     const settings = { ...config, backend: values.backend ?? config.backend ?? 'sqlite', dataDir: values['data-dir'] ?? config.dataDir ?? './postry-data',
       apiPort: port(values.port, '--port', config.apiPort), smtpPort: port(values['smtp-port'], '--smtp-port', config.smtpPort) };
     if (!['sqlite', 'postgres'].includes(settings.backend)) throw new Error('--backend must be sqlite or postgres');
+    // SQLite keeps its files beside the database, where backup and restore expect them.
+    if ('attachmentStore' in config && config.attachmentStore && settings.backend !== 'postgres') throw new Error('s3 applies only to the postgres backend');
     await COMMANDS[command](settings, args, values);
   }
 } catch (error) {
