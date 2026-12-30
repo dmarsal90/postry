@@ -1,6 +1,6 @@
 // How `postry stop` reaches a running `postry start`: a local socket beside the data, not a process id that may have been reused.
 import { createHash } from 'node:crypto';
-import { chmodSync, lstatSync, mkdirSync, unlinkSync } from 'node:fs';
+import { lstatSync, mkdirSync, unlinkSync } from 'node:fs';
 import { connect, createServer } from 'node:net';
 import { join, resolve } from 'node:path';
 
@@ -32,7 +32,10 @@ export async function listenControl(dataDir, onStop) {
   // Left behind by a process that was killed.
   if (process.platform !== 'win32' && lstatSync(path, { throwIfNoEntry: false })?.isSocket()) unlinkSync(path);
   let waiting;
+  const open = new Set();
   const server = createServer((socket) => {
+    open.add(socket);
+    socket.on('close', () => open.delete(socket));
     socket.on('error', () => {});
     socket.once('data', (data) => {
       if (String(data).trim() !== 'stop') return socket.end();
@@ -40,9 +43,18 @@ export async function listenControl(dataDir, onStop) {
       onStop();
     });
   });
-  await new Promise((done, reject) => { server.once('error', reject); server.listen(path, () => done(undefined)); });
-  if (process.platform !== 'win32') chmodSync(path, 0o600);
-  return { close: (reply = 'stopped') => { server.close(); waiting?.end(reply); } };
+  await new Promise((done, reject) => {
+    server.once('error', reject);
+    // The socket is created by this call: the mask keeps it closed to other users from its first instant.
+    const mask = process.umask(0o177);
+    try { server.listen(path, () => done(undefined)); } finally { process.umask(mask); }
+  });
+  return { close: (reply = 'stopped') => {
+    server.close();
+    // A client that just stays connected must not keep the process alive.
+    for (const socket of open) if (socket !== waiting) socket.destroy();
+    waiting?.end(reply, () => waiting.destroy());
+  } };
 }
 
 export async function requestStop(dataDir) {

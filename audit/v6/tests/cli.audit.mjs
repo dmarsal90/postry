@@ -2,7 +2,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { execFile, spawn } from 'node:child_process';
-import { existsSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, rmSync, statSync, writeFileSync } from 'node:fs';
+import { connect } from 'node:net';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -99,7 +100,12 @@ test('a socket left by a killed process does not block the next start', async (t
   first.child.kill('SIGKILL');
   await first.exited;
   const second = await started(t, args);
-  second.child.kill('SIGTERM');
+  if (process.platform !== 'win32') assert.equal(statSync(join(data, 'postry.sock')).mode & 0o077, 0);
+  // A client that connects and says nothing does not keep a stopped server alive.
+  const idle = connect(join(data, 'postry.sock')).on('error', () => {});
+  t.after(() => idle.destroy());
+  await new Promise((resolve) => idle.once('connect', resolve));
+  await ok(['stop', '--data-dir', data]);
   assert.equal(await second.exited, 0);
 });
 
