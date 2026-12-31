@@ -4,6 +4,8 @@ El modo actual requiere un proceso Node activo. Los comandos están en [CLI](#cl
 
 La carpeta de datos se crea con modo 0700 cuando el sistema lo permite (en Windows no: ver [permisos](BACKUP_RESTORE.md#permisos-en-windows)). Protege el host y sus backups como datos sensibles; los cuerpos solo se cifran si el integrador configura `encryption`. No compartas el archivo SQLite por red ni ejecutes varias instancias sobre el mismo archivo.
 
+El rendimiento de SQLite depende sobre todo de lo que tarde el disco en hacer `fsync`: cada mensaje supone varios commits y Postry usa `synchronous=FULL` para que un corte de luz no pierda correo aceptado. En un disco lento, pon la carpeta de datos en otro más rápido; con varios procesos sobre la misma base, además, pueden aparecer errores `database is locked`.
+
 ## CLI
 
 Todos admiten `--config FILE`, `--backend sqlite|postgres` (con `POSTRY_DATABASE_URL`) y `--data-dir PATH`; las opciones mandan sobre el archivo.
